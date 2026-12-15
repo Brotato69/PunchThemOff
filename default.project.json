@@ -42,6 +42,9 @@
 			"$className": "Workspace",
 			"$properties": {
 				"FilteringEnabled": true
+			},
+			"ArenaPreview": {
+				"$path": "preview/ArenaPreview.model.json"
 			}
 		},
 		"Lighting": {

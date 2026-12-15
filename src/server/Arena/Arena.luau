@@ -157,14 +157,63 @@ local function fillWater(settings: Config.ArenaSettings, waterTop: number)
 	)
 end
 
+-- Builds every tile (with the start spot markers on the outer ring) into `folder`, and returns them by name.
+local function addTiles(options: Config.ArenaSettings, folder: Instance): { [string]: Model }
+	local shape = shapeOf(options)
+	-- Pieces are laid out around the middle of the tiles' thickness.
+	local origin = CFrame.new(options.center - Vector3.new(0, options.tileThickness / 2, 0))
+	local top = CFrame.new(options.center)
+	local spotOnTile: { [number]: ArenaLayout.StartSpot } = {}
+	for _, spot in ArenaLayout.startSpots(shape, options.startSpotInset) do
+		spotOnTile[spot.index] = spot
+	end
+	local tiles: { [string]: Model } = {}
+	for _, tile in ArenaLayout.tiles(shape) do
+		local tileModel = buildTile(tile, origin, options.tileThickness)
+		-- The start spot markers sit on the outer ring's tiles, so they go away with their tile.
+		local spot = if tile.ring == 1 then spotOnTile[tile.side] else nil
+		if spot ~= nil then
+			buildSpotMarker(spot, top).Parent = tileModel
+		end
+		tileModel.Parent = folder
+		tiles[tile.id] = tileModel
+	end
+	return tiles
+end
+
+-- A copy of the arena to look at while editing in Studio (scripts/preview.sh saves it into the place). It has the
+-- platform, the posts and a flat, see-through stand-in for the water. The real arena replaces it when the game starts.
+function Arena.preview(settings: Config.ArenaSettings?): Model
+	local options = settings or Config.arena
+	local waterTop = options.center.Y - options.heightAboveWater
+	local model = Instance.new("Model")
+	model.Name = "ArenaPreview"
+	local tilesFolder = Instance.new("Folder")
+	tilesFolder.Name = "Tiles"
+	tilesFolder.Parent = model
+	addTiles(options, tilesFolder)
+	buildPosts(options, options.center.Y - options.tileThickness, waterTop - options.waterDepth).Parent = model
+	local water = Instance.new("Part")
+	water.Name = "Water"
+	water.Anchored = true
+	water.CanCollide = false
+	water.CanQuery = false
+	water.CanTouch = false
+	water.Size = Vector3.new(400, 1, 400)
+	water.CFrame = CFrame.new(options.center.X, waterTop - 0.5, options.center.Z)
+	water.Color = WATER_COLOR
+	water.Material = Enum.Material.SmoothPlastic
+	water.Transparency = 0.5
+	water.Parent = model
+	return model
+end
+
 -- Builds the arena from `settings` (Config.arena unless given) and puts it in the world.
 function Arena.build(settings: Config.ArenaSettings?): Arena
 	local options = settings or Config.arena
 	local shape = shapeOf(options)
 	local platformTop = options.center.Y
 	local waterTop = platformTop - options.heightAboveWater
-	-- Pieces are laid out around the middle of the tiles' thickness.
-	local origin = CFrame.new(options.center - Vector3.new(0, options.tileThickness / 2, 0))
 	local top = CFrame.new(options.center)
 	local spots = ArenaLayout.startSpots(shape, options.startSpotInset)
 
@@ -186,20 +235,7 @@ function Arena.build(settings: Config.ArenaSettings?): Arena
 
 	local function placeTiles()
 		clearTiles()
-		local spotOnTile: { [number]: ArenaLayout.StartSpot } = {}
-		for _, spot in spots do
-			spotOnTile[spot.index] = spot
-		end
-		for _, tile in ArenaLayout.tiles(shape) do
-			local tileModel = buildTile(tile, origin, options.tileThickness)
-			-- The start spot markers sit on the outer ring's tiles, so they go away with their tile.
-			local spot = if tile.ring == 1 then spotOnTile[tile.side] else nil
-			if spot ~= nil then
-				buildSpotMarker(spot, top).Parent = tileModel
-			end
-			tileModel.Parent = tilesFolder
-			tiles[tile.id] = tileModel
-		end
+		tiles = addTiles(options, tilesFolder)
 	end
 
 	placeTiles()

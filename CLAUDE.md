@@ -30,6 +30,7 @@ bash scripts/setup.sh   # rokit install + wally install + sourcemap + package ty
 bash scripts/check.sh   # stylua, selene, rojo build, luau-lsp analyze. Run before finishing any change.
 bash scripts/test.sh    # Jest-Lua tests in headless Studio
 rojo serve              # live sync into Studio (Rojo plugin: Connect)
+bash scripts/preview.sh # re-save the see-through arena preview for edit mode after changing the arena
 ```
 
 ## Git

@@ -1,0 +1,24 @@
+{
+	"name": "PunchThemOff-Preview",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Shared": {
+				"$path": "../../src/shared"
+			},
+			"Packages": {
+				"$path": "../../Packages"
+			}
+		},
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"Server": {
+				"$className": "Folder",
+				"Arena": {
+					"$path": "../../src/server/Arena"
+				}
+			}
+		}
+	}
+}

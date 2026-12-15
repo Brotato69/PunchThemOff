@@ -14,6 +14,12 @@ local Arena = require(script.Parent.Arena.Arena)
 local SpotKeeper = require(script.Parent.Arena.SpotKeeper)
 local WaterWatch = require(script.Parent.Match.WaterWatch)
 
+-- The see-through copy of the arena for editing in Studio (scripts/preview.sh) makes way for the real one.
+local preview = workspace:FindFirstChild("ArenaPreview")
+if preview ~= nil then
+	preview:Destroy()
+end
+
 local arena = Arena.build()
 local spots = SpotKeeper.new(arena.spotCount)
 

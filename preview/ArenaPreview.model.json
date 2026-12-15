@@ -1,0 +1,4377 @@
+{
+	"children": [
+		{
+			"children": [
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												-1
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												1,
+												0,
+												0
+											]
+										],
+										"position": [
+											27.08333396911621,
+											19,
+											0
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												1
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												1,
+												0
+											]
+										],
+										"position": [
+											27.08333396911621,
+											19,
+											11.218283653259277
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												1
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												-1,
+												0
+											]
+										],
+										"position": [
+											27.08333396911621,
+											19,
+											-11.218283653259277
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											28.5,
+											20.100000381469727,
+											0
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot1",
+							"className": "Part"
+						}
+					],
+					"name": "R1S1",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-0.7071067690849304,
+												0,
+												-0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												0.7071067690849304,
+												0,
+												-0.7071068286895752
+											]
+										],
+										"position": [
+											19.150808334350586,
+											19,
+											19.150808334350586
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											11.218284606933594,
+											19,
+											27.083332061767578
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											27.083332061767578,
+											19,
+											11.218284606933594
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											20.152542114257812,
+											20.100000381469727,
+											20.152542114257812
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot2",
+							"className": "Part"
+						}
+					],
+					"name": "R1S2",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-1,
+												0,
+												-6.123234262925839e-17
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												6.123234262925839e-17,
+												0,
+												-1
+											]
+										],
+										"position": [
+											1.658375949517804e-15,
+											19,
+											27.08333396911621
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1,
+												6.123234262925839e-17
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												6.123234262925839e-17,
+												1
+											]
+										],
+										"position": [
+											-11.218283653259277,
+											19,
+											27.08333396911621
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1,
+												6.123234262925839e-17
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												-6.123234262925839e-17,
+												1
+											]
+										],
+										"position": [
+											11.218283653259277,
+											19,
+											27.08333396911621
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											1.7451217583164193e-15,
+											20.100000381469727,
+											28.5
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot3",
+							"className": "Part"
+						}
+					],
+					"name": "R1S3",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-0.7071067690849304,
+												0,
+												0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-0.7071067690849304,
+												0,
+												-0.7071068286895752
+											]
+										],
+										"position": [
+											-19.150808334350586,
+											19,
+											19.150808334350586
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											-27.083332061767578,
+											19,
+											11.218284606933594
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											-11.218284606933594,
+											19,
+											27.083332061767578
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											-20.152542114257812,
+											20.100000381469727,
+											20.152542114257812
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot4",
+							"className": "Part"
+						}
+					],
+					"name": "R1S4",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-1.2246468525851679e-16,
+												0,
+												1
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-1,
+												0,
+												-1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-27.08333396911621,
+											19,
+											3.316751899035608e-15
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1.2246468525851679e-16,
+												-1
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												-1,
+												1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-27.08333396911621,
+											19,
+											-11.218283653259277
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1.2246468525851679e-16,
+												-1
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												1,
+												1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-27.08333396911621,
+											19,
+											11.218283653259277
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											-28.5,
+											20.100000381469727,
+											3.4902435166328386e-15
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot5",
+							"className": "Part"
+						}
+					],
+					"name": "R1S5",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0.7071067690849304,
+												0,
+												0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-0.7071067690849304,
+												0,
+												0.7071068286895752
+											]
+										],
+										"position": [
+											-19.150808334350586,
+											19,
+											-19.150808334350586
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											-11.218284606933594,
+											19,
+											-27.083332061767578
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											-27.083332061767578,
+											19,
+											-11.218284606933594
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											-20.152542114257812,
+											20.100000381469727,
+											-20.152542114257812
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot6",
+							"className": "Part"
+						}
+					],
+					"name": "R1S6",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												1,
+												0,
+												1.8369701465288538e-16
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-1.8369701465288538e-16,
+												0,
+												1
+											]
+										],
+										"position": [
+											-4.975127636795175e-15,
+											19,
+											-27.08333396911621
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1,
+												-1.8369701465288538e-16
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												-1.8369701465288538e-16,
+												-1
+											]
+										],
+										"position": [
+											11.218283653259277,
+											19,
+											-27.08333396911621
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.42352941632270813,
+									0.3137255012989044
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1,
+												-1.8369701465288538e-16
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												1.8369701465288538e-16,
+												-1
+											]
+										],
+										"position": [
+											-11.218283653259277,
+											19,
+											-27.08333396911621
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											-5.235364957311903e-15,
+											20.100000381469727,
+											-28.5
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot7",
+							"className": "Part"
+						}
+					],
+					"name": "R1S7",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0.7071067690849304,
+												0,
+												-0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												0.7071067690849304,
+												0,
+												0.7071068286895752
+											]
+										],
+										"position": [
+											19.150808334350586,
+											19,
+											-19.150808334350586
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									17.949254989624023,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											27.083332061767578,
+											19,
+											-11.218284606933594
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.49803921580314636,
+									0.3764705955982208
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											11.218284606933594,
+											19,
+											-27.083332061767578
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": false,
+								"CanCollide": false,
+								"Color": [
+									1,
+									1,
+									1
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-4.371138828673793e-08,
+												-1,
+												0
+											],
+											[
+												1,
+												-4.371138828673793e-08,
+												0
+											],
+											[
+												0,
+												0,
+												1
+											]
+										],
+										"position": [
+											20.152542114257812,
+											20.100000381469727,
+											-20.152542114257812
+										]
+									}
+								},
+								"CanTouch": false,
+								"Anchored": true,
+								"Transparency": 0.25,
+								"BottomSurface": "Inlet",
+								"TopSurface": "Studs",
+								"Locked": true,
+								"Material": "SmoothPlastic",
+								"Shape": "Cylinder",
+								"Size": [
+									0.20000000298023224,
+									5,
+									5
+								]
+							},
+							"name": "StartSpot8",
+							"className": "Part"
+						}
+					],
+					"name": "R1S8",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												-1
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												1,
+												0,
+												0
+											]
+										],
+										"position": [
+											16.25,
+											19,
+											0
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												1
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												1,
+												0
+											]
+										],
+										"position": [
+											16.25,
+											19,
+											6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												1
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												-1,
+												0
+											]
+										],
+										"position": [
+											16.25,
+											19,
+											-6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S1",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-0.7071067690849304,
+												0,
+												-0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												0.7071067690849304,
+												0,
+												-0.7071068286895752
+											]
+										],
+										"position": [
+											11.490485191345215,
+											19,
+											11.490485191345215
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											6.73097038269043,
+											19,
+											16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											16.25,
+											19,
+											6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S2",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-1,
+												0,
+												-6.123234262925839e-17
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												6.123234262925839e-17,
+												0,
+												-1
+											]
+										],
+										"position": [
+											9.95025590886506e-16,
+											19,
+											16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1,
+												6.123234262925839e-17
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												6.123234262925839e-17,
+												1
+											]
+										],
+										"position": [
+											-6.73097038269043,
+											19,
+											16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1,
+												6.123234262925839e-17
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												-6.123234262925839e-17,
+												1
+											]
+										],
+										"position": [
+											6.73097038269043,
+											19,
+											16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S3",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-0.7071067690849304,
+												0,
+												0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-0.7071067690849304,
+												0,
+												-0.7071068286895752
+											]
+										],
+										"position": [
+											-11.490485191345215,
+											19,
+											11.490485191345215
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											-16.25,
+											19,
+											6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											-6.73097038269043,
+											19,
+											16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S4",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												-1.2246468525851679e-16,
+												0,
+												1
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-1,
+												0,
+												-1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-16.25,
+											19,
+											1.990051181773012e-15
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1.2246468525851679e-16,
+												-1
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												-1,
+												1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-16.25,
+											19,
+											-6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1.2246468525851679e-16,
+												-1
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												1,
+												1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-16.25,
+											19,
+											6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S5",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0.7071067690849304,
+												0,
+												0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-0.7071067690849304,
+												0,
+												0.7071068286895752
+											]
+										],
+										"position": [
+											-11.490485191345215,
+											19,
+											-11.490485191345215
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											-6.73097038269043,
+											19,
+											-16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											-16.25,
+											19,
+											-6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S6",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												1,
+												0,
+												1.8369701465288538e-16
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												-1.8369701465288538e-16,
+												0,
+												1
+											]
+										],
+										"position": [
+											-2.985076455022163e-15,
+											19,
+											-16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1,
+												-1.8369701465288538e-16
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												-1.8369701465288538e-16,
+												-1
+											]
+										],
+										"position": [
+											6.73097038269043,
+											19,
+											-16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.886274516582489,
+									0.7215686440467834,
+									0.47843137383461
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1,
+												-1.8369701465288538e-16
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												1.8369701465288538e-16,
+												-1
+											]
+										],
+										"position": [
+											-6.73097038269043,
+											19,
+											-16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S7",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0.7071067690849304,
+												0,
+												-0.7071068286895752
+											],
+											[
+												0,
+												1,
+												0
+											],
+											[
+												0.7071067690849304,
+												0,
+												0.7071068286895752
+											]
+										],
+										"position": [
+											11.490485191345215,
+											19,
+											-11.490485191345215
+										]
+									}
+								},
+								"CanTouch": true,
+								"Anchored": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Shape": "Block",
+								"Size": [
+									8.974627494812012,
+									2,
+									10.833333015441895
+								]
+							},
+							"name": "Block",
+							"className": "Part"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											16.25,
+											19,
+											-6.73097038269043
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.9411764740943909,
+									0.7843137383460999,
+									0.5490196347236633
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											6.73097038269043,
+											19,
+											-16.25
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge3",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R2S8",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												1
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												1,
+												0
+											]
+										],
+										"position": [
+											5.416666507720947,
+											19,
+											2.243656873703003
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0,
+												1
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												-1,
+												0
+											]
+										],
+										"position": [
+											5.416666507720947,
+											19,
+											-2.243656873703003
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S1",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											2.243656635284424,
+											19,
+											5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											5.416666507720947,
+											19,
+											2.243656635284424
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S2",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1,
+												6.123234262925839e-17
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												6.123234262925839e-17,
+												1
+											]
+										],
+										"position": [
+											-2.243656873703003,
+											19,
+											5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1,
+												6.123234262925839e-17
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												-6.123234262925839e-17,
+												1
+											]
+										],
+										"position": [
+											2.243656873703003,
+											19,
+											5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S3",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											-5.416666507720947,
+											19,
+											2.243656635284424
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											]
+										],
+										"position": [
+											-2.243656635284424,
+											19,
+											5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S4",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1.2246468525851679e-16,
+												-1
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												-1,
+												1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-5.416666507720947,
+											19,
+											-2.243656873703003
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1.2246468525851679e-16,
+												-1
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												1,
+												1.2246468525851679e-16
+											]
+										],
+										"position": [
+											-5.416666507720947,
+											19,
+											2.243656873703003
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S5",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											-2.243656635284424,
+											19,
+											-5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											-5.416666507720947,
+											19,
+											-2.243656635284424
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S6",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												1,
+												-1.8369701465288538e-16
+											],
+											[
+												1,
+												0,
+												0
+											],
+											[
+												0,
+												-1.8369701465288538e-16,
+												-1
+											]
+										],
+										"position": [
+											2.243656873703003,
+											19,
+											-5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									0.95686274766922,
+									0.8313725590705872,
+									0.5882353186607361
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-1,
+												-1.8369701465288538e-16
+											],
+											[
+												-1,
+												0,
+												0
+											],
+											[
+												0,
+												1.8369701465288538e-16,
+												-1
+											]
+										],
+										"position": [
+											-2.243656873703003,
+											19,
+											-5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S7",
+					"className": "Model"
+				},
+				{
+					"children": [
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											5.416666507720947,
+											19,
+											-2.243656635284424
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge1",
+							"className": "WedgePart"
+						},
+						{
+							"properties": {
+								"CanQuery": true,
+								"CanCollide": true,
+								"Color": [
+									1,
+									0.886274516582489,
+									0.658823549747467
+								],
+								"CFrame": {
+									"CFrame": {
+										"orientation": [
+											[
+												0,
+												-0.7071067690849304,
+												0.7071067690849304
+											],
+											[
+												-0.9999999403953552,
+												0,
+												0
+											],
+											[
+												0,
+												-0.7071067690849304,
+												-0.7071067690849304
+											]
+										],
+										"position": [
+											2.243656635284424,
+											19,
+											-5.416666507720947
+										]
+									}
+								},
+								"CanTouch": true,
+								"Transparency": 0,
+								"BottomSurface": "Smooth",
+								"TopSurface": "Smooth",
+								"Locked": true,
+								"Material": "WoodPlanks",
+								"Anchored": true,
+								"Size": [
+									2,
+									4.487313747406006,
+									10.833333015441895
+								]
+							},
+							"name": "Wedge2",
+							"className": "WedgePart"
+						}
+					],
+					"name": "R3S8",
+					"className": "Model"
+				}
+			],
+			"name": "Tiles",
+			"className": "Folder"
+		},
+		{
+			"children": [
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									0,
+									3,
+									0
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post1",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									30.1903018951416,
+									3,
+									12.505231857299805
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post2",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									12.505231857299805,
+									3,
+									30.1903018951416
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post3",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									-12.505231857299805,
+									3,
+									30.1903018951416
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post4",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									-30.1903018951416,
+									3,
+									12.505231857299805
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post5",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									-30.1903018951416,
+									3,
+									-12.505231857299805
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post6",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									-12.505231857299805,
+									3,
+									-30.1903018951416
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post7",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									12.505231857299805,
+									3,
+									-30.1903018951416
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post8",
+					"className": "Part"
+				},
+				{
+					"properties": {
+						"CanQuery": false,
+						"CanCollide": false,
+						"Color": [
+							0.47058823704719543,
+							0.3294117748737335,
+							0.21960784494876862
+						],
+						"CFrame": {
+							"CFrame": {
+								"orientation": [
+									[
+										-4.371138828673793e-08,
+										-1,
+										0
+									],
+									[
+										1,
+										-4.371138828673793e-08,
+										0
+									],
+									[
+										0,
+										0,
+										1
+									]
+								],
+								"position": [
+									30.1903018951416,
+									3,
+									-12.505231857299805
+								]
+							}
+						},
+						"CanTouch": false,
+						"Anchored": true,
+						"Transparency": 0,
+						"BottomSurface": "Inlet",
+						"TopSurface": "Studs",
+						"Locked": true,
+						"Material": "Wood",
+						"Shape": "Cylinder",
+						"Size": [
+							30,
+							2.5,
+							2.5
+						]
+					},
+					"name": "Post9",
+					"className": "Part"
+				}
+			],
+			"name": "Posts",
+			"className": "Folder"
+		},
+		{
+			"properties": {
+				"CanQuery": false,
+				"CanCollide": false,
+				"Color": [
+					0.0941176488995552,
+					0.6666666865348816,
+					0.7843137383460999
+				],
+				"CFrame": {
+					"CFrame": {
+						"orientation": [
+							[
+								1,
+								0,
+								0
+							],
+							[
+								0,
+								1,
+								0
+							],
+							[
+								0,
+								0,
+								1
+							]
+						],
+						"position": [
+							0,
+							11.5,
+							0
+						]
+					}
+				},
+				"CanTouch": false,
+				"Anchored": true,
+				"Transparency": 0.5,
+				"BottomSurface": "Inlet",
+				"TopSurface": "Studs",
+				"Locked": true,
+				"Material": "SmoothPlastic",
+				"Shape": "Block",
+				"Size": [
+					400,
+					1,
+					400
+				]
+			},
+			"name": "Water",
+			"className": "Part"
+		}
+	],
+	"className": "Model"
+}
