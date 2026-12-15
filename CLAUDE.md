@@ -32,6 +32,11 @@ bash scripts/test.sh    # Jest-Lua tests in headless Studio
 rojo serve              # live sync into Studio (Rojo plugin: Connect)
 ```
 
+## Git
+
+Commit and push to `origin main` automatically after each finished piece of work once `bash scripts/check.sh` passes;
+don't ask first. Stage files by name. The `pre-push` hook runs `scripts/check-clean.sh`; never skip it.
+
 ## Rules
 
 - Start every file with `--!strict`; annotate parameters and return types. Format with StyLua.
