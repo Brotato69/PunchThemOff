@@ -1,0 +1,127 @@
+--!strict
+
+-- The punch on this player's screen. Pressing punch draws the glove shooting out at once (no waiting for the server),
+-- locks the player in place until it is back, and tells the server, which decides what it hits. Other players'
+-- punches are drawn when the server says they happened.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
+local GloveView = require(script.Parent.GloveView)
+local PunchInput = require(script.Parent.PunchInput)
+
+local PunchClient = {}
+
+-- How long a hit character flashes, in seconds (a placeholder until the hit effects of stage 6).
+local FLASH_SECONDS = 0.15
+
+type Saved = {
+	humanoid: Humanoid,
+	walkSpeed: number,
+	jumpHeight: number,
+	jumpPower: number,
+	autoRotate: boolean,
+}
+
+local function aliveHumanoid(character: Model?): Humanoid?
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil or humanoid.Health <= 0 then
+		return nil
+	end
+	return humanoid
+end
+
+local function flash(victim: Model)
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = Color3.new(1, 1, 1)
+	highlight.FillTransparency = 0.2
+	highlight.OutlineTransparency = 1
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Adornee = victim
+	highlight.Parent = victim
+	task.delay(FLASH_SECONDS, function()
+		highlight:Destroy()
+	end)
+end
+
+function PunchClient.start()
+	local player = Players.LocalPlayer
+	local gloves = GloveView.start()
+	local duration = PunchRules.duration(Config.glove)
+	local busyUntil = 0
+	-- The player's movement before the punch locked it, to give back afterwards.
+	local saved: Saved? = nil
+	-- Counts punches, so an old punch ending does not unlock a newer one.
+	local punchNumber = 0
+
+	local function lock(humanoid: Humanoid)
+		if saved == nil or saved.humanoid ~= humanoid then
+			saved = {
+				humanoid = humanoid,
+				walkSpeed = humanoid.WalkSpeed,
+				jumpHeight = humanoid.JumpHeight,
+				jumpPower = humanoid.JumpPower,
+				autoRotate = humanoid.AutoRotate,
+			}
+		end
+		humanoid.WalkSpeed = 0
+		humanoid.JumpHeight = 0
+		humanoid.JumpPower = 0
+		humanoid.AutoRotate = false
+	end
+
+	local function unlock()
+		local was = saved
+		saved = nil
+		if was ~= nil and was.humanoid.Parent ~= nil then
+			was.humanoid.WalkSpeed = was.walkSpeed
+			was.humanoid.JumpHeight = was.jumpHeight
+			was.humanoid.JumpPower = was.jumpPower
+			was.humanoid.AutoRotate = was.autoRotate
+		end
+	end
+
+	PunchInput.start(function()
+		local character = player.Character
+		local humanoid = aliveHumanoid(character)
+		local now = os.clock()
+		if character == nil or humanoid == nil or now < busyUntil then
+			return
+		end
+		busyUntil = now + duration
+		punchNumber += 1
+		local mine = punchNumber
+		gloves.punch(character)
+		lock(humanoid)
+		Net.punch:fire()
+		task.delay(duration, function()
+			if punchNumber == mine then
+				unlock()
+			end
+		end)
+	end)
+
+	-- A new character starts unlocked.
+	player.CharacterAdded:Connect(function()
+		saved = nil
+		busyUntil = 0
+	end)
+
+	Net.punched:connect(function(userId: number)
+		local other = Players:GetPlayerByUserId(userId)
+		local character = if other ~= nil then other.Character else nil
+		if character ~= nil and other ~= player then
+			gloves.punch(character)
+		end
+	end)
+
+	Net.hit:connect(function(_attacker: number, victim: Model)
+		if victim.Parent ~= nil then
+			flash(victim)
+		end
+	end)
+end
+
+return PunchClient

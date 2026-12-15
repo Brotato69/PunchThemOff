@@ -1,4 +1,6 @@
 --!strict
 
--- Starts the game on each player's computer. Stage 1 (arena) needs nothing here yet: Roblox's normal camera,
--- walking and jumping are used. The punch button comes in stage 2.
+-- Starts the game on each player's computer. Roblox's normal camera, walking and jumping are used.
+local PunchClient = require(script.Parent.Punch.PunchClient)
+
+PunchClient.start()

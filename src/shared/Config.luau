@@ -30,8 +30,22 @@ export type GloveSettings = {
 	-- How long the glove takes to shoot out, and to spring back, in seconds.
 	extendTime: number,
 	retractTime: number,
-	-- How much late a hit may arrive and still count, to make up for lag, in seconds.
+	-- How much late a hit may arrive and still count, to make up for lag, in seconds. The server checks the glove
+	-- against where the other players were this long ago, as well as where they are now.
 	lagForgiveness: number,
+	-- How much earlier than the glove is back a new punch may be asked for, in seconds, so a player pressing right
+	-- away is not refused because their message arrived a moment early.
+	startSlack: number,
+	-- How far in front of the body the glove is held when it is not punching, in studs.
+	heldDistance: number,
+	-- How high above the middle of the body (HumanoidRootPart) the glove is held, in studs.
+	heldHeight: number,
+	-- How big the glove is for hits (its radius), and how wide a body is (also a radius), in studs.
+	hitRadius: number,
+	bodyRadius: number,
+	-- How far below and above the middle of a body the glove still hits, in studs (legs and head).
+	bodyBelow: number,
+	bodyAbove: number,
 }
 
 export type DamageSettings = {
@@ -67,6 +81,23 @@ local glove: GloveSettings = {
 	extendTime = 0.25,
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
+	startSlack = 0.1,
+	heldDistance = 2,
+	heldHeight = 0.5,
+	hitRadius = 1,
+	bodyRadius = 1.5,
+	bodyBelow = 3,
+	bodyAbove = 2.5,
+}
+
+-- Things that only exist while testing in Studio.
+export type DevSettings = {
+	-- A practice dummy in the middle of the arena to punch when testing alone (until the tutorial dummy of stage 4).
+	practiceDummy: boolean,
+}
+
+local dev: DevSettings = {
+	practiceDummy = true,
 }
 
 local damage: DamageSettings = {
@@ -91,4 +122,5 @@ return {
 	damage = damage,
 	match = match,
 	testRespawnDelay = testRespawnDelay,
+	dev = dev,
 }

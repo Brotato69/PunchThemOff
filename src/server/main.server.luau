@@ -5,12 +5,18 @@
 -- Stage 1 (arena): builds the arena and puts every player on a start spot. Touching the water puts a player out.
 -- There is no lobby or match yet (stage 4), so for testing a player who is out comes back on a free start spot after
 -- Config.testRespawnDelay seconds.
+--
+-- Stage 2 (glove): players punch; the server decides what each punch hits. Hits do nothing yet besides a flash (damage
+-- and knockback come in stage 3). In Studio a practice dummy stands in the middle to punch.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Arena = require(script.Parent.Arena.Arena)
+local PracticeDummy = require(script.Parent.Arena.PracticeDummy)
+local PunchService = require(script.Parent.Match.PunchService)
 local SpotKeeper = require(script.Parent.Arena.SpotKeeper)
 local WaterWatch = require(script.Parent.Match.WaterWatch)
 
@@ -66,4 +72,17 @@ WaterWatch.start(arena.waterTop, function(player: Player)
 	spots.release(player.UserId)
 end)
 
-Log.info("Main", "Punch Them Off server started (stage 1: arena)")
+PunchService.start({
+	onHit = function(attacker: Player, victim: Model)
+		Log.info("Punch", `{attacker.Name} punched {victim.Name}`)
+	end,
+})
+
+if RunService:IsStudio() and Config.dev.practiceDummy then
+	task.spawn(function()
+		local middle = Config.arena.center
+		PracticeDummy.spawn(middle, middle + Vector3.new(1, 0, 0), arena.platformTop, PunchService.punchableTag)
+	end)
+end
+
+Log.info("Main", "Punch Them Off server started (stage 2: glove)")

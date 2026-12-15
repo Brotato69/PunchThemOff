@@ -7,7 +7,7 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
 - The owner is a game designer, not a programmer: explain in plain game terms, make the technical decisions yourself,
   and tell them how to check each step in Studio.
 - The game is built in the six stages of the design document. After each stage the owner tests in Studio before the
-  next one starts. Done: stage 1 (arena).
+  next one starts. Done: stage 1 (arena), stage 2 (glove).
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
   adapt its parts (see the table in the design document); never paste in bomb-specific code.
 
