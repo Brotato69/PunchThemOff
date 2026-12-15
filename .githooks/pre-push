@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs before every `git push`: the last commit must pass all checks on its own, in a fresh copy, or the push is stopped.
+# (Turned on by scripts/setup.sh. To skip it once, in an emergency: `git push --no-verify`.)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Pushes that only delete a branch have nothing to check.
+only_deletes=true
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+	if [ "$local_sha" != "0000000000000000000000000000000000000000" ]; then
+		only_deletes=false
+	fi
+done
+if [ "$only_deletes" = true ]; then
+	exit 0
+fi
+
+bash scripts/check-clean.sh

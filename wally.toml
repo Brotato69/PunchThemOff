@@ -1,0 +1,22 @@
+[package]
+name = "brotato69/punch-them-off"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+
+[dependencies]
+Vide = "centau/vide@0.4.1"
+Charm = "littensy/charm@0.11.1"
+CharmSync = "littensy/charm-sync@0.4.1"
+VideCharm = "littensy/vide-charm@0.4.1"
+Remo = "littensy/remo@1.5.3"
+t = "osyrisrblx/t@3.1.1"
+Trove = "sleitnick/trove@1.8.0"
+
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3"
+
+[dev-dependencies]
+Jest = "jsdotlua/jest@3.10.0"
+JestGlobals = "jsdotlua/jest-globals@3.10.0"

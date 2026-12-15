@@ -1,0 +1,6 @@
+std = "roblox"
+exclude = ["Packages/**", "ServerPackages/**", "DevPackages/**"]
+
+[lints]
+# Vide puts child instances in the same table as properties: create("Frame")({ Size = ..., child1, child2 }).
+mixed_table = "allow"
