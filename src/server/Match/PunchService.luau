@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local PositionHistory = require(script.Parent.PositionHistory)
@@ -16,13 +17,21 @@ local Punches = require(script.Parent.Punches)
 local PunchService = {}
 
 -- Models with this tag can be punched even though no player owns them (the practice dummy).
-PunchService.punchableTag = "Punchable"
+PunchService.punchableTag = Damages.PUNCHABLE_TAG
 
 export type Options = {
 	-- Whether this player may punch right now (for example, not while flying from a hit). Nil: always.
 	canPunch: ((player: Player) -> boolean)?,
-	-- Told about every hit the server decides on.
-	onHit: ((attacker: Player, victim: Model, position: Vector3, direction: Vector3) -> ())?,
+	-- Whether this body can be hit right now (for example, not while protected after getting up). Nil: always.
+	canBeHit: ((body: Model) -> boolean)?,
+	-- Told about every hit the server decides on; answers whether it counted (only then do the screens show it).
+	onHit: ((attacker: Player, victim: Model, position: Vector3, direction: Vector3) -> boolean)?,
+}
+
+export type PunchService = {
+	-- Stops the punch this player has out, if any (they were knocked down while throwing it).
+	cancel: (userId: number) -> (),
+	stop: () -> (),
 }
 
 local function aliveRoot(model: Model): BasePart?
@@ -51,10 +60,11 @@ local function everyBody(): { Model }
 	return bodies
 end
 
--- Starts listening for punches. Returns a function that stops it.
-function PunchService.start(options: Options?): () -> ()
+-- Starts listening for punches.
+function PunchService.start(options: Options?): PunchService
 	local glove = Config.glove
 	local canPunch = if options ~= nil then options.canPunch else nil
+	local canBeHit = if options ~= nil then options.canBeHit else nil
 	local onHit = if options ~= nil then options.onHit else nil
 	local punches = Punches.new(glove)
 	-- Keep a little more than the forgiveness window, so the oldest sample needed is always there.
@@ -83,7 +93,12 @@ function PunchService.start(options: Options?): () -> ()
 			local root = aliveRoot(model)
 			if root ~= nil then
 				history.record(model, now, root.Position)
-				table.insert(bodies, { model = model, positions = history.since(model, now - glove.lagForgiveness) })
+				if canBeHit == nil or canBeHit(model) then
+					table.insert(
+						bodies,
+						{ model = model, positions = history.since(model, now - glove.lagForgiveness) }
+					)
+				end
 			end
 		end
 		history.prune(now)
@@ -93,9 +108,9 @@ function PunchService.start(options: Options?): () -> ()
 			if attacker == nil then
 				continue
 			end
-			Net.hit:fireAll(hit.attacker, hit.victim, hit.position)
-			if onHit ~= nil then
-				onHit(attacker, hit.victim, hit.position, hit.direction)
+			local counted = if onHit ~= nil then onHit(attacker, hit.victim, hit.position, hit.direction) else true
+			if counted then
+				Net.hit:fireAll(hit.attacker, hit.victim, hit.position)
 			end
 		end
 	end)
@@ -104,11 +119,14 @@ function PunchService.start(options: Options?): () -> ()
 		punches.forget(player.UserId)
 	end)
 
-	return function()
-		stopPunch()
-		heartbeat:Disconnect()
-		leaving:Disconnect()
-	end
+	return {
+		cancel = punches.cancel,
+		stop = function()
+			stopPunch()
+			heartbeat:Disconnect()
+			leaving:Disconnect()
+		end,
+	}
 end
 
 return PunchService

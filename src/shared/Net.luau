@@ -7,7 +7,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remo = require(ReplicatedStorage.Packages.Remo)
 local t = require(ReplicatedStorage.Packages.t)
 
+-- One update of the game state, as CharmSync sends it: everything at once ("init"), or only what changed ("patch").
+-- (Described here instead of borrowed from CharmSync, so this file does not load that package, which the tests cannot.)
+export type SyncPayload = { type: "init", data: { [string]: any } } | { type: "patch", data: { [string]: any } }
+
 type NetMap = {
+	-- Screen -> server: "I am ready, start sending me the game state."
+	ready: Remo.ClientToServer<>,
+	-- Server -> screen: game state updates (Charm Sync payloads).
+	sync: Remo.ServerToClient<{ SyncPayload }>,
 	-- Screen -> server: "I pressed punch". Nothing else is sent: the server decides where the glove goes and what it
 	-- hits, so asking is harmless.
 	punch: Remo.ClientToServer<>,
@@ -19,6 +27,8 @@ type NetMap = {
 }
 
 local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
+	ready = Remo.remote(),
+	sync = Remo.remote(t.array(t.interface({ type = t.string, data = t.table }))),
 	punch = Remo.remote(),
 	punched = Remo.remote(t.number),
 	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3),

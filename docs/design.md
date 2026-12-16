@@ -25,7 +25,7 @@ Every number below is a starting value and lives in one config file so it can be
 | Target match length | 60 to 90 seconds |
 | Glove reach | 8 studs |
 | Glove extend / retract time | 0.25 s / 0.25 s |
-| Damage per punch | 20% |
+| Damage per punch | 33% (three punches reach about 100%) |
 | Protection after standing up | 0.5 s |
 | Lag forgiveness on hits | 0.1 s |
 | Platform size | About 65 studs across, 3 rings |
@@ -78,7 +78,7 @@ All timing and reach numbers live in the config file so they can be tuned while 
 
 ## Damage, knockback and ragdoll
 
-A punch adds about 20% damage to the victim, and the more damage a player has, the further a hit throws them. There is no health bar: the water is the only way to be eliminated.
+A punch adds about 33% damage to the victim, and the more damage a player has, the further a hit throws them. A player takes at most three hits: three punches reach about 100%, and a hit at about 100% throws a player off the platform from almost anywhere. There is no health bar: the water is the only way to be eliminated.
 
 - **Damage percentage.** Every player starts a match at 0%, with no ceiling. The number shows over each player's head and resets for the next match.
 - **Every hit ragdolls.** Any hit knocks the victim back and makes the character go limp, with no separate stagger. Damage decides how far they fly.
@@ -86,7 +86,7 @@ A punch adds about 20% damage to the victim, and the more damage a player has, t
 - **Hits while flying.** A player who is flying or getting up can be hit again, which adds damage and a new push. They cannot punch or move until they are standing.
 - **Protection after standing up.** After standing up, a player cannot be hit for about 0.5 seconds, so nobody is chain-hit off the edge without a chance to react.
 
-Bombastic already contains a damage percentage and a server-side ragdoll throw that the agent may borrow and adapt (see Technical rules). In Bombastic the sideways push is multiplied by `1 + sqrt(damage) / 16`, and punches need much smaller base values than bombs.
+Bombastic already contains a damage percentage and a server-side ragdoll throw that the agent may borrow and adapt (see Technical rules). In Bombastic the sideways push is multiplied by `1 + sqrt(damage) / 16`. Punch Them Off uses a steeper curve based on the damage after the hit, so the first punches push a little and the punch that reaches about 100% throws far (owner's change, 16 December 2026).
 
 ## Arena and falling tiles
 
@@ -335,7 +335,7 @@ These items are not decided yet. The agent builds a placeholder where needed and
 
 - Glove reach is 8 studs. The original Wii Party minigame has a longer reach, so this may need tuning.
 - No bots at launch. Bombastic's bots are a reference for later.
-- The starting numbers (20% per punch, about half of Bombastic's outer bomb push, 0.5 s protection) are guesses to tune while playing.
+- The starting numbers (33% per punch, the push curve, 0.5 s protection) are guesses to tune while playing.
 - The match length of 60 to 90 seconds depends on the tile schedule the owner designs.
 - Roblox's normal walking speed and jump are used. Bombastic's walk speed 20 and jump height 7.2 are only a reference.
 - The game copies no Nintendo or Wii Party branding, art, names or audio.

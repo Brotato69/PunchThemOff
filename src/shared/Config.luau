@@ -55,6 +55,52 @@ export type DamageSettings = {
 	protectionAfterStandingUp: number,
 }
 
+-- How hard a punch throws the player it hits. The throw is a speed, in studs per second: straight up, and sideways
+-- along the punch. The sideways part depends on the damage the player has after the hit (as in Smash), so the punch
+-- that takes a player to 100% is the one that throws them off.
+export type KnockbackSettings = {
+	-- How fast a hit throws upwards. The same at any damage, so a damaged player flies further but not longer.
+	up: number,
+	-- How fast a hit throws sideways when the player has 0% and 100% damage after it.
+	side: number,
+	sideAt100: number,
+	-- How the sideways throw grows between those two: 1 grows evenly, higher grows slowly at first and steeply near
+	-- 100%. Past 100% it keeps growing.
+	growth: number,
+}
+
+-- How long a player stays down after a hit, before getting back up.
+export type KnockdownSettings = {
+	-- At least this long after the last hit, in seconds.
+	minDownSeconds: number,
+	-- Lying still on the floor for this long, in seconds. A body moving slower than `stillSpeed` (studs per second)
+	-- counts as lying still.
+	lieSeconds: number,
+	stillSpeed: number,
+	-- Never longer than this after the last hit (for a body that keeps sliding or twitching), as long as it is over
+	-- the floor, in seconds.
+	maxDownSeconds: number,
+	-- How often the server looks at a body that is down, in seconds.
+	checkSeconds: number,
+}
+
+-- How a limp body behaves (taken from Bombastic).
+export type RagdollSettings = {
+	-- How far a limp joint can bend, and twist, before it stops, in degrees.
+	jointConeDegrees: number,
+	jointTwistDegrees: number,
+	-- Getting back up: the body glides upright onto the floor under it in this many seconds, and is let go this many
+	-- studs above it. The floor is looked for this far below the body, in studs.
+	standUpSeconds: number,
+	floorGap: number,
+	standUpFloorReach: number,
+	-- A body counts as over the floor when there is floor this far below its legs, in studs.
+	landedReach: number,
+	-- After standing up, the body cannot fall over stiffly for this long, in seconds. That covers the moment the
+	-- player's computer takes control of the character again.
+	settleSeconds: number,
+}
+
 export type MatchSettings = {
 	minPlayers: number,
 	maxPlayers: number,
@@ -90,6 +136,34 @@ local glove: GloveSettings = {
 	bodyAbove = 2.5,
 }
 
+-- With 33% per punch: the first punch throws about 9 studs, the second about 18, and the third (99%) throws a player
+-- off the platform from almost anywhere (the middle is 32 studs from the edge). Distances include the slide after
+-- landing.
+local knockback: KnockbackSettings = {
+	up = 28,
+	side = 5,
+	sideAt100 = 82,
+	growth = 2.5,
+}
+
+local knockdown: KnockdownSettings = {
+	minDownSeconds = 0.6,
+	lieSeconds = 0.2,
+	stillSpeed = 3,
+	maxDownSeconds = 3,
+	checkSeconds = 0.05,
+}
+
+local ragdoll: RagdollSettings = {
+	jointConeDegrees = 60,
+	jointTwistDegrees = 45,
+	standUpSeconds = 0.2,
+	floorGap = 0.3,
+	standUpFloorReach = 6,
+	landedReach = 3,
+	settleSeconds = 1,
+}
+
 -- Things that only exist while testing in Studio.
 export type DevSettings = {
 	-- A practice dummy in the middle of the arena to punch when testing alone (until the tutorial dummy of stage 4).
@@ -101,7 +175,8 @@ local dev: DevSettings = {
 }
 
 local damage: DamageSettings = {
-	perPunch = 20,
+	-- Three punches take a player to 99%.
+	perPunch = 33,
 	protectionAfterStandingUp = 0.5,
 }
 
@@ -120,6 +195,9 @@ return {
 	arena = arena,
 	glove = glove,
 	damage = damage,
+	knockback = knockback,
+	knockdown = knockdown,
+	ragdoll = ragdoll,
 	match = match,
 	testRespawnDelay = testRespawnDelay,
 	dev = dev,

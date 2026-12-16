@@ -90,6 +90,16 @@ describe("Punches", function()
 		expect(punches.isPunching(1, 1)).toBe(false)
 	end)
 
+	it("hits nothing more with a punch that was stopped", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		punches.cancel(1)
+		expect(#punches.step(0.2, { body(target, Vector3.new(0, 0, -5)) })).toBe(0)
+		-- The glove still has to come back before the next punch.
+		expect(punches.start(1, me, 0.2, HELD, FORWARD)).toBe(false)
+	end)
+
 	it("lets a forgotten player punch again at once", function()
 		local punches = Punches.new(GLOVE)
 		local me = Instance.new("Model")

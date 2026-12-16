@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local GloveRig = require(script.Parent.GloveRig)
 
@@ -68,8 +69,11 @@ function GloveView.start(): GloveView
 			end
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
 			local root = character:FindFirstChild("HumanoidRootPart")
-			if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+			-- No glove on a body that is down: it would float about while the body flops around.
+			local down = character:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true
+			if down or humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 				entry.rig.setVisible(false)
+				entry.punchedAt = nil
 				continue
 			end
 			local extension = 0

@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local GloveView = require(script.Parent.GloveView)
@@ -88,6 +89,10 @@ function PunchClient.start()
 		local humanoid = aliveHumanoid(character)
 		local now = os.clock()
 		if character == nil or humanoid == nil or now < busyUntil then
+			return
+		end
+		-- Knocked down: no punching until back on your feet (the server would refuse it anyway).
+		if character:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true then
 			return
 		end
 		busyUntil = now + duration

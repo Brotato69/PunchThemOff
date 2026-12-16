@@ -42,6 +42,8 @@ export type Punches = {
 	isPunching: (attacker: number, now: number) -> boolean,
 	-- Moves every glove on to `now` and returns what they hit since the last step.
 	step: (now: number, bodies: { Body }) -> { Hit },
+	-- Stops the punch `attacker` has out, if any: it hits nothing more (they were knocked down while throwing it).
+	cancel: (attacker: number) -> (),
 	-- Forgets a player (they left, or their character was removed).
 	forget: (attacker: number) -> (),
 }
@@ -104,6 +106,9 @@ function Punches.new(glove: Config.GloveSettings): Punches
 				end
 			end
 			return hits
+		end,
+		cancel = function(attacker: number)
+			active[attacker] = nil
 		end,
 		forget = function(attacker: number)
 			active[attacker] = nil
