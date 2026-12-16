@@ -8,7 +8,7 @@ Punch Them Off is a standalone Roblox party brawler in which 2 to 8 players punc
 
 The game is inspired by the Wii Party minigame Tropical Punch: players stand on a platform over water and extend a boxing glove on a spring to knock each other into the water. Punch Them Off keeps that simple loop and adds a Smash-style damage percentage, so a hit throws a player further the more damage they have taken.
 
-The game is a skill game. Everyone has the same glove, a punch is a commitment (you cannot move while the glove is out), and there are no glove abilities, power-ups or paid advantages at launch. Cosmetics are added later by the owner.
+The game is a skill game. Everyone has the same glove, a punch is a commitment (you cannot move while the glove is out), and there are no glove abilities, power-ups or paid advantages at launch. Players earn cosmetics and coins through play and a seasonal Battle Pass, and nothing they unlock or buy changes how the game plays.
 
 Roblox already has similar punch-off games. One called "Punch Off!" also uses spring gloves and had very little traffic when checked on 15 December 2026, so the working title avoids that name. Before the title is locked, the owner checks it in Roblox's own search.
 
@@ -44,7 +44,7 @@ Each player uses their own Roblox avatar, Roblox's normal camera, and Roblox's n
 | Console | X, or the right trigger | Left thumbstick | Roblox's jump button |
 | Mobile | A big punch button on the right of the screen | Roblox's thumbstick | Roblox's jump button, next to the punch button |
 
-There is no sprint, dash, block or aim assist. While the glove is out, the player cannot walk or jump. Everyone has the same glove; skins are added later by the owner.
+There is no sprint, dash, block or aim assist. While the glove is out, the player cannot walk or jump. Everyone has the same glove in play; skins change only how it looks.
 
 ## Match flow
 
@@ -54,7 +54,7 @@ A match is one single fight with no rounds. The lobby and the arena sit in the s
 2. **Setup.** Each fighter is placed on one of 8 start spots around the rim of the platform, facing the centre. Movement is locked during a 3-2-1 countdown, which keeps the start fair.
 3. **Fight.** After "GO!" everyone punches freely. Tiles fall as the match goes on, so a fight always ends. The target length is 60 to 90 seconds.
 4. **Elimination.** A player who touches the water is out and spectates until the match ends.
-5. **Winner.** When one player is left, that player wins and their name shows for 3 seconds. There is no other banner, cutscene or rank screen.
+5. **Winner.** When one player is left, that player wins and their name shows for 3 seconds. There is no other banner, cutscene or rank screen, and each player's coin and XP payout shows as a small pop-up in the lobby.
 6. **Back to the lobby.** Everyone returns to the lobby and the next 15-second countdown begins.
 
 A player who joins during a match waits in the lobby. A lobby mini-game for those players is designed later by the owner.
@@ -68,7 +68,7 @@ A punch is one button press: a spring with a boxing glove shoots out in a straig
 - **Locked while out.** The player cannot walk or jump while the glove is extended.
 - **No charge, no aim assist.** The glove always goes straight ahead in the direction the avatar faces.
 - **Hits count only on the way out.** One punch can hit each player at most once.
-- **Same glove for everyone.** It looks like a cartoon coil spring with a boxing glove. Skins come later.
+- **Same glove for everyone.** It looks like a cartoon coil spring with a boxing glove. Skins change only the look.
 
 ### Who decides a hit
 
@@ -124,6 +124,8 @@ The lobby is where players wait between matches, and the same place teaches new 
 
 Bombastic's bots may be read as a reference for the dummy, but there are no bots in matches at launch.
 
+The lobby also holds the Locker, Shop, Battle Pass and Quests buttons and shows each player's payout pop-up after a match (see Progression, rewards and cosmetics).
+
 ## HUD, look, effects and sound
 
 The game looks bright, chunky and cartoonish, with a tropical feel: sunny sky, blue water, wooden or sandy tiles. The screen stays clean so the fight is easy to read.
@@ -137,7 +139,122 @@ The game looks bright, chunky and cartoonish, with a tropical feel: sunny sky, b
 
 There is no match timer, no fly-in camera, no "Finish!" banner and no rank screen. Nintendo and Wii Party artwork, names, sounds and music must not be copied: all art, names and audio are original.
 
-There are no coins, shop or inventory at launch. The game saves only a win counter, using the same data approach as Bombastic. The owner adds cosmetics later, and the game has one mode, free-for-all. A 1-vs-all mode and teams are possible later.
+Coins, XP, the shop and cosmetics are described under Progression, rewards and cosmetics, and the game has one mode, free-for-all. A 1-vs-all mode and teams are possible later.
+
+## Progression, rewards and cosmetics
+
+Players earn coins and XP from every match, spend coins on cosmetics, and climb a free or premium seasonal Battle Pass. Everything they unlock or buy is cosmetic only and never changes how the game plays. All numbers below are starting values that live in config and catalogue files, as in Bombastic.
+
+### Principles
+
+- Cosmetic only: no unlock, purchase or boost gives reach, damage, speed or any other gameplay advantage.
+- No trading between players. Boxes exist but are never sold.
+- Everyone sees everyone's equipped cosmetics and title during a match. Level and pass tier stay private, in the Locker profile only.
+- The server grants every reward, purchase and equip. The client only asks.
+
+### Coins and XP per match
+
+Every player in a match is paid by what they did, using Bombastic's reward rules adapted to this game. A player who leaves mid-match counts as out and is paid at their placement. There is no extra AFK rule.
+
+| Source | Coins |
+|---|---|
+| Every 10 seconds alive | 5 |
+| Each knock-off (the last player who hit the victim before the fall) | 10 |
+| Placement bonus | 1st 40, 2nd 20, 3rd 10 |
+| First match ever | 50 |
+| First match of the day (day changes at 00:00 UTC) | 25 |
+| Friend bonus (a friend is in the same server) | 5% on top, coins only |
+
+XP equals the coins above before any bonus, boost or friend bonus. Each line is rounded down on its own, so the payout pop-up in the lobby adds up to its total. Nothing for sale changes the base amounts.
+
+### Battle Pass
+
+The Battle Pass is the only level track. XP from matches and quests fills 100 tiers, and everything claimed is owned forever.
+
+- **Pace.** Each tier costs a flat 100 XP, so tier 100 needs 10,000 XP, about 10 hours of play. This is a starting value to tune from real play.
+- **Season.** A season lasts 6 weeks and starts and ends on a Monday at 00:00 UTC. At tier 100 XP stops, and a screen counts down to the next season while coins are still earned.
+- **Free and premium tracks.** Both run to tier 100. The free track has fewer rewards and lower rarities. The premium track has more and better ones.
+- **Reward density.** Free gives a cosmetic on about every 4th tier. Premium gives one on about every 2nd tier. Tiers without a cosmetic give coins, a box, boost time or a title, and so does any tier where launch cosmetics run out.
+- **Rarity spread.** Free is mostly Common and Rare, with an Epic at tiers 50 and 100. Premium is mostly Rare and Epic, with a Legendary at tiers 25, 50, 75 and 100. The premium tier 100 item is the season's best, and premium also gives an instant reward at tier 1.
+- **Buying premium.** The price is set later. It is sold as a new developer product each season, because a game pass can only be bought once. Buying premium late unlocks every premium reward for tiers already reached.
+- **Buying tiers.** Players can buy tiers with Robux. The price per tier is set later.
+- **Delivery.** Rewards are granted the moment they are earned, with a pop-up in the lobby and no claim button. Premium-only rewards go only to players who own that season's premium pass.
+- **End of season.** Pass exclusives leave the shop and may only return in a rare reprint season. Tiers start again at 0 in the next season.
+
+### Quests
+
+Quests are in at launch. Daily quests reset at 00:00 UTC, and weekly quests reset every Monday at 00:00 UTC. A missed day costs nothing, and there are no streaks. Together, quests add about 3,500 XP over a 6-week season, roughly a third of the pass.
+
+| Quest | Type | Coins | XP |
+|---|---|---|---|
+| Play 3 matches | Daily | 30 | 10 |
+| Knock off 5 players | Daily | 50 | 15 |
+| Win a match | Daily | 75 | 25 |
+| Play 25 matches | Weekly | 300 | 60 |
+| Knock off 40 players | Weekly | 400 | 80 |
+| Win 5 matches | Weekly | 500 | 100 |
+
+Completing the weekly set also gives one box.
+
+### Cosmetics
+
+There are six cosmetic categories. Players pick one item per category in the Locker, and everyone sees them during a match.
+
+| Category | What it changes |
+|---|---|
+| Glove skin | How the boxing glove looks |
+| Spring style | The coil, for example zigzag or candy cane |
+| Hit effect | The starburst on a hit |
+| Splash effect | The splash when someone falls in the water |
+| Comic text set | The word that pops up on a hit, with 3 words for light, medium and heavy hits |
+| Title | A name tag next to the player's name |
+
+- **Rarity.** Four tiers: Common (grey), Rare (blue), Epic (purple) and Legendary (gold). Rarity affects price and how flashy the effect is, never gameplay.
+- **Comic text.** Each set is a look and three words, such as "POW!", "BAM!" and "WHAM!", drawn as big comic lettering over the impact with a starburst behind it. The lettering and words are original and must not copy any comic or film brand. The slot starts empty, and the sets come from the pass, the coin shop and boxes.
+- **Titles.** Titles are earned from milestones (for example 10, 50, 100 and 500 wins, knock-off totals, quest sets and pass tiers). They are never sold.
+- **Starting items.** Every player owns one free default per category, except comic text, and has no title equipped.
+- **Launch content.** About 28 cosmetics at launch, for example 8 glove skins, 4 spring styles, 5 hit effects, 5 splash effects and 6 comic text sets. The owner adds more later, so the catalogue must make adding an item a one-entry change.
+
+### Coin shop
+
+The coin shop is always open and lists every cosmetic that is not a pass exclusive or Robux-only. A featured row changes weekly, with no countdown pressure on anything else.
+
+| Rarity | Starting price (coins) |
+|---|---|
+| Common | 200 |
+| Rare | 600 |
+| Epic | 1,500 |
+| Legendary | 4,000 |
+
+About half of the launch cosmetics are unlocked through the pass and boxes, and the rest are sold here. Prices live in the catalogue file, as in Bombastic.
+
+### Boxes
+
+Boxes are earned from weekly quests and Battle Pass tiers only. They are never sold for coins or Robux, so they are not paid random items.
+
+- **Contents.** One cosmetic from the coin-shop pool. Pass exclusives and Robux-only items are never in a box.
+- **Odds.** Common 60%, Rare 28%, Epic 10% and Legendary 2%, shown on the opening screen.
+- **Duplicates.** An item the player already owns turns into coins worth half its shop price.
+
+### Robux offers
+
+Robux sells coins, boosts and a few cosmetics, and nothing that changes gameplay. Every Robux price is a placeholder, and an offer with product id 0 shows as "coming soon", as in Bombastic.
+
+- **Coin bundles.** Four bundles of 1,000, 3,000, 8,000 and 20,000 coins, with the third marked "Best seller".
+- **Boosts.** Three types: 2× coins, 2× XP and 2× both. Each comes in 30-minute, 1-hour and 2-hour lengths. A boost only multiplies its own currency by 2. Buying more of the same type adds time and never raises the multiplier, and there is no cap on how much time a player can hold. The "both" boost adds time to the coins timer and the XP timer.
+- **Exclusives.** Three Robux-only cosmetics at launch (a glove skin, a hit effect and a comic text set) at Epic and Legendary rarity. They are sold as game passes, owned forever, and never appear in the coin shop or boxes.
+- **Battle Pass.** The premium pass and tier skips, as described above.
+
+### Lobby menu and notifications
+
+The lobby has four buttons: Locker, Shop, Battle Pass and Quests. Each shows a small dot when something is new, claimable or affordable, as Bombastic's shop alerts do. None of them can be opened during a match.
+
+- **Locker.** One slot per category with a live preview of the glove and hit effect. A change is saved and applies from the next match. It also shows the player's profile and stats.
+- **Stats and leaderboard.** The game tracks wins, knock-offs and matches played. One lobby leaderboard shows weekly wins and resets every Monday at 00:00 UTC.
+
+### Numbers still to set
+
+These are placeholders until the owner decides: the premium pass price, the price per bought tier, the Robux price of every bundle and boost, the Robux price of the three exclusives, and the Roblox product and game pass ids. The coin and XP numbers above are starting values to tune while playing.
 
 ## Technical rules
 
@@ -166,6 +283,8 @@ Bombastic reference: https://github.com/Brotato69/Bombastic
 | Numbers and config | `src/shared/Config.luau` |
 | Match states, bots and spectating | Bombastic's match machine and bot code |
 
+For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau` (coin payout), `Catalogue.luau` (skins, rarity, coin bundles and boost offers), `ShopOrder.luau`, `ShopAlerts.luau`, `BuyConfirm.luau`, `BoostRules.luau`, `FriendBonus.luau`, and `PlayerProfile.luau` with `ProfileView.luau` (saved data and profile). Bombastic's boost hold limit is not used here, because boost time has no cap.
+
 ### What must be built new
 
 - **Punch source.** Bombastic's damage comes from bombs, so the punch (a spring and glove that hits in a line) is new.
@@ -192,6 +311,13 @@ The agent builds in six stages, in this order. After each stage the owner tests 
 5. **Falling tiles.** The modular tile removal, with a placeholder schedule the owner replaces later.
 6. **HUD, effects and sound.** Damage numbers, alive counter, kill feed, hit shake, effects, sounds and music.
 
+The progression systems are built after stage 6, in four more stages that the owner also tests after each one:
+
+- **Stage 7: Data and payouts.** Saved player data, the coin and XP payout after each match, and the payout pop-up.
+- **Stage 8: Locker and shop.** The cosmetic catalogue, the six categories, the Locker, the coin shop, equipping, and everyone seeing equipped cosmetics, including the comic text on hits.
+- **Stage 9: Battle Pass and quests.** Seasons, the free and premium tracks, quests, boxes and titles.
+- **Stage 10: Robux offers.** Coin bundles, boosts, the premium pass, tier skips and the three exclusives, with "coming soon" until the product ids exist.
+
 ## Open items and assumptions
 
 These items are not decided yet. The agent builds a placeholder where needed and does not guess a final answer.
@@ -200,7 +326,8 @@ These items are not decided yet. The agent builds a placeholder where needed and
 |---|---|---|
 | Which tiles fall and when | Owner | Open; placeholder schedule at stage 5 |
 | Lobby mini-game for waiting players | Owner | Open; the agent leaves a spot |
-| Cosmetics and glove skins | Owner | Open; added after launch |
+| Cosmetics and glove skins | Owner | Owner makes the art and content; about 28 at launch, more added later |
+| Bombastic GitHub link | Owner | Added in Technical rules |
 | Final game name | Owner | Working title; check Roblox search first |
 | Tutorial dummy details | Agent | Agent decides within the rules above |
 
@@ -212,3 +339,6 @@ These items are not decided yet. The agent builds a placeholder where needed and
 - The match length of 60 to 90 seconds depends on the tile schedule the owner designs.
 - Roblox's normal walking speed and jump are used. Bombastic's walk speed 20 and jump height 7.2 are only a reference.
 - The game copies no Nintendo or Wii Party branding, art, names or audio.
+- The progression numbers (5 coins per 10 seconds alive, 10 per knock-off, 100 XP per tier, shop prices, quest rewards) are starting values to tune while playing.
+- Tier 100 in about 10 hours of play is a target, and the real pace is checked after the first season.
+- Boxes are never sold, so they are not paid random items. If boxes are ever sold, Roblox's rules on shown odds and restricted countries apply and the design must be revisited first.
