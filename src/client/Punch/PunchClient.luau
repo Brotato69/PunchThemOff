@@ -1,11 +1,13 @@
 --!strict
 
 -- The punch on this player's screen. Pressing punch draws the glove shooting out at once (no waiting for the server),
--- locks the player in place until it is back, and tells the server, which decides what it hits. Other players'
--- punches are drawn when the server says they happened.
+-- locks the player in place until it is back, and tells the server, which decides what it hits. A punch that hit
+-- nobody keeps the player locked a moment longer (Config.glove.missRecovery), as the server does. Other players' (and
+-- test fighters') punches are drawn when the server says they happened.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -57,6 +59,9 @@ function PunchClient.start()
 	local saved: Saved? = nil
 	-- Counts punches, so an old punch ending does not unlock a newer one.
 	local punchNumber = 0
+	-- Whether the server said the current punch hit something, and which punch is kept locked longer for missing.
+	local landed = false
+	local missLocked: number? = nil
 
 	local function lock(humanoid: Humanoid)
 		if saved == nil or saved.humanoid ~= humanoid then
@@ -114,13 +119,29 @@ function PunchClient.start()
 		busyUntil = now + duration
 		punchNumber += 1
 		local mine = punchNumber
+		landed = false
+		missLocked = nil
 		gloves.punch(character)
 		lock(humanoid)
 		Net.punch:fire()
 		task.delay(duration, function()
-			if punchNumber == mine then
-				unlock()
+			if punchNumber ~= mine then
+				return
 			end
+			if landed then
+				unlock()
+				return
+			end
+			-- No hit (as far as this screen knows yet): locked a moment longer. If word of a hit still comes in meanwhile
+			-- (on a slow connection), the lock ends at once.
+			missLocked = mine
+			busyUntil = os.clock() + Config.glove.missRecovery
+			task.delay(Config.glove.missRecovery, function()
+				if punchNumber == mine and missLocked == mine then
+					missLocked = nil
+					unlock()
+				end
+			end)
 		end)
 	end)
 
@@ -131,14 +152,21 @@ function PunchClient.start()
 	end)
 
 	Net.punched:connect(function(userId: number)
-		local other = Players:GetPlayerByUserId(userId)
-		local character = if other ~= nil then other.Character else nil
-		if character ~= nil and other ~= player then
+		local character = Bodies.find(userId)
+		if character ~= nil and userId ~= player.UserId then
 			gloves.punch(character)
 		end
 	end)
 
-	Net.hit:connect(function(_attacker: number, victim: Model)
+	Net.hit:connect(function(attacker: number, victim: Model)
+		if attacker == player.UserId then
+			landed = true
+			if missLocked == punchNumber then
+				missLocked = nil
+				busyUntil = os.clock()
+				unlock()
+			end
+		end
 		if victim.Parent ~= nil then
 			flash(victim)
 		end

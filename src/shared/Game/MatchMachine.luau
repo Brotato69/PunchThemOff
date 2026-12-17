@@ -5,7 +5,8 @@
 -- and `playerRemoved` when a fighter falls in the water, resets or leaves.
 --
 -- Players who go out in the same second are judged together on the next tick: the one who went out last places higher,
--- so of the final two, the last to touch the water wins. Two who touch it at exactly the same moment are drawn by lot.
+-- so of the final two, the last to touch the water wins. When the last ones touch it at exactly the same moment, the
+-- match is a draw: nobody wins.
 local Phase = require(script.Parent.Phase)
 
 type Phase = Phase.Phase
@@ -40,10 +41,10 @@ export type State = {
 	removed: { Removal },
 	-- Who won. Only set during the Winner phase, and nil if nobody won.
 	winner: number?,
+	-- The players who drew: the last ones out touched the water at exactly the same moment, so nobody won. Only set
+	-- during the Winner phase, and empty otherwise.
+	drawn: { number },
 }
-
--- Picks one of several players who went out at exactly the same moment. The game draws by lot; tests pass their own.
-export type Pick = (userIds: { number }) -> number
 
 local MatchMachine = {}
 
@@ -55,6 +56,7 @@ function MatchMachine.new(): State
 		alive = {},
 		removed = {},
 		winner = nil,
+		drawn = {},
 	}
 end
 
@@ -65,22 +67,12 @@ local function enter(state: State, phase: Phase, seconds: number): State
 	return nextState
 end
 
-local randomPick: Pick = function(userIds: { number }): number
-	return userIds[math.random(1, #userIds)]
-end
-
--- With one player left, that player wins. If the last players went out in the same second, the one who went out last
--- wins, and of several who went out at exactly that moment one is drawn. If the last one left the server, nobody wins.
-local function findWinner(state: State, pick: Pick): number?
-	if #state.alive == 1 then
-		return state.alive[1]
-	end
-	if #state.alive > 1 then
-		return nil
-	end
+-- Everyone who went out at the very last moment, in the order they were reported. Nobody when the last one out left
+-- the server.
+local function lastOut(state: State): { number }
 	local last = state.removed[#state.removed]
 	if last == nil or last.reason ~= "Eliminated" then
-		return nil
+		return {}
 	end
 	local tied: { number } = {}
 	for index = #state.removed, 1, -1 do
@@ -88,9 +80,29 @@ local function findWinner(state: State, pick: Pick): number?
 		if removal.at ~= last.at or removal.reason ~= "Eliminated" then
 			break
 		end
-		table.insert(tied, removal.userId)
+		table.insert(tied, 1, removal.userId)
 	end
-	return if #tied == 1 then tied[1] else pick(tied)
+	return tied
+end
+
+-- The match is over: with one player left, that player wins. If the last players went out in the same second, the one
+-- who went out last wins, and several who went out at exactly that moment draw. If the last one left the server,
+-- nobody wins.
+local function finish(state: State, timings: Timings): State
+	local nextState = enter(state, Phase.Winner, timings.winnerShownFor)
+	nextState.winner = nil
+	nextState.drawn = {}
+	if #state.alive == 1 then
+		nextState.winner = state.alive[1]
+	elseif #state.alive == 0 then
+		local last = lastOut(state)
+		if #last == 1 then
+			nextState.winner = last[1]
+		elseif #last > 1 then
+			nextState.drawn = last
+		end
+	end
+	return nextState
 end
 
 local function startMatch(state: State, timings: Timings, eligible: { number }): State
@@ -103,12 +115,13 @@ local function startMatch(state: State, timings: Timings, eligible: { number }):
 	nextState.alive = table.clone(fighters)
 	nextState.removed = {}
 	nextState.winner = nil
+	nextState.drawn = {}
 	return nextState
 end
 
 -- One second has passed. `eligible` lists the players who could join a match right now (loaded in, with a living
 -- character, and not AFK), in the order they should get a place. It is only used before a match starts.
-function MatchMachine.tick(state: State, timings: Timings, eligible: { number }, pick: Pick?): State
+function MatchMachine.tick(state: State, timings: Timings, eligible: { number }): State
 	local phase = state.phase
 
 	if phase == Phase.Waiting then
@@ -130,9 +143,7 @@ function MatchMachine.tick(state: State, timings: Timings, eligible: { number },
 	end
 
 	if Phase.isMatchPhase(state.phase) and #state.alive <= 1 then
-		local nextState = enter(state, Phase.Winner, timings.winnerShownFor)
-		nextState.winner = findWinner(state, pick or randomPick)
-		return nextState
+		return finish(state, timings)
 	end
 
 	if phase == Phase.Intro then
@@ -179,7 +190,8 @@ function MatchMachine.playerRemoved(state: State, userId: number, reason: Remova
 	return nextState
 end
 
--- Everyone who fought in the match, best first: the winner, then the others from the last one out to the first.
+-- Everyone who fought in the match, best first: the winner, then the others from the last one out to the first. (In a
+-- draw, the players who drew come first.)
 function MatchMachine.placements(state: State): { number }
 	local order: { number } = {}
 	if state.winner ~= nil then

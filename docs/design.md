@@ -28,7 +28,7 @@ Every number below is a starting value and lives in one config file so it can be
 | Extra lock after a missed punch | 0.2 s |
 | Damage per punch | 33% (three punches reach about 100%) |
 | First punch throws | About 10 studs |
-| Follow-up hits keep a player down longer | Only in the first 1 s of a knockdown |
+| Follow-up hits on a knocked-down player | Only in the first 1 s of the knockdown |
 | Protection after standing up | 0.5 s |
 | Lag forgiveness on hits | 0.1 s |
 | Platform size | About 65 studs across, 3 rings |
@@ -90,7 +90,7 @@ A punch adds about 33% damage to the victim, and the more damage a player has, t
 - **Every hit ragdolls.** Any hit knocks the victim back and makes the character go limp, with no separate stagger. Damage decides how far they fly.
 - **Push strength.** The sideways push grows with damage, and the throw height stays the same, so a damaged player flies further without staying in the air longer. Even the first punch feels powerful: it throws a player about 10 studs, so standing near the edge is dangerous at any damage.
 - **Hits while flying.** A player who is flying or getting up can be hit again, which adds damage and a new push, so a well-timed follow-up makes a fun combo. They cannot punch or move until they are standing.
-- **No endless knockdowns.** Only hits in the first second of a knockdown keep the player down longer. Later hits still add damage and throw them, but the player gets up as soon as they land, so a group cannot keep someone on the floor without a chance to fight back.
+- **No endless knockdowns.** Follow-up hits only land in the first second of a knockdown. After that the player cannot be hit until they have stood up and their protection is over, so a group cannot keep someone on the floor without a chance to fight back.
 - **Protection after standing up.** After standing up, a player cannot be hit for about 0.5 seconds, so nobody is chain-hit off the edge without a chance to react.
 
 Bombastic already contains a damage percentage and a server-side ragdoll throw that the agent may borrow and adapt (see Technical rules). In Bombastic the sideways push is multiplied by `1 + sqrt(damage) / 16`. Punch Them Off uses a steeper curve based on the damage after the hit (owner's change, 16 December 2026): the first punch throws about 10 studs, the second still leaves a player on the platform when they start from the middle, and the punch that reaches about 100% throws far. The distances are tuned in Studio, not taken from Bombastic.
@@ -372,7 +372,7 @@ These items are not decided yet. The agent builds a placeholder where needed and
 
 - Glove reach is 8 studs. The original Wii Party minigame has a longer reach, so this may need tuning.
 - No bots at launch. Bombastic's bots are a reference for later. Punch Park makes sure a player alone in a server still has something to play.
-- The starting numbers (33% per punch, the push curve, 0.2 s extra after a miss, 1 s of knockdown extension, 0.5 s protection) are guesses to tune while playing.
+- The starting numbers (33% per punch, the push curve, 0.2 s extra after a miss, the 1 s combo window, 0.5 s protection) are guesses to tune while playing.
 - The match length of 60 to 90 seconds depends on the tile schedule.
 - Roblox's normal walking speed and jump are used. Bombastic's walk speed 20 and jump height 7.2 are only a reference.
 - The game copies no Nintendo or Wii Party branding, art, names or audio.

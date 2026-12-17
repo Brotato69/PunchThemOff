@@ -66,6 +66,7 @@ function MatchService.start(
 			alive = aliveIds,
 			waitingCount = waitingCount,
 			winnerName = if state.phase == Phase.Winner and winner ~= nil then names[winner] or "" else "",
+			draw = state.phase == Phase.Winner and #state.drawn > 0,
 		})
 	end
 
@@ -129,7 +130,17 @@ function MatchService.start(
 			Log.info("Match", "GO!")
 		elseif state.phase == Phase.Winner then
 			local winner = state.winner
-			Log.info("Match", if winner ~= nil then `{nameOf(winner)} wins` else "Nobody wins")
+			if winner ~= nil then
+				Log.info("Match", `{nameOf(winner)} wins`)
+			elseif #state.drawn > 0 then
+				local drawnNames: { string } = {}
+				for _, userId in state.drawn do
+					table.insert(drawnNames, nameOf(userId))
+				end
+				Log.info("Match", `Draw: {table.concat(drawnNames, " and ")} touched the water at the same moment`)
+			else
+				Log.info("Match", "Nobody wins")
+			end
 		elseif previous.phase == Phase.Winner then
 			Log.info("Match", "Everyone goes back to the lobby")
 		else

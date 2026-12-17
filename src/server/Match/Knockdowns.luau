@@ -4,8 +4,9 @@
 --
 -- 1. Its damage percentage goes up, and it is thrown along the punch (further the more damage it had) and goes limp.
 --    The server takes over its movement while it is limp, so a cheater's computer cannot ignore the throw.
--- 2. It flies, lands and lies still for a moment. It can be hit again all that time (and while getting up): every hit
---    adds damage and throws it again.
+-- 2. It flies, lands and lies still for a moment. In the first second (Config.knockdown.comboSeconds) it can be hit
+--    again: every hit adds damage and throws it again, so a quick follow-up makes a combo. After that it cannot be hit
+--    until it is up, so nobody is kept on the floor for good.
 -- 3. It gets up quickly, gets its movement back, and cannot be hit for a short while
 --    (Config.damage.protectionAfterStandingUp), so nobody is chain-hit off the edge without a chance to react.
 --
@@ -30,13 +31,16 @@ export type Knockdowns = {
 	hit: (body: Model, direction: Vector3) -> boolean,
 	-- Whether the body is down (thrown, lying, or getting up). It cannot punch or move then.
 	isDown: (body: Model) -> boolean,
-	-- Whether a punch can hit this body right now (not while it is protected after getting up).
+	-- Whether a punch can hit this body right now: not once a knockdown's combo time is over, and not while it is
+	-- protected after getting up.
 	canBeHit: (body: Model) -> boolean,
 	-- Sets the damage kept under this body id back to 0% (a new character, or the dummy came back).
 	resetDamage: (id: string) -> (),
 }
 
 type Down = {
+	-- The first hit of this knockdown, and the latest.
+	since: number,
 	lastHitAt: number,
 	stillSince: number?,
 }
@@ -138,7 +142,8 @@ function Knockdowns.new(
 
 			local down = downs[body]
 			if down == nil then
-				local created: Down = { lastHitAt = os.clock(), stillSince = nil }
+				local now = os.clock()
+				local created: Down = { since = now, lastHitAt = now, stillSince = nil }
 				downs[body] = created
 				task.spawn(function()
 					local ok = Safely.run("Knockdowns", function()
@@ -166,8 +171,13 @@ function Knockdowns.new(
 			return downs[body] ~= nil
 		end,
 		canBeHit = function(body: Model): boolean
+			local now = os.clock()
+			local down = downs[body]
+			if down ~= nil then
+				return KnockRules.inCombo(now, down.since, Config.knockdown)
+			end
 			local until_ = protectedUntil[body]
-			return until_ == nil or os.clock() >= until_
+			return until_ == nil or now >= until_
 		end,
 		resetDamage = function(id: string)
 			local damages = state.damages()

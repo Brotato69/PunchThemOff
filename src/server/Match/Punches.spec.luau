@@ -16,12 +16,14 @@ local GLOVE: Config.GloveSettings = {
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
 	startSlack = 0.1,
+	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
 	hitRadius = 1,
 	bodyRadius = 1.5,
 	bodyBelow = 3,
 	bodyAbove = 2.5,
+	standardMiddle = 3,
 }
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -84,10 +86,40 @@ describe("Punches", function()
 		local punches = Punches.new(GLOVE)
 		local me = Instance.new("Model")
 		expect(punches.start(1, me, 0, HELD, FORWARD)).toBe(true)
+		punches.landed(1)
 		expect(punches.isPunching(1, 0.3)).toBe(true)
 		expect(punches.start(1, me, 0.3, HELD, FORWARD)).toBe(false)
 		expect(punches.start(1, me, 0.45, HELD, FORWARD)).toBe(true)
 		expect(punches.isPunching(1, 1)).toBe(false)
+	end)
+
+	it("keeps a player whose punch missed waiting a moment longer", function()
+		local punches = Punches.new(GLOVE)
+		local me = Instance.new("Model")
+		expect(punches.start(1, me, 0, HELD, FORWARD)).toBe(true)
+		expect(#punches.step(0.3, {})).toBe(0)
+		expect(punches.start(1, me, 0.45, HELD, FORWARD)).toBe(false)
+		expect(punches.start(1, me, 0.6, HELD, FORWARD)).toBe(true)
+	end)
+
+	it("lets a player whose punch hit punch again as soon as the glove is back", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		local hits = punches.step(0.25, { body(target, Vector3.new(0, 0, -6)) })
+		expect(#hits).toBe(1)
+		punches.landed(1)
+		expect(punches.start(1, me, 0.4, HELD, FORWARD)).toBe(true)
+	end)
+
+	it("judges every punch on its own: a hit before does not excuse a miss now", function()
+		local punches = Punches.new(GLOVE)
+		local me = Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		punches.landed(1)
+		expect(punches.start(1, me, 0.5, HELD, FORWARD)).toBe(true)
+		expect(punches.start(1, me, 0.95, HELD, FORWARD)).toBe(false)
+		expect(punches.start(1, me, 1.1, HELD, FORWARD)).toBe(true)
 	end)
 
 	it("hits nothing more with a punch that was stopped", function()

@@ -20,6 +20,8 @@ export type Snapshot = {
 	waitingCount: number,
 	-- The winner's name while it shows ("" when nobody won).
 	winnerName: string,
+	-- Whether the match that just ended is a draw (the last ones touched the water at exactly the same moment).
+	draw: boolean,
 }
 
 export type MatchStore = {
@@ -29,6 +31,7 @@ export type MatchStore = {
 	alive: () -> { [string]: boolean },
 	waitingCount: () -> number,
 	winnerName: () -> string,
+	draw: () -> boolean,
 	-- Damage percentage of every body that has some, keyed by body id. A body that is not listed has 0%.
 	damages: () -> Damages.List,
 	setDamages: (damages: Damages.List) -> (),
@@ -50,6 +53,7 @@ function MatchStore.new(): MatchStore
 	local getAlive, setAlive = Charm.signal({} :: { [string]: boolean })
 	local getWaitingCount, setWaitingCount = Charm.signal(0)
 	local getWinnerName, setWinnerName = Charm.signal("")
+	local getDraw, setDraw = Charm.signal(false)
 	local getDamages, setDamages = Charm.signal({} :: Damages.List)
 
 	return {
@@ -59,6 +63,7 @@ function MatchStore.new(): MatchStore
 		alive = getAlive,
 		waitingCount = getWaitingCount,
 		winnerName = getWinnerName,
+		draw = getDraw,
 		damages = getDamages,
 		setDamages = function(damages: Damages.List)
 			setDamages(damages)
@@ -71,6 +76,7 @@ function MatchStore.new(): MatchStore
 				setAlive(snapshot.alive)
 				setWaitingCount(snapshot.waitingCount)
 				setWinnerName(snapshot.winnerName)
+				setDraw(snapshot.draw)
 			end)
 		end,
 		getters = {
@@ -80,6 +86,7 @@ function MatchStore.new(): MatchStore
 			alive = getAlive,
 			waitingCount = getWaitingCount,
 			winnerName = getWinnerName,
+			draw = getDraw,
 			damages = getDamages,
 		},
 		setters = {
@@ -89,6 +96,7 @@ function MatchStore.new(): MatchStore
 			alive = setAlive,
 			waitingCount = setWaitingCount,
 			winnerName = setWinnerName,
+			draw = setDraw,
 			damages = setDamages,
 		},
 	}

@@ -36,12 +36,25 @@ function PunchRules.isExtending(elapsed: number, glove: Config.GloveSettings): b
 	return elapsed >= 0 and elapsed < glove.extendTime
 end
 
--- Whether a new punch may start, `sinceLast` seconds after the last one started (nil: no punch before).
-function PunchRules.canStart(sinceLast: number?, glove: Config.GloveSettings): boolean
+-- How long a punch keeps the player locked in place, in seconds: out and back, and a moment longer when it hit nobody.
+function PunchRules.lockTime(missed: boolean, glove: Config.GloveSettings): number
+	return PunchRules.duration(glove) + (if missed then glove.missRecovery else 0)
+end
+
+-- Whether a new punch may start, `sinceLast` seconds after the last one started (nil: no punch before). `missed`: the
+-- last punch hit nobody, which keeps the player locked a moment longer.
+function PunchRules.canStart(sinceLast: number?, missed: boolean, glove: Config.GloveSettings): boolean
 	if sinceLast == nil then
 		return true
 	end
-	return sinceLast >= PunchRules.duration(glove) - glove.startSlack
+	return sinceLast >= PunchRules.lockTime(missed, glove) - glove.startSlack
+end
+
+-- Where a body counts as being, for hits: the middle of a standard-size body standing where it stands. Every avatar,
+-- small or large, is hit (and punches) as this same size, so none has an advantage. `legHeight` is how far the body's
+-- feet are below the middle of its HumanoidRootPart.
+function PunchRules.standardMiddle(rootPosition: Vector3, legHeight: number, glove: Config.GloveSettings): Vector3
+	return rootPosition + Vector3.yAxis * (glove.standardMiddle - legHeight)
 end
 
 -- The direction a character faces, flat along the ground. Straight down or up counts as facing -Z.

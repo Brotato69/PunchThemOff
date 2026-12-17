@@ -16,12 +16,14 @@ local GLOVE: Config.GloveSettings = {
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
 	startSlack = 0.1,
+	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
 	hitRadius = 1,
 	bodyRadius = 1.5,
 	bodyBelow = 3,
 	bodyAbove = 2.5,
+	standardMiddle = 3,
 }
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -63,14 +65,38 @@ end)
 
 describe("PunchRules.canStart", function()
 	it("lets the first punch start", function()
-		expect(PunchRules.canStart(nil, GLOVE)).toBe(true)
+		expect(PunchRules.canStart(nil, false, GLOVE)).toBe(true)
+		expect(PunchRules.canStart(nil, true, GLOVE)).toBe(true)
 	end)
 
 	it("waits until the glove is back, with a little slack for lag", function()
-		expect(PunchRules.canStart(0.3, GLOVE)).toBe(false)
-		expect(PunchRules.canStart(0.39, GLOVE)).toBe(false)
-		expect(PunchRules.canStart(0.4, GLOVE)).toBe(true)
-		expect(PunchRules.canStart(0.5, GLOVE)).toBe(true)
+		expect(PunchRules.canStart(0.3, false, GLOVE)).toBe(false)
+		expect(PunchRules.canStart(0.39, false, GLOVE)).toBe(false)
+		expect(PunchRules.canStart(0.4, false, GLOVE)).toBe(true)
+		expect(PunchRules.canStart(0.5, false, GLOVE)).toBe(true)
+	end)
+
+	it("waits a moment longer after a punch that missed", function()
+		expect(PunchRules.canStart(0.5, true, GLOVE)).toBe(false)
+		expect(PunchRules.canStart(0.59, true, GLOVE)).toBe(false)
+		expect(PunchRules.canStart(0.6, true, GLOVE)).toBe(true)
+	end)
+end)
+
+describe("PunchRules.lockTime", function()
+	it("locks for the whole punch, and longer after a miss", function()
+		expect(PunchRules.lockTime(false, GLOVE)).toBeCloseTo(0.5, 6)
+		expect(PunchRules.lockTime(true, GLOVE)).toBeCloseTo(0.7, 6)
+	end)
+end)
+
+describe("PunchRules.standardMiddle", function()
+	it("puts every body's middle at the same height above its feet, whatever its size", function()
+		-- A standard avatar: feet 3 studs below the middle of its root part.
+		expect(PunchRules.standardMiddle(Vector3.new(1, 13, 2), 3, GLOVE)).toEqual(Vector3.new(1, 13, 2))
+		-- A small avatar, and a tall one, standing on the same floor (y = 10).
+		expect(PunchRules.standardMiddle(Vector3.new(0, 11.5, 0), 1.5, GLOVE)).toEqual(Vector3.new(0, 13, 0))
+		expect(PunchRules.standardMiddle(Vector3.new(0, 15, 0), 5, GLOVE)).toEqual(Vector3.new(0, 13, 0))
 	end)
 end)
 

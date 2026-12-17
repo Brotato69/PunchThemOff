@@ -36,6 +36,8 @@ export type GloveSettings = {
 	-- How much earlier than the glove is back a new punch may be asked for, in seconds, so a player pressing right
 	-- away is not refused because their message arrived a moment early.
 	startSlack: number,
+	-- A punch that hits nobody keeps the player locked this much longer, in seconds, so timing beats button mashing.
+	missRecovery: number,
 	-- How far in front of the body the glove is held when it is not punching, in studs.
 	heldDistance: number,
 	-- How high above the middle of the body (HumanoidRootPart) the glove is held, in studs.
@@ -46,6 +48,9 @@ export type GloveSettings = {
 	-- How far below and above the middle of a body the glove still hits, in studs (legs and head).
 	bodyBelow: number,
 	bodyAbove: number,
+	-- Every body is hit as the same standard size, whatever the avatar: its middle counts as this high above its feet,
+	-- in studs (where a standard avatar's middle is). Gloves are held at that height too.
+	standardMiddle: number,
 }
 
 export type DamageSettings = {
@@ -80,6 +85,9 @@ export type KnockdownSettings = {
 	-- Never longer than this after the last hit (for a body that keeps sliding or twitching), as long as it is over
 	-- the floor, in seconds.
 	maxDownSeconds: number,
+	-- Follow-up hits only land this long after the first hit of a knockdown, in seconds (a combo). After that the body
+	-- cannot be hit until it has stood up and its protection is over, so nobody is kept on the floor for good.
+	comboSeconds: number,
 	-- How often the server looks at a body that is down, in seconds.
 	checkSeconds: number,
 }
@@ -177,22 +185,25 @@ local glove: GloveSettings = {
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
 	startSlack = 0.1,
+	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
 	hitRadius = 1,
 	bodyRadius = 1.5,
 	bodyBelow = 3,
 	bodyAbove = 2.5,
+	standardMiddle = 3,
 }
 
--- With 33% per punch: the first punch throws about 6 studs, the second about 19, and the third (99%) throws a player
--- off the platform from almost anywhere (the middle is 32 studs from the edge). Measured in Studio, including the
--- slide after landing.
+-- With 33% per punch: the first punch throws about 10 studs, so it feels strong and is dangerous near the edge; the
+-- second about 18, so two punches from the middle still leave a player on the platform (the middle is 32 studs from
+-- the edge); and the third (99%) throws a player off from anywhere (57 studs or more). Measured in Studio, including the
+-- slide after landing: a body slides about 0.6 studs for every stud per second of sideways throw.
 local knockback: KnockbackSettings = {
 	up = 28,
-	side = 5,
+	side = 15,
 	sideAt100 = 82,
-	growth = 2.5,
+	growth = 3.5,
 }
 
 local knockdown: KnockdownSettings = {
@@ -200,6 +211,7 @@ local knockdown: KnockdownSettings = {
 	lieSeconds = 0.2,
 	stillSpeed = 3,
 	maxDownSeconds = 3,
+	comboSeconds = 1,
 	checkSeconds = 0.05,
 }
 

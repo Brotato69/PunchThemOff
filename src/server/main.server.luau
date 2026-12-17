@@ -28,6 +28,7 @@ local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
 local Lobby = require(script.Parent.Lobby.Lobby)
 local Spawner = require(script.Parent.Lobby.Spawner)
 local AfkService = require(script.Parent.Match.AfkService)
+local BackToLobby = require(script.Parent.Match.BackToLobby)
 local CharacterControl = require(script.Parent.Match.CharacterControl)
 local Elimination = require(script.Parent.Match.Elimination)
 local Fighters = require(script.Parent.Match.Fighters)
@@ -79,10 +80,10 @@ local fighters = Fighters.new(function(player: Player): boolean
 end, testFighters)
 
 local knockdowns = Knockdowns.new(store, control, function(body: Model)
-	-- A player knocked down while throwing a punch: the punch stops.
-	local player = Players:GetPlayerFromCharacter(body)
-	if player ~= nil then
-		punches.cancel(player.UserId)
+	-- Knocked down while throwing a punch: the punch stops.
+	local id = fighters.userIdOfCharacter(body)
+	if id ~= nil then
+		punches.cancel(id)
 	end
 end)
 
@@ -98,45 +99,60 @@ end
 
 -- Who may hit whom: anyone may punch the training dummy. Fighters can only be hit by other fighters, during the fight.
 -- Players in the lobby cannot be hit at all.
-local function mayHit(attacker: Player, victim: Model): boolean
+local function mayHit(attackerId: number, victim: Model): boolean
 	if TrainingDummy.is(victim) then
 		return true
 	end
 	local victimId = fighters.userIdOfCharacter(victim)
 	return victimId ~= nil
 		and match.state().phase == Phase.Fight
-		and match.isAlive(attacker.UserId)
+		and match.isAlive(attackerId)
 		and match.isAlive(victimId)
 end
 
 punches = PunchService.start({
 	canPunch = canPunch,
 	canBeHit = knockdowns.canBeHit,
-	onHit = function(attacker: Player, victim: Model, _position: Vector3, direction: Vector3): boolean
-		if not mayHit(attacker, victim) or not knockdowns.hit(victim, direction) then
+	onHit = function(attackerId: number, victim: Model, _position: Vector3, direction: Vector3): boolean
+		if not mayHit(attackerId, victim) or not knockdowns.hit(victim, direction) then
 			return false
 		end
 		if TrainingDummy.is(victim) then
 			-- Punching the training dummy is the whole tutorial.
-			data.finishTutorial(attacker)
+			local attacker = Players:GetPlayerByUserId(attackerId)
+			if attacker ~= nil then
+				data.finishTutorial(attacker)
+			end
 		else
 			local victimId = fighters.userIdOfCharacter(victim)
 			if victimId ~= nil then
-				hits.record(victimId, attacker.UserId, os.clock())
+				hits.record(victimId, attackerId, os.clock())
 			end
 		end
-		local character = attacker.Character
+		local character = fighters.characterOf(attackerId)
 		local from = if character ~= nil then character:GetPivot().Position else Vector3.zero
+		local to = victim:GetPivot().Position
 		Log.debug(
 			"Punch",
-			`{attacker.Name} at {from} punched {victim.Name} at {victim:GetPivot().Position} ({math.floor(
-				(victim:GetPivot().Position - from).Magnitude
+			`{fighters.nameOf(attackerId) or attackerId} at {from} punched {victim.Name} at {to} ({math.floor(
+				(to - from).Magnitude
 			)} studs)`
 		)
 		return true
 	end,
 	onPunched = function(player: Player)
 		idle.punched(player.UserId)
+	end,
+})
+
+-- A knocked-out player can go back to the lobby instead of watching; they start there at 0% again.
+local backToLobby = BackToLobby.start({
+	isOut = function(userId: number): boolean
+		return match.isOut(userId)
+	end,
+	goBack = function(player: Player)
+		knockdowns.resetDamage(tostring(player.UserId))
+		spawner.toLobby(player)
 	end,
 })
 
@@ -156,7 +172,10 @@ local flow = MatchFlow.new({
 	control = control,
 	resetDamage = knockdowns.resetDamage,
 	toLobby = function(player: Player)
-		spawner.toLobby(player)
+		-- Players who already went back to the lobby stay where they are.
+		if not backToLobby.isBackInLobby(player) then
+			spawner.toLobby(player)
+		end
 	end,
 	onTestFighter = function(userId: number, body: Model)
 		elimination.watch(userId, body)
@@ -168,7 +187,7 @@ local flow = MatchFlow.new({
 
 match = MatchService.start(
 	store,
-	{ hitReset, flow, idle, MatchStats.new(data, fighters) },
+	{ hitReset, backToLobby.listener, flow, idle, MatchStats.new(data, fighters) },
 	fighters,
 	afk.isAfk,
 	Config.match
@@ -212,14 +231,30 @@ TrainingDummy.start(arena.waterTop, function()
 	knockdowns.resetDamage(TrainingDummy.bodyId)
 end)
 
--- Studio only: a test can hit any body as if it was punched (see DevHooks).
+-- Studio only: a test can hit any body as if it was punched, and make a test fighter throw a punch (see DevHooks).
 DevHooks.add("Hit", function(body: Model, direction: Vector3): boolean
 	return knockdowns.hit(body, direction)
+end)
+DevHooks.add("Punch", function(body: Model): boolean
+	local id = fighters.userIdOfCharacter(body)
+	if id == nil or not fighters.isTestFighter(id) or knockdowns.isDown(body) then
+		return false
+	end
+	return punches.punchAs(id, body)
+end)
+-- Studio only: tries out another value for a tunable number while playing (not saved; see Config).
+DevHooks.add("Tune", function(section: string, key: string, value: any): boolean
+	local settings = (Config :: any)[section]
+	if type(settings) ~= "table" or type(settings[key]) ~= type(value) then
+		return false
+	end
+	settings[key] = value
+	return true
 end)
 
 -- Last, once everything above is ready: players get their characters.
 spawner = Spawner.start({
-	keepsWatching = match.isOut,
+	keepsWatching = backToLobby.keepsWatching,
 	respawnSeconds = Config.lobby.respawnSeconds,
 	onCharacter = function(player: Player, character: Model)
 		elimination.watch(player.UserId, character)

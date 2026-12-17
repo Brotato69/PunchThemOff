@@ -29,6 +29,13 @@ function KnockRules.impulse(direction: Vector3, damageAfter: number, settings: C
 	return along * KnockRules.sideSpeed(damageAfter, settings) + Vector3.yAxis * settings.up
 end
 
+-- Whether a body that is down can still be hit, `downSince` being its first hit: only in the first moments of a
+-- knockdown, so a quick follow-up makes a combo. After that it cannot be hit until it has stood up (and its protection
+-- is over), so nobody is kept on the floor for good.
+function KnockRules.inCombo(now: number, downSince: number, settings: Config.KnockdownSettings): boolean
+	return now - downSince < settings.comboSeconds
+end
+
 -- Since when a knocked-down body has been lying still on the floor, or nil if it is not (still flying, sliding, or
 -- over the water). `previous` is what this said last time.
 function KnockRules.stillSince(

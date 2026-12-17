@@ -36,8 +36,11 @@ type Punch = {
 }
 
 export type Punches = {
-	-- Starts a punch for `attacker` if their last one is over. Returns whether it started.
+	-- Starts a punch for `attacker` if their last one is over (a moment later when it missed). Returns whether it
+	-- started.
 	start: (attacker: number, own: Model, now: number, held: Vector3, direction: Vector3) -> boolean,
+	-- A hit by `attacker`'s current punch counted, so it is no miss.
+	landed: (attacker: number) -> (),
 	-- Whether `attacker` has a punch out right now.
 	isPunching: (attacker: number, now: number) -> boolean,
 	-- Moves every glove on to `now` and returns what they hit since the last step.
@@ -51,14 +54,18 @@ export type Punches = {
 function Punches.new(glove: Config.GloveSettings): Punches
 	local active: { [number]: Punch } = {}
 	local lastStart: { [number]: number } = {}
+	-- Whether each attacker's last punch hit something that counted.
+	local hitLast: { [number]: boolean } = {}
 
 	return {
 		start = function(attacker: number, own: Model, now: number, held: Vector3, direction: Vector3): boolean
 			local last = lastStart[attacker]
-			if not PunchRules.canStart(if last ~= nil then now - last else nil, glove) then
+			local missed = last ~= nil and not hitLast[attacker]
+			if not PunchRules.canStart(if last ~= nil then now - last else nil, missed, glove) then
 				return false
 			end
 			lastStart[attacker] = now
+			hitLast[attacker] = false
 			active[attacker] = {
 				attacker = attacker,
 				own = own,
@@ -69,6 +76,11 @@ function Punches.new(glove: Config.GloveSettings): Punches
 				hit = {},
 			}
 			return true
+		end,
+		landed = function(attacker: number)
+			if lastStart[attacker] ~= nil then
+				hitLast[attacker] = true
+			end
 		end,
 		isPunching = function(attacker: number, now: number): boolean
 			local last = lastStart[attacker]
@@ -113,6 +125,7 @@ function Punches.new(glove: Config.GloveSettings): Punches
 		forget = function(attacker: number)
 			active[attacker] = nil
 			lastStart[attacker] = nil
+			hitLast[attacker] = nil
 		end,
 	}
 end

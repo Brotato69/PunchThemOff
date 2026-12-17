@@ -19,6 +19,7 @@ local function facts(changes: { [string]: any }): HudText.Facts
 		waitingCount = 1,
 		minPlayers = 2,
 		winnerName = "",
+		draw = false,
 		afk = false,
 		go = false,
 	}
@@ -63,10 +64,10 @@ describe("HudText", function()
 		expect(fighting.center).toBe("")
 	end)
 
-	it("tells a knocked-out player they are watching", function()
+	it("tells a knocked-out player they can watch or go back to the lobby", function()
 		local shown = HudText.describe(facts({ phase = Phase.Fight, role = Role.Out }))
 		expect(shown.title).toBe("You are out!")
-		expect(shown.subtitle).toBe("Watching the fight")
+		expect(shown.subtitle).toBe("Watch the fight, or go back to the lobby")
 	end)
 
 	it("tells a player in the lobby during a match that they join the next one", function()
@@ -84,5 +85,14 @@ describe("HudText", function()
 			expect(shown.title).toBe("")
 		end
 		expect(HudText.describe(facts({ phase = Phase.Winner, role = Role.Out })).center).toBe("Nobody wins")
+	end)
+
+	it("shows a draw to everyone", function()
+		local roles: { Role.Role } = { Role.Fighting, Role.Out, Role.Sidelined }
+		for _, role in roles do
+			local shown = HudText.describe(facts({ phase = Phase.Winner, role = role, draw = true }))
+			expect(shown.center).toBe("Draw!")
+			expect(shown.title).toBe("")
+		end
 	end)
 end)

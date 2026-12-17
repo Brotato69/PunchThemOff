@@ -3,12 +3,11 @@
 -- Spectating (Bombastic's, cut down to what this game needs). A player knocked out of the running match watches the
 -- fighters who are still in it: Roblox's normal camera follows one of them, and the arrows on screen switch between
 -- them. Everything happens on this player's own screen; the server is told nothing.
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Charm = require(ReplicatedStorage.Packages.Charm)
-local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Role = require(ReplicatedStorage.Shared.Game.Role)
 local Safely = require(ReplicatedStorage.Shared.Safely)
@@ -29,19 +28,7 @@ local CHECK_SECONDS = 0.25
 local Spectator = {}
 
 -- A fighter's body: a player's character, or a test fighter (found by the id it carries).
-local function characterOf(userId: number): Model?
-	local player = Players:GetPlayerByUserId(userId)
-	if player ~= nil then
-		return player.Character
-	end
-	local id = tostring(userId)
-	for _, tagged in CollectionService:GetTagged(Damages.PUNCHABLE_TAG) do
-		if tagged:IsA("Model") and tagged:GetAttribute(Damages.BODY_ID_ATTRIBUTE) == id then
-			return tagged
-		end
-	end
-	return nil
-end
+local characterOf = Bodies.find
 
 local function nameOf(userId: number): string
 	local player = Players:GetPlayerByUserId(userId)
@@ -60,13 +47,9 @@ local function setCameraSubject(humanoid: Humanoid?)
 	end
 end
 
-function Spectator.start(store: MatchStore.MatchStore): Spectator
+-- `role` says what this player is doing (see MyRole): only a knocked-out player who stayed to watch spectates.
+function Spectator.start(store: MatchStore.MatchStore, role: () -> Role.Role): Spectator
 	local myId = Players.LocalPlayer.UserId
-	local myKey = tostring(myId)
-
-	local role = Charm.computed(function(): Role.Role
-		return Role.of(store.phase(), store.alive()[myKey] == true, store.fighters()[myKey] == true)
-	end)
 	-- The fighters that can be watched, in the order the arrows go through them.
 	local candidates = Charm.computed(function(): { number }
 		local list: { number } = {}
@@ -94,7 +77,7 @@ function Spectator.start(store: MatchStore.MatchStore): Spectator
 	end
 
 	-- Starts watching when the player is knocked out, moves on when the one watched is out too, and stops when the
-	-- match is over.
+	-- match is over or the player went back to the lobby.
 	local function refresh()
 		local list = candidates()
 		if role() ~= Role.Out or #list == 0 then

@@ -16,6 +16,7 @@ local KNOCKDOWN: Config.KnockdownSettings = {
 	lieSeconds = 0.2,
 	stillSpeed = 3,
 	maxDownSeconds = 3,
+	comboSeconds = 1,
 	checkSeconds = 0.05,
 }
 local FORWARD = Vector3.new(0, 0, -1)
@@ -70,6 +71,15 @@ describe("KnockRules.stillSince", function()
 	it("stops counting when the body moves or is over the water", function()
 		expect(KnockRules.stillSince(4, 5, 10, true, KNOCKDOWN)).toBeNil()
 		expect(KnockRules.stillSince(4, 5, 1, false, KNOCKDOWN)).toBeNil()
+	end)
+end)
+
+describe("KnockRules.inCombo", function()
+	it("lets follow-up hits land only in the first moments of a knockdown", function()
+		expect(KnockRules.inCombo(10, 10, KNOCKDOWN)).toBe(true)
+		expect(KnockRules.inCombo(10.9, 10, KNOCKDOWN)).toBe(true)
+		expect(KnockRules.inCombo(11, 10, KNOCKDOWN)).toBe(false)
+		expect(KnockRules.inCombo(15, 10, KNOCKDOWN)).toBe(false)
 	end)
 end)
 

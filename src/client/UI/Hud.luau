@@ -2,9 +2,8 @@
 
 -- What the player sees on screen in the lobby and during a match: the banner at the top (the countdown and how many
 -- players are ready), the big 3-2-1, "GO!" and winner in the middle, the AFK button, the tutorial prompt, the spectating
--- bar, and the messages about AFK and lost data. A plain first version; the styled HUD comes in stage 6. It only shows
--- the state it is given and never changes the game: the AFK button asks the server.
-local Players = game:GetService("Players")
+-- bar with the Back to lobby button, and the messages about AFK and lost data. A plain first version; the styled HUD
+-- comes in stage 6. It only shows the state it is given and never changes the game: its buttons ask the server.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -30,6 +29,7 @@ local PANEL = Color3.fromRGB(30, 36, 70)
 local RED = Color3.fromRGB(232, 64, 52)
 local AFK_ON = Color3.fromRGB(255, 160, 40)
 local AFK_OFF = Color3.fromRGB(90, 100, 140)
+local BLUE = Color3.fromRGB(40, 140, 230)
 -- How long the "you are now AFK" message stays, in seconds.
 local NOTICE_SECONDS = 6
 
@@ -74,31 +74,28 @@ local function punchHint(input: Enum.PreferredInput): string
 	return "Click, or press F, to punch"
 end
 
--- Puts the HUD on this player's screen. Returns a function that takes it away.
+-- Puts the HUD on this player's screen. `role` says what the player is doing (see MyRole). Returns a function that
+-- takes it away.
 function Hud.mount(
 	playerGui: Instance,
 	store: MatchStore.MatchStore,
 	personal: Sync.Personal,
-	spectator: Spectator.Spectator
+	spectator: Spectator.Spectator,
+	myRole: () -> Role.Role
 ): () -> ()
-	local myKey = tostring(Players.LocalPlayer.UserId)
-
 	return Vide.mount(function()
 		local phase = VideCharm.useAtom(store.phase)
 		local secondsLeft = VideCharm.useAtom(store.secondsLeft)
-		local fighters = VideCharm.useAtom(store.fighters)
-		local alive = VideCharm.useAtom(store.alive)
 		local waitingCount = VideCharm.useAtom(store.waitingCount)
 		local winnerName = VideCharm.useAtom(store.winnerName)
+		local draw = VideCharm.useAtom(store.draw)
 		local afk = VideCharm.useAtom(personal.afk)
 		local profile = VideCharm.useAtom(personal.profile)
 		local watching = VideCharm.useAtom(spectator.watching)
 		local watchedName = VideCharm.useAtom(spectator.name)
 		local canSwitch = VideCharm.useAtom(spectator.canSwitch)
 
-		local role = derive(function(): Role.Role
-			return Role.of(phase() :: Phase.Phase, alive()[myKey] == true, fighters()[myKey] == true)
-		end)
+		local role = VideCharm.useAtom(myRole)
 
 		-- "GO!" shows for a moment when the fight starts.
 		local go = source(false)
@@ -124,6 +121,7 @@ function Hud.mount(
 				waitingCount = waitingCount(),
 				minPlayers = Config.match.minPlayers,
 				winnerName = winnerName(),
+				draw = draw(),
 				afk = afk(),
 				go = go(),
 			})
@@ -311,6 +309,22 @@ function Hud.mount(
 						spectator.next()
 					end,
 				}),
+			}),
+
+			-- A knocked-out player can go back to the lobby instead of watching.
+			button({
+				Name = "BackToLobby",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -86),
+				Size = UDim2.fromOffset(220, 46),
+				BackgroundColor3 = BLUE,
+				Text = "Back to lobby",
+				Visible = function(): boolean
+					return role() == Role.Out
+				end,
+				Activated = function()
+					Net.backToLobby:fire()
+				end,
 			}),
 
 			-- Switched to AFK for doing nothing.

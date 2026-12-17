@@ -22,6 +22,8 @@ export type GloveView = {
 type Entry = {
 	rig: GloveRig.GloveRig,
 	punchedAt: number?,
+	-- Where the punch goes, fixed when it starts (as on the server): turning while the glove is out does not swing it.
+	direction: Vector3?,
 }
 
 function GloveView.start(): GloveView
@@ -41,7 +43,7 @@ function GloveView.start(): GloveView
 
 	local function track(character: Model)
 		if entries[character] == nil then
-			entries[character] = { rig = GloveRig.new(folder), punchedAt = nil }
+			entries[character] = { rig = GloveRig.new(folder), punchedAt = nil, direction = nil }
 		end
 	end
 
@@ -74,25 +76,37 @@ function GloveView.start(): GloveView
 			if down or humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 				entry.rig.setVisible(false)
 				entry.punchedAt = nil
+				entry.direction = nil
 				continue
 			end
 			local extension = 0
+			local frame = root.CFrame
 			if entry.punchedAt ~= nil then
 				local elapsed = now - entry.punchedAt
 				extension = PunchRules.extension(elapsed, Config.glove)
+				local direction = entry.direction
+				if direction ~= nil then
+					frame = CFrame.lookAt(root.Position, root.Position + direction)
+				end
 				if elapsed >= PunchRules.duration(Config.glove) then
 					entry.punchedAt = nil
+					entry.direction = nil
 				end
 			end
 			entry.rig.setVisible(true)
-			entry.rig.pose(root.CFrame, extension)
+			entry.rig.pose(frame, extension)
 		end
 	end)
 
 	return {
 		punch = function(character: Model)
 			track(character)
-			entries[character].punchedAt = os.clock()
+			local entry = entries[character]
+			entry.punchedAt = os.clock()
+			local root = character:FindFirstChild("HumanoidRootPart")
+			entry.direction = if root ~= nil and root:IsA("BasePart")
+				then PunchRules.flatDirection(root.CFrame.LookVector)
+				else nil
 		end,
 		destroy = function()
 			RunService:UnbindFromRenderStep(renderName)

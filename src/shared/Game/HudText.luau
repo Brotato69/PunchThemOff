@@ -14,8 +14,9 @@ export type Facts = {
 	-- Players ready for the next match, and how many a match needs.
 	waitingCount: number,
 	minPlayers: number,
-	-- The winner's name while it shows ("" when nobody won).
+	-- The winner's name while it shows ("" when nobody won), and whether the match ended in a draw.
 	winnerName: string,
+	draw: boolean,
 	-- Whether this player is AFK (sits out the next matches).
 	afk: boolean,
 	-- Whether "GO!" is showing (the first moment of the fight).
@@ -53,12 +54,15 @@ function HudText.describe(facts: Facts): Text
 	local phase: Phase.Phase, role: Role.Role = facts.phase, facts.role
 
 	if phase == Phase.Winner then
+		if facts.draw then
+			return text("", "", "Draw!")
+		end
 		return text("", "", if facts.winnerName ~= "" then `{facts.winnerName} wins!` else "Nobody wins")
 	end
 
 	if Phase.isMatchPhase(facts.phase) then
 		if role == Role.Out then
-			return text("You are out!", "Watching the fight", "")
+			return text("You are out!", "Watch the fight, or go back to the lobby", "")
 		end
 		if role ~= Role.Fighting then
 			return sidelined(facts)
