@@ -1,6 +1,6 @@
 # Punch Them Off — Game Design Document
 
-15 dec 2026, Yannick Versteeg
+15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved.
 
 ## Overview
 
@@ -25,12 +25,17 @@ Every number below is a starting value and lives in one config file so it can be
 | Target match length | 60 to 90 seconds |
 | Glove reach | 8 studs |
 | Glove extend / retract time | 0.25 s / 0.25 s |
+| Extra lock after a missed punch | 0.2 s |
 | Damage per punch | 33% (three punches reach about 100%) |
+| First punch throws | About 10 studs |
+| Follow-up hits keep a player down longer | Only in the first 1 s of a knockdown |
 | Protection after standing up | 0.5 s |
 | Lag forgiveness on hits | 0.1 s |
 | Platform size | About 65 studs across, 3 rings |
+| Tiles start falling | After 25 s |
 | Lobby countdown | 15 s |
 | Winner name shown | 3 s |
+| Punch Park round | 20 s |
 
 ## Players and controls
 
@@ -44,7 +49,7 @@ Each player uses their own Roblox avatar, Roblox's normal camera, and Roblox's n
 | Console | X, or the right trigger | Left thumbstick | Roblox's jump button |
 | Mobile | A big punch button on the right of the screen | Roblox's thumbstick | Roblox's jump button, next to the punch button |
 
-There is no sprint, dash, block or aim assist. While the glove is out, the player cannot walk or jump. Everyone has the same glove in play; skins change only how it looks.
+There is no sprint, dash, block or aim assist, and no second attack button. While the glove is out, the player cannot walk or jump. Everyone has the same glove in play; skins change only how it looks. Every player is hit as the same standard-size body, so a small or large avatar has no advantage.
 
 ## Match flow
 
@@ -52,27 +57,28 @@ A match is one single fight with no rounds. The lobby and the arena sit in the s
 
 1. **Lobby.** Players wait together. A 15-second countdown starts once at least 2 players who are not AFK are in the server. There are no bots.
 2. **Setup.** Each fighter is placed on one of 8 start spots around the rim of the platform, facing the centre. Movement is locked during a 3-2-1 countdown, which keeps the start fair.
-3. **Fight.** After "GO!" everyone punches freely. Tiles fall as the match goes on, so a fight always ends. The target length is 60 to 90 seconds.
-4. **Elimination.** A player who touches the water is out and spectates until the match ends.
+3. **Fight.** After "GO!" everyone punches freely. From 25 seconds, tiles fall in announced sections, so a fight always ends. The target length is 60 to 90 seconds.
+4. **Elimination.** A player who touches the water is out. They watch the rest of the fight, or go back to the lobby and play Punch Park.
 5. **Winner.** When one player is left, that player wins and their name shows for 3 seconds. There is no other banner, cutscene or rank screen, and each player's coin and XP payout shows as a small pop-up in the lobby.
 6. **Back to the lobby.** Everyone returns to the lobby and the next 15-second countdown begins.
 
-A player who joins during a match waits in the lobby. A lobby mini-game for those players is designed later by the owner.
+A player who joins during a match waits in the lobby, where they can play Punch Park (see Lobby, new players and tutorial).
 
 ## The glove and hits
 
 A punch is one button press: a spring with a boxing glove shoots out in a straight line in front of the player, then springs back. The player is locked in place for about half a second, so every punch is a commitment that can be punished.
 
 - **Timing and reach.** The glove extends about 8 studs in 0.25 seconds and retracts in 0.25 seconds.
-- **No cooldown.** A new punch can start as soon as the glove is back.
+- **No cooldown after a hit.** A new punch can start as soon as the glove is back.
+- **Missing costs a moment.** A punch that hits nobody keeps the player locked about 0.2 seconds longer. Timing a punch beats pressing the button over and over, and a player who baits a miss can step in and punish it.
 - **Locked while out.** The player cannot walk or jump while the glove is extended.
-- **No charge, no aim assist.** The glove always goes straight ahead in the direction the avatar faces.
+- **No charge, no aim assist.** The glove always goes straight ahead in the direction the avatar faced when the punch started. Turning while the glove is out does not sweep it sideways.
 - **Hits count only on the way out.** One punch can hit each player at most once.
-- **Same glove for everyone.** It looks like a cartoon coil spring with a boxing glove. Skins change only the look.
+- **Same glove and hitbox for everyone.** It looks like a cartoon coil spring with a boxing glove. Skins change only the look. Every body is hit as the same standard size, whatever the avatar looks like.
 
 ### Who decides a hit
 
-The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost.
+The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. Two players punching each other at the same moment are tested with simulated lag, so both hits count fairly.
 
 All timing and reach numbers live in the config file so they can be tuned while playing.
 
@@ -82,11 +88,12 @@ A punch adds about 33% damage to the victim, and the more damage a player has, t
 
 - **Damage percentage.** Every player starts a match at 0%, with no ceiling. The number shows over each player's head and resets for the next match.
 - **Every hit ragdolls.** Any hit knocks the victim back and makes the character go limp, with no separate stagger. Damage decides how far they fly.
-- **Push strength.** The sideways push grows with damage, and the throw height stays the same, so a damaged player flies further without staying in the air longer. The starting push is about half of Bombastic's outer bomb ring and is tuned while playing.
-- **Hits while flying.** A player who is flying or getting up can be hit again, which adds damage and a new push. They cannot punch or move until they are standing.
+- **Push strength.** The sideways push grows with damage, and the throw height stays the same, so a damaged player flies further without staying in the air longer. Even the first punch feels powerful: it throws a player about 10 studs, so standing near the edge is dangerous at any damage.
+- **Hits while flying.** A player who is flying or getting up can be hit again, which adds damage and a new push, so a well-timed follow-up makes a fun combo. They cannot punch or move until they are standing.
+- **No endless knockdowns.** Only hits in the first second of a knockdown keep the player down longer. Later hits still add damage and throw them, but the player gets up as soon as they land, so a group cannot keep someone on the floor without a chance to fight back.
 - **Protection after standing up.** After standing up, a player cannot be hit for about 0.5 seconds, so nobody is chain-hit off the edge without a chance to react.
 
-Bombastic already contains a damage percentage and a server-side ragdoll throw that the agent may borrow and adapt (see Technical rules). In Bombastic the sideways push is multiplied by `1 + sqrt(damage) / 16`. Punch Them Off uses a steeper curve based on the damage after the hit, so the first punches push a little and the punch that reaches about 100% throws far (owner's change, 16 December 2026).
+Bombastic already contains a damage percentage and a server-side ragdoll throw that the agent may borrow and adapt (see Technical rules). In Bombastic the sideways push is multiplied by `1 + sqrt(damage) / 16`. Punch Them Off uses a steeper curve based on the damage after the hit (owner's change, 16 December 2026): the first punch throws about 10 studs, the second still leaves a player on the platform when they start from the middle, and the punch that reaches about 100% throws far. The distances are tuned in Studio, not taken from Bombastic.
 
 ## Arena and falling tiles
 
@@ -95,49 +102,70 @@ The arena is one octagonal platform floating in water, about 65 studs across. It
 - **Start spots.** There are 8 spots evenly spaced on the outer rim, one per side, each facing the centre. With fewer than 8 players the spots are spread as far apart as possible; with 2 players they stand opposite each other.
 - **Water.** Water surrounds the platform. Touching it eliminates the player.
 - **Camera.** Roblox's normal camera is used, so the arena needs no fixed viewpoint.
-- **Falling tiles.** Tiles fall away while the match runs, so the platform shrinks and every fight ends. The owner decides which tiles fall and when; the arena must therefore be modular, with tiles that can be removed one by one from a simple schedule in the config file.
-- **Warning.** A tile that is about to fall gives a short visible and audible warning, so a fall is never a surprise.
+- **Falling tiles.** Tiles fall away while the match runs, so the platform shrinks and every fight ends. The arena is modular, with tiles that can be removed one by one from a simple schedule in the config file.
+- **Sections, not whole rings.** Tiles fall in small sections of neighbouring tiles, never a whole ring at once. Players can use a collapsing section: corner an opponent on it, or push them toward it.
+- **Warning.** A section that is about to fall flashes, shakes and plays a warning sound about 3 seconds before it drops, so a fall is never a surprise.
 
-Bombastic already has ring-shrinking code behind a switch named `Config.arena.shrinks`, which is off. The agent can read it for how tiles are removed, but the schedule for Punch Them Off is the owner's to design later.
+The starting schedule has three parts. The timings are starting values, tuned while playing.
+
+| Part | When | What falls |
+|---|---|---|
+| Opening | 0 to 25 s | Nothing |
+| Midgame | 25 to 55 s | The outer ring, in 4 sections of 2 neighbouring tiles, one section about every 7.5 s |
+| Final duel | From 55 s | The middle ring in the same way, then the centre pieces one at a time until none are left |
+
+The order of the sections is random each match, so nobody can learn one safe spot. Bombastic already has ring-shrinking code behind a switch named `Config.arena.shrinks`, which is off; the agent can read it for how tiles are removed.
 
 ## Elimination, winning and ties
 
 Touching the water eliminates a player, and the last player left wins. The rules are the same as in Bombastic, so the agent can reuse its elimination and kill-credit code.
 
-- **Out means out.** A player who touches the water is eliminated at once and spectates until the match ends. There is no respawn.
+- **Out means out.** A player who touches the water is eliminated at once. There is no respawn in the match.
 - **Last to touch the water wins.** If several players fall in the same moment, they are placed by who touched the water first; the later one places higher. The last of the final two to fall wins.
-- **Exact ties.** If two players touch the water at exactly the same time, the winner is decided randomly. There are no shared wins.
+- **Exact ties are a draw.** If the last players touch the water at exactly the same time, the match is a draw: "Draw!" shows, nobody gets the win, and they share second place. A winner is never picked at random.
 - **Credit.** The last player to hit a falling player gets credit for the knock-out, as in Bombastic's damage tag.
 - **Leaving or resetting.** A player who leaves the game or resets their character counts as out immediately, and the match continues. If only one player is left, that player wins.
 - **AFK.** Idle players are handled like in Bombastic's referee, so they cannot stall the lobby countdown.
-- **Spectating.** Eliminated players watch the rest of the fight with Roblox's normal camera, which can follow the remaining fighters.
+- **Watch or go back.** Eliminated players watch the rest of the fight with Roblox's normal camera, which can follow the remaining fighters. A Back to lobby button takes them to the lobby instead, to play Punch Park until the next match.
 
 ## Lobby, new players and tutorial
 
 The lobby is where players wait between matches, and the same place teaches new players how to punch.
 
 - **Lobby.** It sits in the same server as the arena. It shows the countdown and how many players are waiting.
-- **Joining mid-match.** A player who joins during a fight stays in the lobby until the next match. While waiting they can play a lobby mini-game, which the owner designs later. The agent leaves a clear spot for it and builds nothing else there.
-- **Spectating.** Players who were knocked out spectate the fight instead of returning to the lobby at once.
+- **Joining mid-match.** A player who joins during a fight stays in the lobby until the next match, and can play Punch Park meanwhile.
+- **Knocked out.** Players who were knocked out choose: watch the rest of the fight, or press Back to lobby and play Punch Park.
 - **Tutorial.** A new player spawns in front of a training dummy. A prompt on screen says to punch it. Punching the dummy is the whole tutorial: it gets knocked back and gets up again. The agent decides the dummy's details.
 - **Returning players.** The tutorial shows only to players who have not punched the dummy before, saved the same way as other player data.
 
 Bombastic's bots may be read as a reference for the dummy, but there are no bots in matches at launch.
 
+### Punch Park
+
+Punch Park is the lobby mini-game, part of the launch. It means the game is playable at once, even for a player alone in a server, and gives knocked-out players something to do while the fight finishes.
+
+- **Targets.** Targets move back and forth in the Punch Park area. Punching one scores a point, and it pops back up a moment later.
+- **Rounds.** Punching the start button begins a 20-second round: hit as many targets as possible. The best score is saved as the player's personal best.
+- **Together.** Several players can play at the same time on the same targets, each with their own score. A board shows the best scores of the players in the server.
+- **Practice only.** Punch Park never counts toward wins, knock-offs, matches played or quests, and players in the lobby still cannot hit each other.
+- **Small rewards.** Once coins exist (stage 7), a round pays a few coins, at most 5, and Punch Park pays at most 50 coins a day, so matches stay the main way to earn.
+
+The agent decides the details of the targets, the start button and the board within these rules.
+
 The lobby also holds the Locker, Shop, Battle Pass and Quests buttons and shows each player's payout pop-up after a match (see Progression, rewards and cosmetics).
 
 ## HUD, look, effects and sound
 
-The game looks bright, chunky and cartoonish, with a tropical feel: sunny sky, blue water, wooden or sandy tiles. The screen stays clean so the fight is easy to read.
+The game has an animated, tropical comic-book sports look: bright water, a sunny sky, sandy tiles, bold colours, oversized gloves with a springy animation, big comic lettering and shockwaves on impacts, and big splashes when someone lands in the water. It is playful, not realistic boxing, and recognisable in a thumbnail. The screen stays clean so the fight is easy to read.
 
 - **Damage percentage.** The percentage shows over every fighter's head and grows as they take hits.
 - **Alive counter.** A small counter shows how many players are still in the match.
 - **Kill feed.** A short feed shows who knocked whom into the water.
 - **Hit feel.** Screen shake and a small zoom scale with the size of the hit, based on Bombastic's impact rules. A Screen Shake switch in settings turns them off.
-- **Effects.** A starburst on hit, a splash when someone lands in the water, and a clear flash on a tile that is about to fall.
+- **Effects.** A comic starburst and shockwave on hit (bigger for bigger hits), a big splash when someone lands in the water, and a clear flash and shake on tiles that are about to fall.
 - **Sound.** Punch whoosh, "boing" on the spring, hit thud, splash, plus one upbeat tropical music track.
 
-There is no match timer, no fly-in camera, no "Finish!" banner and no rank screen. Nintendo and Wii Party artwork, names, sounds and music must not be copied: all art, names and audio are original.
+There is no match timer, no fly-in camera, no "Finish!" banner and no rank screen. Nintendo and Wii Party artwork, names, sounds and music must not be copied: all art, names and audio are original. Ice, special gloves and power-ups are not added: the game's identity is pure skill.
 
 Coins, XP, the shop and cosmetics are described under Progression, rewards and cosmetics, and the game has one mode, free-for-all. A 1-vs-all mode and teams are possible later.
 
@@ -154,30 +182,32 @@ Players earn coins and XP from every match, spend coins on cosmetics, and climb 
 
 ### Coins and XP per match
 
-Every player in a match is paid by what they did, using Bombastic's reward rules adapted to this game. A player who leaves mid-match counts as out and is paid at their placement. There is no extra AFK rule.
+Every player in a match is paid by what they did, using Bombastic's reward rules adapted to this game. A player who leaves mid-match counts as out and is paid at their placement. Every fighter who takes part gets a small fixed reward, so weaker players still earn something every match. There is no extra AFK rule beyond that.
 
-| Source | Coins |
-|---|---|
-| Every 10 seconds alive | 5 |
-| Each knock-off (the last player who hit the victim before the fall) | 10 |
-| Placement bonus | 1st 40, 2nd 20, 3rd 10 |
-| First match ever | 50 |
-| First match of the day (day changes at 00:00 UTC) | 25 |
-| Friend bonus (a friend is in the same server) | 5% on top, coins only |
+| Source | Coins | Counts for XP |
+|---|---|---|
+| Taking part (walked or punched during the fight) | 5 | Yes |
+| Every 10 seconds alive | 5 | Yes |
+| Each knock-off (the last player who hit the victim before the fall) | 10 | Yes |
+| Placement bonus | 1st 40, 2nd 20, 3rd 10 | Yes |
+| First match ever | 50 | No |
+| First match of the day (day changes at 00:00 UTC) | 25 | No |
+| Friend bonus (a friend is in the same server) | 5% on top | No |
 
-XP equals the coins above before any bonus, boost or friend bonus. Each line is rounded down on its own, so the payout pop-up in the lobby adds up to its total. Nothing for sale changes the base amounts.
+XP equals the coins from the lines marked Yes. The one-time bonuses, the friend bonus and boosts add coins only. In a draw, the players who drew all get the second-place bonus. Each line is rounded down on its own, so the payout pop-up in the lobby adds up to its total. Nothing for sale changes the base amounts.
 
 ### Battle Pass
 
-The Battle Pass is the only level track. XP from matches and quests fills 100 tiers, and everything claimed is owned forever.
+The Battle Pass is the only level track. XP from matches and quests fills 30 tiers, and everything claimed is owned forever. The first pass is deliberately small: fewer rewards that each feel worth having, instead of a long track of filler. It can grow once players show they like progressing through it.
 
-- **Pace.** Each tier costs a flat 100 XP, so tier 100 needs 10,000 XP, about 10 hours of play. This is a starting value to tune from real play.
-- **Season.** A season lasts 6 weeks and starts and ends on a Monday at 00:00 UTC. At tier 100 XP stops, and a screen counts down to the next season while coins are still earned.
-- **Free and premium tracks.** Both run to tier 100. The free track has fewer rewards and lower rarities. The premium track has more and better ones.
-- **Reward density.** Free gives a cosmetic on about every 4th tier. Premium gives one on about every 2nd tier. Tiers without a cosmetic give coins, a box, boost time or a title, and so does any tier where launch cosmetics run out.
-- **Rarity spread.** Free is mostly Common and Rare, with an Epic at tiers 50 and 100. Premium is mostly Rare and Epic, with a Legendary at tiers 25, 50, 75 and 100. The premium tier 100 item is the season's best, and premium also gives an instant reward at tier 1.
+- **Pace.** Each tier costs a flat 350 XP, so tier 30 needs 10,500 XP, about 10 hours of play. This is a starting value to tune from real play.
+- **Season.** A season lasts 6 weeks and starts and ends on a Monday at 00:00 UTC. At tier 30 XP stops, and a screen counts down to the next season while coins are still earned.
+- **Free and premium tracks.** Both run to tier 30. The free track has fewer rewards and lower rarities. The premium track has more and better ones.
+- **Reward density.** Free gives a cosmetic on every 5th tier (6 in all). Premium gives one on every 2nd tier (15 in all). Tiers without a cosmetic give coins or a title.
+- **Rarity spread.** Free is mostly Common and Rare, with an Epic at tiers 15 and 30. Premium is mostly Rare and Epic, with a Legendary at tiers 15 and 30. The premium tier 30 item is the season's best, and premium also gives an instant reward at tier 1.
+- **Known rewards only.** Every pass reward is a known item, coins or a title. The pass never gives boxes, because premium is bought with Robux.
 - **Buying premium.** The price is set later. It is sold as a new developer product each season, because a game pass can only be bought once. Buying premium late unlocks every premium reward for tiers already reached.
-- **Buying tiers.** Players can buy tiers with Robux. The price per tier is set later.
+- **No tier skips at launch.** Buying tiers with Robux may come later, once it is clear what players value.
 - **Delivery.** Rewards are granted the moment they are earned, with a pop-up in the lobby and no claim button. Premium-only rewards go only to players who own that season's premium pass.
 - **End of season.** Pass exclusives leave the shop and may only return in a rare reprint season. Tiers start again at 0 in the next season.
 
@@ -230,7 +260,7 @@ About half of the launch cosmetics are unlocked through the pass and boxes, and 
 
 ### Boxes
 
-Boxes are earned from weekly quests and Battle Pass tiers only. They are never sold for coins or Robux, so they are not paid random items.
+Boxes are earned only by completing the weekly quests, which cannot be bought or skipped. They are never sold for coins or Robux and never come from anything bought with Robux (such as the premium pass), so they are not paid random items, not even indirectly.
 
 - **Contents.** One cosmetic from the coin-shop pool. Pass exclusives and Robux-only items are never in a box.
 - **Odds.** Common 60%, Rare 28%, Epic 10% and Legendary 2%, shown on the opening screen.
@@ -238,12 +268,12 @@ Boxes are earned from weekly quests and Battle Pass tiers only. They are never s
 
 ### Robux offers
 
-Robux sells coins, boosts and a few cosmetics, and nothing that changes gameplay. Every Robux price is a placeholder, and an offer with product id 0 shows as "coming soon", as in Bombastic.
+Robux sells coins, a boost, the premium pass and a few cosmetics, and nothing that changes gameplay. The launch keeps the list short, and more offers are added once it is clear what players value. Every Robux price is a placeholder, and an offer with product id 0 shows as "coming soon", as in Bombastic.
 
 - **Coin bundles.** Four bundles of 1,000, 3,000, 8,000 and 20,000 coins, with the third marked "Best seller".
-- **Boosts.** Three types: 2× coins, 2× XP and 2× both. Each comes in 30-minute, 1-hour and 2-hour lengths. A boost only multiplies its own currency by 2. Buying more of the same type adds time and never raises the multiplier, and there is no cap on how much time a player can hold. The "both" boost adds time to the coins timer and the XP timer.
-- **Exclusives.** Three Robux-only cosmetics at launch (a glove skin, a hit effect and a comic text set) at Epic and Legendary rarity. They are sold as game passes, owned forever, and never appear in the coin shop or boxes.
-- **Battle Pass.** The premium pass and tier skips, as described above.
+- **Coin boost.** One boost at launch: 2× coins for 1 hour. Buying it again adds an hour and never raises the multiplier, and there is no cap on how much time a player can hold. XP boosts and other lengths may come later.
+- **Exclusives.** Three Robux-only cosmetics at launch (a glove skin, a hit effect and a comic text set) at Epic and Legendary rarity, made to a high standard. They are sold as game passes, owned forever, and never appear in the coin shop or boxes.
+- **Battle Pass.** The premium pass, as described above. No tier skips at launch.
 
 ### Lobby menu and notifications
 
@@ -254,7 +284,7 @@ The lobby has four buttons: Locker, Shop, Battle Pass and Quests. Each shows a s
 
 ### Numbers still to set
 
-These are placeholders until the owner decides: the premium pass price, the price per bought tier, the Robux price of every bundle and boost, the Robux price of the three exclusives, and the Roblox product and game pass ids. The coin and XP numbers above are starting values to tune while playing.
+These are placeholders until the owner decides: the premium pass price, the Robux price of every bundle and of the boost, the Robux price of the three exclusives, and the Roblox product and game pass ids. The coin and XP numbers above are starting values to tune while playing.
 
 ## Technical rules
 
@@ -298,25 +328,31 @@ For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau`
 - The local player's glove shows on their own screen at once; the hit result follows from the server.
 - Every tunable number lives in one config file, as in Bombastic.
 - The arena is modular so tiles can be added, removed and scheduled without changing the match code.
-- Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag.
+- Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag, including two players punching each other at the same moment.
+- Every body is hit as the same standard size, whatever the avatar, so avatar size gives no advantage.
+- Mobile controls (punching, turning and moving together) are tested in Studio's device simulator by the agent, and on real phones by the owner.
+- From launch, the game records analytics with Roblox's own analytics: match length, missed punches, players leaving early, knock-offs and how many matches players play in a row.
+- Bombastic's architecture, UI parts, saving and general match code are reused, but the combat (glove, hits, knockdowns) is built for this game.
 
 ## Build order
 
-The agent builds in six stages, in this order. After each stage the owner tests the game in Roblox Studio before the next one starts.
+The agent builds in six game stages, in this order. Since 16 December 2026 the agent builds and tests every stage itself, and the owner reviews everything at the end.
 
 1. **Arena.** The octagon platform, the 8 start spots and the water. Walking off the edge eliminates the player.
 2. **Glove.** The punch button on all devices, the spring and glove animation, and server-side hit detection.
 3. **Damage and knockback.** Damage percentage and ragdoll knockback, borrowed from Bombastic and adapted for punches.
-4. **Lobby and match flow.** Lobby, 15-second countdown, 3-2-1, fight, winner name, return to the lobby, plus elimination, ties and the tutorial dummy.
-5. **Falling tiles.** The modular tile removal, with a placeholder schedule the owner replaces later.
-6. **HUD, effects and sound.** Damage numbers, alive counter, kill feed, hit shake, effects, sounds and music.
+4. **Lobby and match flow.** Lobby, 15-second countdown, 3-2-1, fight, winner name, return to the lobby, plus elimination, ties, the tutorial dummy, watching or going back to the lobby, and Punch Park.
+5. **Falling tiles.** The modular tile removal, with the three-part schedule in announced sections.
+6. **HUD, effects and sound.** Damage numbers, alive counter, kill feed, hit shake, effects, sounds and music, in the tropical comic-book style.
 
-The progression systems are built after stage 6, in four more stages that the owner also tests after each one:
+The 17 December review changes the combat of stages 2 and 3 (missed punches, the fixed punch direction, the same hitbox for everyone, a stronger first punch and no endless knockdowns). These changes are built together with stage 4.
 
-- **Stage 7: Data and payouts.** Saved player data, the coin and XP payout after each match, and the payout pop-up.
+After stage 6 the game is complete without progression. A closed playtest with friends fits here, to see whether people keep playing by themselves; the owner decides when to run it. The progression systems are built after stage 6, in four more stages:
+
+- **Stage 7: Data and payouts.** Saved player data, the coin and XP payout after each match, the payout pop-up, Punch Park's coins, and analytics.
 - **Stage 8: Locker and shop.** The cosmetic catalogue, the six categories, the Locker, the coin shop, equipping, and everyone seeing equipped cosmetics, including the comic text on hits.
-- **Stage 9: Battle Pass and quests.** Seasons, the free and premium tracks, quests, boxes and titles.
-- **Stage 10: Robux offers.** Coin bundles, boosts, the premium pass, tier skips and the three exclusives, with "coming soon" until the product ids exist.
+- **Stage 9: Battle Pass and quests.** Seasons, the 30-tier free and premium tracks, quests, boxes from weekly quests, and titles.
+- **Stage 10: Robux offers.** Coin bundles, the coin boost, the premium pass and the three exclusives, with "coming soon" until the product ids exist.
 
 ## Open items and assumptions
 
@@ -324,8 +360,9 @@ These items are not decided yet. The agent builds a placeholder where needed and
 
 | Item | Who decides | Status |
 |---|---|---|
-| Which tiles fall and when | Owner | Open; placeholder schedule at stage 5 |
-| Lobby mini-game for waiting players | Owner | Open; the agent leaves a spot |
+| Which tiles fall and when | Owner | Starting schedule set on 17 Dec; tuned while playing |
+| Lobby mini-game for waiting players | Owner | Punch Park, set on 17 Dec; the agent decides its details |
+| Closed playtest with friends | Owner | After stage 6 or at the end |
 | Cosmetics and glove skins | Owner | Owner makes the art and content; about 28 at launch, more added later |
 | Bombastic GitHub link | Owner | Added in Technical rules |
 | Final game name | Owner | Working title; check Roblox search first |
@@ -334,11 +371,11 @@ These items are not decided yet. The agent builds a placeholder where needed and
 ### Assumptions
 
 - Glove reach is 8 studs. The original Wii Party minigame has a longer reach, so this may need tuning.
-- No bots at launch. Bombastic's bots are a reference for later.
-- The starting numbers (33% per punch, the push curve, 0.5 s protection) are guesses to tune while playing.
-- The match length of 60 to 90 seconds depends on the tile schedule the owner designs.
+- No bots at launch. Bombastic's bots are a reference for later. Punch Park makes sure a player alone in a server still has something to play.
+- The starting numbers (33% per punch, the push curve, 0.2 s extra after a miss, 1 s of knockdown extension, 0.5 s protection) are guesses to tune while playing.
+- The match length of 60 to 90 seconds depends on the tile schedule.
 - Roblox's normal walking speed and jump are used. Bombastic's walk speed 20 and jump height 7.2 are only a reference.
 - The game copies no Nintendo or Wii Party branding, art, names or audio.
-- The progression numbers (5 coins per 10 seconds alive, 10 per knock-off, 100 XP per tier, shop prices, quest rewards) are starting values to tune while playing.
-- Tier 100 in about 10 hours of play is a target, and the real pace is checked after the first season.
-- Boxes are never sold, so they are not paid random items. If boxes are ever sold, Roblox's rules on shown odds and restricted countries apply and the design must be revisited first.
+- The progression numbers (5 coins for taking part, 5 per 10 seconds alive, 10 per knock-off, 350 XP per tier, shop prices, quest rewards, Punch Park coins) are starting values to tune while playing.
+- Tier 30 in about 10 hours of play is a target, and the real pace is checked after the first season.
+- Boxes are never sold and never come from anything bought with Robux, so they are not paid random items. If boxes are ever sold or put in a paid reward, Roblox's rules on shown odds and restricted countries apply and the design must be revisited first.
