@@ -15,7 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
-local FightState = require(ReplicatedStorage.Shared.Game.FightState)
+local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Ragdoll = require(ReplicatedStorage.Shared.Character.Ragdoll)
@@ -57,7 +57,7 @@ end
 
 -- `onKnocked` is told every time a body is hit (to stop a punch it was throwing, for example).
 function Knockdowns.new(
-	state: FightState.FightState,
+	state: MatchStore.MatchStore,
 	control: CharacterControl.Control,
 	onKnocked: ((body: Model) -> ())?
 ): Knockdowns

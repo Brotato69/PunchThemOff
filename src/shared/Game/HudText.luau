@@ -1,0 +1,87 @@
+--!strict
+
+-- What the screen says at every moment of the lobby and the match: a banner at the top (with a smaller line under it)
+-- and big text in the middle (the 3-2-1, "GO!" and the winner). Only words, worked out from plain facts, so every
+-- case can be tested. The HUD shows whatever this returns.
+local Phase = require(script.Parent.Phase)
+local Role = require(script.Parent.Role)
+
+export type Facts = {
+	phase: Phase.Phase,
+	-- What this player is doing (see Role).
+	role: Role.Role,
+	secondsLeft: number,
+	-- Players ready for the next match, and how many a match needs.
+	waitingCount: number,
+	minPlayers: number,
+	-- The winner's name while it shows ("" when nobody won).
+	winnerName: string,
+	-- Whether this player is AFK (sits out the next matches).
+	afk: boolean,
+	-- Whether "GO!" is showing (the first moment of the fight).
+	go: boolean,
+}
+
+export type Text = {
+	-- The banner at the top, and the line under it. An empty title hides the banner.
+	title: string,
+	subtitle: string,
+	-- The big text in the middle of the screen. Empty hides it.
+	center: string,
+}
+
+local HudText = {}
+
+local function players(count: number): string
+	return if count == 1 then "1 player" else `{count} players`
+end
+
+local function text(title: string, subtitle: string, center: string): Text
+	return { title = title, subtitle = subtitle, center = center }
+end
+
+-- What a player who is not in the running match is told.
+local function sidelined(facts: Facts): Text
+	return text(
+		"Match in progress",
+		if facts.afk then "You are AFK. Tap AFK to join the next match." else "You join the next match",
+		""
+	)
+end
+
+function HudText.describe(facts: Facts): Text
+	local phase: Phase.Phase, role: Role.Role = facts.phase, facts.role
+
+	if phase == Phase.Winner then
+		return text("", "", if facts.winnerName ~= "" then `{facts.winnerName} wins!` else "Nobody wins")
+	end
+
+	if Phase.isMatchPhase(facts.phase) then
+		if role == Role.Out then
+			return text("You are out!", "Watching the fight", "")
+		end
+		if role ~= Role.Fighting then
+			return sidelined(facts)
+		end
+		if phase == Phase.Intro then
+			return text("", "", tostring(math.max(facts.secondsLeft, 1)))
+		end
+		return text("", "", if facts.go then "GO!" else "")
+	end
+
+	if phase == Phase.LobbyCountdown then
+		return text(
+			`Match starts in {facts.secondsLeft}`,
+			if facts.afk then "You are AFK and sit this match out" else `{players(facts.waitingCount)} ready`,
+			""
+		)
+	end
+
+	-- Waiting for enough players. (With enough of them, the countdown starts within a second.)
+	local ready = if facts.waitingCount >= facts.minPlayers
+		then `{players(facts.waitingCount)} ready`
+		else `{facts.waitingCount}/{facts.minPlayers} players ready`
+	return text("Waiting for players", if facts.afk then "You are AFK. Tap AFK to join matches." else ready, "")
+end
+
+return HudText

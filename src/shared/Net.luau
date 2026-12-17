@@ -24,6 +24,12 @@ type NetMap = {
 	punched: Remo.ServerToClient<number>,
 	-- Server -> all screens: this player's glove (their id) hit this character, which was standing here.
 	hit: Remo.ServerToClient<number, Model, Vector3>,
+	-- Screen -> server: "switch me to AFK" (true) or "I want to play again" (false).
+	setAfk: Remo.ClientToServer<boolean>,
+	-- Server -> one screen: you did nothing in a few matches in a row, so you were switched to AFK.
+	afkNotice: Remo.ServerToClient<>,
+	-- Server -> one screen: your saved data could not be loaded, and you are about to be sent out of the game.
+	dataFailed: Remo.ServerToClient<>,
 }
 
 local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
@@ -32,6 +38,9 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	punch = Remo.remote(),
 	punched = Remo.remote(t.number),
 	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3),
+	setAfk = Remo.remote(t.boolean),
+	afkNotice = Remo.remote(),
+	dataFailed = Remo.remote(),
 })
 
 return Net

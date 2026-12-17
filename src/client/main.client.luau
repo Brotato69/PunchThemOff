@@ -1,17 +1,40 @@
 --!strict
 
 -- Starts the game on each player's computer. Roblox's normal camera, walking and jumping are used.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local FightState = require(ReplicatedStorage.Shared.Game.FightState)
+local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
+local Safely = require(ReplicatedStorage.Shared.Safely)
+local StandUpGuard = require(script.Parent.Character.StandUpGuard)
 local DamageLabels = require(script.Parent.Fx.DamageLabels)
 local PunchClient = require(script.Parent.Punch.PunchClient)
-local StandUpGuard = require(script.Parent.Character.StandUpGuard)
+local Spectator = require(script.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Sync)
+local Hud = require(script.Parent.UI.Hud)
 
-local fight = FightState.new()
+local store = MatchStore.new()
+local personal = Sync.start(store)
 
-PunchClient.start()
-StandUpGuard.start()
-DamageLabels.start(fight)
-Sync.start(fight)
+-- Each piece starts on its own: if one fails, the log says which, and the rest still works.
+local function start(name: string, work: () -> ())
+	Safely.attempt("Client", name, function(): boolean
+		work()
+		return true
+	end)
+end
+
+start("The punch", PunchClient.start)
+start("Standing up", StandUpGuard.start)
+start("Damage labels", function()
+	DamageLabels.start(store)
+end)
+local spectator = Safely.attempt("Client", "Spectating", function()
+	return Spectator.start(store)
+end)
+if spectator ~= nil then
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	start("The HUD", function()
+		Hud.mount(playerGui, store, personal, spectator)
+	end)
+end

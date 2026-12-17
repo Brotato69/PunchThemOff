@@ -102,12 +102,61 @@ export type RagdollSettings = {
 }
 
 export type MatchSettings = {
+	-- Players needed (who are not AFK) before the lobby countdown starts, and the most that fight in one match.
 	minPlayers: number,
 	maxPlayers: number,
 	-- The lobby countdown before a match starts, in seconds.
 	lobbyCountdown: number,
+	-- The 3-2-1 on the platform before the fight, in seconds. Nobody can move or punch during it.
+	introSeconds: number,
+	-- How long "GO!" stays on screen when the fight starts, in seconds.
+	goShownFor: number,
 	-- How long the winner's name stays on screen, in seconds.
 	winnerShownFor: number,
+	-- A knock-off counts for the last player who hit the one who fell, if that hit was at most this many seconds
+	-- before the fall (long enough for the flight, getting up and stumbling off the edge).
+	creditSeconds: number,
+	-- A fighter who fell in the water is taken out of the world this many seconds later (after the splash), and then
+	-- watches the rest of the fight.
+	removeBodySeconds: number,
+}
+
+-- The lobby: an island next to the arena where players wait, and where new players punch the training dummy.
+export type LobbySettings = {
+	-- The middle of the lobby's floor (its top surface), and the size of the floor along X and Z, in studs.
+	center: Vector3,
+	size: Vector2,
+	-- Where players appear, and where the training dummy stands, from the middle of the floor. Players appear facing
+	-- the dummy.
+	spawnOffset: Vector3,
+	dummyOffset: Vector3,
+	-- The empty spot kept free for the owner's lobby mini-game, from the middle of the floor, and its size.
+	miniGameOffset: Vector3,
+	miniGameSize: Vector2,
+	-- A player in the lobby who dies (or resets) comes back after this many seconds.
+	respawnSeconds: number,
+	-- The training dummy comes back this many seconds after it fell in the water.
+	dummyRespawnSeconds: number,
+}
+
+-- Players who do nothing in a match are switched to AFK, so they cannot keep matches going without playing.
+export type IdleSettings = {
+	-- A fighter who neither walks `moveStuds` nor punches in a whole match was idle. One who is idle this many matches
+	-- in a row is switched to AFK and sits out until they tap the AFK button again.
+	matchesToAfk: number,
+	moveStuds: number,
+	-- Walking only counts this long after the fight started, and positions are looked at this often, in seconds.
+	settleSeconds: number,
+	checkSeconds: number,
+}
+
+-- Saved player data (with ProfileStore).
+export type DataSettings = {
+	-- The data store the game saves to. Studio saves to its own, so tests never touch real players' data.
+	storeName: string,
+	studioStoreName: string,
+	-- How long a player whose data cannot be loaded sees the message before being sent out, in seconds.
+	failedNoticeSeconds: number,
 }
 
 local arena: ArenaSettings = {
@@ -136,9 +185,9 @@ local glove: GloveSettings = {
 	bodyAbove = 2.5,
 }
 
--- With 33% per punch: the first punch throws about 9 studs, the second about 18, and the third (99%) throws a player
--- off the platform from almost anywhere (the middle is 32 studs from the edge). Distances include the slide after
--- landing.
+-- With 33% per punch: the first punch throws about 6 studs, the second about 19, and the third (99%) throws a player
+-- off the platform from almost anywhere (the middle is 32 studs from the edge). Measured in Studio, including the
+-- slide after landing.
 local knockback: KnockbackSettings = {
 	up = 28,
 	side = 5,
@@ -164,14 +213,15 @@ local ragdoll: RagdollSettings = {
 	settleSeconds = 1,
 }
 
--- Things that only exist while testing in Studio.
+-- Things that only exist while testing in Studio, never in a live game.
 export type DevSettings = {
-	-- A practice dummy in the middle of the arena to punch when testing alone (until the tutorial dummy of stage 4).
-	practiceDummy: boolean,
+	-- This many test dummies join every match as fighters, so a match can start and be won when testing alone. They
+	-- stand still on their start spots. 0 turns them off.
+	testFighters: number,
 }
 
 local dev: DevSettings = {
-	practiceDummy = true,
+	testFighters = 2,
 }
 
 local damage: DamageSettings = {
@@ -184,12 +234,38 @@ local match: MatchSettings = {
 	minPlayers = 2,
 	maxPlayers = 8,
 	lobbyCountdown = 15,
+	introSeconds = 3,
+	goShownFor = 1,
 	winnerShownFor = 3,
+	creditSeconds = 6,
+	removeBodySeconds = 1,
 }
 
--- Stage 1 test mode: until the lobby and match flow exist (stage 4), a player who lands in the water comes back on a
--- start spot after this many seconds, so the arena can be tried out alone.
-local testRespawnDelay = 3
+-- The lobby island sits next to the arena, at the same height, so waiting players can watch the fight. It is far enough
+-- away that nobody can jump across, and a fighter thrown onto it is out as if they had touched the water.
+local lobby: LobbySettings = {
+	center = Vector3.new(0, 20, 130),
+	size = Vector2.new(64, 44),
+	spawnOffset = Vector3.new(-14, 0, 12),
+	dummyOffset = Vector3.new(-14, 0, -2),
+	miniGameOffset = Vector3.new(16, 0, 0),
+	miniGameSize = Vector2.new(24, 32),
+	respawnSeconds = 2,
+	dummyRespawnSeconds = 2,
+}
+
+local idle: IdleSettings = {
+	matchesToAfk = 2,
+	moveStuds = 6,
+	settleSeconds = 2,
+	checkSeconds = 1,
+}
+
+local data: DataSettings = {
+	storeName = "PlayerData_v1",
+	studioStoreName = "PlayerData_Studio_v1",
+	failedNoticeSeconds = 6,
+}
 
 return {
 	arena = arena,
@@ -199,6 +275,8 @@ return {
 	knockdown = knockdown,
 	ragdoll = ragdoll,
 	match = match,
-	testRespawnDelay = testRespawnDelay,
+	lobby = lobby,
+	idle = idle,
+	data = data,
 	dev = dev,
 }

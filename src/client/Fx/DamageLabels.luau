@@ -7,7 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
-local FightState = require(ReplicatedStorage.Shared.Game.FightState)
+local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 
@@ -19,8 +19,8 @@ local TEXT_COLOR = Color3.new(1, 1, 1)
 local OUTLINE_COLOR = Color3.fromRGB(30, 36, 70)
 
 -- One label over `head`, showing the damage kept under `id`.
-local function label(fight: FightState.FightState, id: string, head: BasePart): BillboardGui
-	local damages = VideCharm.useAtom(fight.damages)
+local function label(store: MatchStore.MatchStore, id: string, head: BasePart): BillboardGui
+	local damages = VideCharm.useAtom(store.damages)
 	return create("BillboardGui")({
 		Name = "DamageLabel",
 		Adornee = head,
@@ -44,7 +44,7 @@ local function label(fight: FightState.FightState, id: string, head: BasePart): 
 	}) :: BillboardGui
 end
 
-function DamageLabels.start(fight: FightState.FightState)
+function DamageLabels.start(store: MatchStore.MatchStore)
 	-- A billboard only shows when it sits right in the PlayerGui (not inside a screen), pointed at its head.
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	-- Per body: the function that takes its label away.
@@ -67,7 +67,7 @@ function DamageLabels.start(fight: FightState.FightState)
 			end
 			local head: BasePart = found
 			shown[body] = Vide.mount(function()
-				return label(fight, id, head)
+				return label(store, id, head)
 			end, playerGui)
 			body.AncestryChanged:Connect(function()
 				if not body:IsDescendantOf(game) then

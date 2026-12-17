@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local GloveView = require(script.Parent.GloveView)
 local PunchInput = require(script.Parent.PunchInput)
@@ -73,14 +74,26 @@ function PunchClient.start()
 		humanoid.AutoRotate = false
 	end
 
+	-- Gives back what the punch took away. Anything the server changed meanwhile (it locks fighters for the 3-2-1 and
+	-- frees them at "GO!") is left as the server set it, so a punch never undoes the server's lock or release.
 	local function unlock()
 		local was = saved
 		saved = nil
-		if was ~= nil and was.humanoid.Parent ~= nil then
-			was.humanoid.WalkSpeed = was.walkSpeed
-			was.humanoid.JumpHeight = was.jumpHeight
-			was.humanoid.JumpPower = was.jumpPower
-			was.humanoid.AutoRotate = was.autoRotate
+		if was == nil or was.humanoid.Parent == nil then
+			return
+		end
+		local humanoid = was.humanoid
+		if humanoid.WalkSpeed == 0 then
+			humanoid.WalkSpeed = was.walkSpeed
+		end
+		if humanoid.JumpHeight == 0 then
+			humanoid.JumpHeight = was.jumpHeight
+		end
+		if humanoid.JumpPower == 0 then
+			humanoid.JumpPower = was.jumpPower
+		end
+		if not humanoid.AutoRotate then
+			humanoid.AutoRotate = was.autoRotate
 		end
 	end
 
@@ -91,8 +104,11 @@ function PunchClient.start()
 		if character == nil or humanoid == nil or now < busyUntil then
 			return
 		end
-		-- Knocked down: no punching until back on your feet (the server would refuse it anyway).
-		if character:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true then
+		-- Knocked down, or locked for the 3-2-1: no punching (the server would refuse it anyway).
+		if
+			character:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true
+			or character:GetAttribute(Phase.LOCKED_ATTRIBUTE) == true
+		then
 			return
 		end
 		busyUntil = now + duration

@@ -1,0 +1,88 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local HudText = require(script.Parent.HudText)
+local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
+local Phase = require(script.Parent.Phase)
+local Role = require(script.Parent.Role)
+
+local describe = JestGlobals.describe
+local expect = JestGlobals.expect
+local it = JestGlobals.it
+
+local function facts(changes: { [string]: any }): HudText.Facts
+	local base: HudText.Facts = {
+		phase = Phase.Waiting,
+		role = Role.Lobby,
+		secondsLeft = 0,
+		waitingCount = 1,
+		minPlayers = 2,
+		winnerName = "",
+		afk = false,
+		go = false,
+	}
+	for key, value in changes do
+		(base :: any)[key] = value
+	end
+	return base
+end
+
+describe("HudText", function()
+	it("shows how many players are ready while waiting", function()
+		local shown = HudText.describe(facts({}))
+		expect(shown.title).toBe("Waiting for players")
+		expect(shown.subtitle).toBe("1/2 players ready")
+		expect(shown.center).toBe("")
+	end)
+
+	it("does not show more ready than needed in the moment before the countdown starts", function()
+		expect(HudText.describe(facts({ waitingCount = 3 })).subtitle).toBe("3 players ready")
+	end)
+
+	it("counts down in the lobby", function()
+		local shown = HudText.describe(facts({ phase = Phase.LobbyCountdown, secondsLeft = 12, waitingCount = 3 }))
+		expect(shown.title).toBe("Match starts in 12")
+		expect(shown.subtitle).toBe("3 players ready")
+	end)
+
+	it("tells an AFK player they sit out", function()
+		expect(HudText.describe(facts({ afk = true })).subtitle).toBe("You are AFK. Tap AFK to join matches.")
+		local countdown = HudText.describe(facts({ phase = Phase.LobbyCountdown, secondsLeft = 5, afk = true }))
+		expect(countdown.subtitle).toBe("You are AFK and sit this match out")
+	end)
+
+	it("counts 3-2-1 in the middle for fighters, then shows GO!", function()
+		local intro = HudText.describe(facts({ phase = Phase.Intro, role = Role.Fighting, secondsLeft = 3 }))
+		expect(intro.title).toBe("")
+		expect(intro.center).toBe("3")
+		local go = HudText.describe(facts({ phase = Phase.Fight, role = Role.Fighting, go = true }))
+		expect(go.center).toBe("GO!")
+		local fighting = HudText.describe(facts({ phase = Phase.Fight, role = Role.Fighting }))
+		expect(fighting.title).toBe("")
+		expect(fighting.center).toBe("")
+	end)
+
+	it("tells a knocked-out player they are watching", function()
+		local shown = HudText.describe(facts({ phase = Phase.Fight, role = Role.Out }))
+		expect(shown.title).toBe("You are out!")
+		expect(shown.subtitle).toBe("Watching the fight")
+	end)
+
+	it("tells a player in the lobby during a match that they join the next one", function()
+		local shown = HudText.describe(facts({ phase = Phase.Fight, role = Role.Sidelined }))
+		expect(shown.title).toBe("Match in progress")
+		expect(shown.subtitle).toBe("You join the next match")
+		expect(shown.center).toBe("")
+	end)
+
+	it("shows the winner to everyone", function()
+		local roles: { Role.Role } = { Role.Fighting, Role.Out, Role.Sidelined }
+		for _, role in roles do
+			local shown = HudText.describe(facts({ phase = Phase.Winner, role = role, winnerName = "Robin" }))
+			expect(shown.center).toBe("Robin wins!")
+			expect(shown.title).toBe("")
+		end
+		expect(HudText.describe(facts({ phase = Phase.Winner, role = Role.Out })).center).toBe("Nobody wins")
+	end)
+end)

@@ -2,135 +2,228 @@
 
 -- Starts the game on the server.
 --
--- Stage 1 (arena): builds the arena and puts every player on a start spot. Touching the water puts a player out.
--- There is no lobby or match yet (stage 4), so for testing a player who is out comes back on a free start spot after
--- Config.testRespawnDelay seconds, at 0% damage.
---
--- Stage 2 (glove): players punch; the server decides what each punch hits.
---
--- Stage 3 (damage and knockback): a hit adds damage and throws the body limp along the punch, further the more damage
--- it has. In Studio a practice dummy stands in the middle to punch.
+-- Players wait on the lobby island next to the arena. Once at least 2 are ready (not AFK), a 15-second countdown
+-- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform,
+-- and that player's name shows before everyone goes back to the lobby. New players punch the training dummy in the
+-- lobby as their tutorial. In Studio, test fighters join every match, so a match can be played alone.
 local Players = game:GetService("Players")
+
+-- Roblox must not give anyone a character by itself: the lobby does, once a player has really arrived (see Spawner).
+Players.CharacterAutoLoads = false
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AfkSwitch = require(ReplicatedStorage.Shared.Game.AfkSwitch)
 local Config = require(ReplicatedStorage.Shared.Config)
-local FightState = require(ReplicatedStorage.Shared.Game.FightState)
 local Log = require(ReplicatedStorage.Shared.Log)
+local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
+local Phase = require(ReplicatedStorage.Shared.Game.Phase)
+local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local Arena = require(script.Parent.Arena.Arena)
-local CharacterControl = require(script.Parent.Match.CharacterControl)
 local DevHooks = require(script.Parent.DevHooks)
+local PlayerData = require(script.Parent.Data.PlayerData)
+local TestFighters = require(script.Parent.Dummies.TestFighters)
+local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
+local Lobby = require(script.Parent.Lobby.Lobby)
+local Spawner = require(script.Parent.Lobby.Spawner)
+local AfkService = require(script.Parent.Match.AfkService)
+local CharacterControl = require(script.Parent.Match.CharacterControl)
+local Elimination = require(script.Parent.Match.Elimination)
+local Fighters = require(script.Parent.Match.Fighters)
+local HitLog = require(script.Parent.Match.HitLog)
+local IdleService = require(script.Parent.Match.IdleService)
 local Knockdowns = require(script.Parent.Match.Knockdowns)
-local PracticeDummy = require(script.Parent.Arena.PracticeDummy)
+local MatchFlow = require(script.Parent.Match.MatchFlow)
+local MatchListener = require(script.Parent.Match.MatchListener)
+local MatchService = require(script.Parent.Match.MatchService)
+local MatchStats = require(script.Parent.Match.MatchStats)
 local PunchService = require(script.Parent.Match.PunchService)
-local SpotKeeper = require(script.Parent.Arena.SpotKeeper)
 local Sync = require(script.Parent.Sync)
-local WaterWatch = require(script.Parent.Match.WaterWatch)
 
--- The see-through copy of the arena for editing in Studio (scripts/preview.sh) makes way for the real one.
+-- In Studio the Output window also shows every hit and where fighters are put, for testing.
+if RunService:IsStudio() then
+	Log.setLevel("Debug")
+end
+
+-- The see-through copy of the arena and lobby for editing in Studio (scripts/preview.sh) makes way for the real ones.
 local preview = workspace:FindFirstChild("ArenaPreview")
 if preview ~= nil then
 	preview:Destroy()
 end
 
+-- Player data comes first: nothing about a player is saved until their data has loaded.
+local data = PlayerData.start()
+
 local arena = Arena.build()
-local spots = SpotKeeper.new(arena.spotCount)
-local fight = FightState.new()
+local lobby = Lobby.build()
+local store = MatchStore.new()
+local control = CharacterControl.default()
+local afk = AfkService.start()
+-- Who last hit each fighter, for the knock-off credit.
+local hits = HitLog.new(Config.match.creditSeconds)
 
--- Every screen sees everyone's damage.
-local sync = Sync.start()
-sync.provide(function()
-	return { [FightState.damagesKey] = fight.damages }
-end)
+-- Studio only: test fighters join every match, so one person can test a whole match alone.
+local testFighters = if RunService:IsStudio() and Config.dev.testFighters > 0
+	then TestFighters.new(Config.dev.testFighters)
+	else nil
 
-Players.RespawnTime = Config.testRespawnDelay
-
--- (Set just below; a knocked-down player's punch in flight is stopped through it.)
+-- These are made further down; the functions that use them only run once everything has started.
+local spawner: Spawner.Spawner
+local match: MatchService.Controller
+local elimination: Elimination.Elimination
 local punches: PunchService.PunchService
 
-local knockdowns = Knockdowns.new(fight, CharacterControl.default(), function(body: Model)
+local fighters = Fighters.new(function(player: Player): boolean
+	return spawner.hasArrived(player)
+end, testFighters)
+
+local knockdowns = Knockdowns.new(store, control, function(body: Model)
+	-- A player knocked down while throwing a punch: the punch stops.
 	local player = Players:GetPlayerFromCharacter(body)
 	if player ~= nil then
 		punches.cancel(player.UserId)
 	end
 end)
 
+local idle = IdleService.start({ fighters = fighters, setAfk = afk.setAfk })
+
+-- Who may punch: anyone standing, except fighters locked for the 3-2-1.
+local function canPunch(player: Player): boolean
+	local character = player.Character
+	return character ~= nil
+		and not knockdowns.isDown(character)
+		and character:GetAttribute(Phase.LOCKED_ATTRIBUTE) ~= true
+end
+
+-- Who may hit whom: anyone may punch the training dummy. Fighters can only be hit by other fighters, during the fight.
+-- Players in the lobby cannot be hit at all.
+local function mayHit(attacker: Player, victim: Model): boolean
+	if TrainingDummy.is(victim) then
+		return true
+	end
+	local victimId = fighters.userIdOfCharacter(victim)
+	return victimId ~= nil
+		and match.state().phase == Phase.Fight
+		and match.isAlive(attacker.UserId)
+		and match.isAlive(victimId)
+end
+
 punches = PunchService.start({
-	canPunch = function(player: Player): boolean
-		local character = player.Character
-		return character ~= nil and not knockdowns.isDown(character)
-	end,
+	canPunch = canPunch,
 	canBeHit = knockdowns.canBeHit,
 	onHit = function(attacker: Player, victim: Model, _position: Vector3, direction: Vector3): boolean
-		local counted = knockdowns.hit(victim, direction)
-		if counted then
-			Log.info("Punch", `{attacker.Name} punched {victim.Name}`)
+		if not mayHit(attacker, victim) or not knockdowns.hit(victim, direction) then
+			return false
 		end
-		return counted
+		if TrainingDummy.is(victim) then
+			-- Punching the training dummy is the whole tutorial.
+			data.finishTutorial(attacker)
+		else
+			local victimId = fighters.userIdOfCharacter(victim)
+			if victimId ~= nil then
+				hits.record(victimId, attacker.UserId, os.clock())
+			end
+		end
+		local character = attacker.Character
+		local from = if character ~= nil then character:GetPivot().Position else Vector3.zero
+		Log.debug(
+			"Punch",
+			`{attacker.Name} at {from} punched {victim.Name} at {victim:GetPivot().Position} ({math.floor(
+				(victim:GetPivot().Position - from).Magnitude
+			)} studs)`
+		)
+		return true
+	end,
+	onPunched = function(player: Player)
+		idle.punched(player.UserId)
 	end,
 })
+
+-- Every match starts with nobody having hit anybody.
+local hitReset: MatchListener.Listener = {
+	onStateChanged = function(state, previous)
+		if state.phase == Phase.Intro and previous.phase ~= Phase.Intro then
+			hits.clear()
+		end
+	end,
+}
+
+local flow = MatchFlow.new({
+	arena = arena,
+	fighters = fighters,
+	testFighters = testFighters,
+	control = control,
+	resetDamage = knockdowns.resetDamage,
+	toLobby = function(player: Player)
+		spawner.toLobby(player)
+	end,
+	onTestFighter = function(userId: number, body: Model)
+		elimination.watch(userId, body)
+	end,
+	onTestFighterFailed = function(userId: number)
+		match.eliminate(userId, nil, os.clock())
+	end,
+})
+
+match = MatchService.start(
+	store,
+	{ hitReset, flow, idle, MatchStats.new(data, fighters) },
+	fighters,
+	afk.isAfk,
+	Config.match
+)
+
+elimination = Elimination.start({
+	match = match,
+	fighters = fighters,
+	waterTop = arena.waterTop,
+	isOnLobby = lobby.isStandingOn,
+	creditFor = hits.creditFor,
+	backToLobby = function(_player: Player, character: Model)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if humanoid ~= nil and root ~= nil and root:IsA("BasePart") then
+			character:PivotTo(lobby.spawnFrame(humanoid.HipHeight, root.Size.Y))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end,
+	removeBodySeconds = Config.match.removeBodySeconds,
+})
+
+-- Every screen sees the match and everyone's damage; only the player themselves sees their own data and AFK switch.
+local sync = Sync.start()
+sync.provide(function(): { [string]: () -> any }
+	return table.clone(store.getters)
+end)
+sync.provide(function(player: Player): { [string]: () -> any }?
+	if not data.waitUntilLoaded(player) then
+		return nil
+	end
+	local getter = data.viewGetter(player)
+	return if getter ~= nil then { [PlayerProfile.syncKey(player.UserId)] = getter } else nil
+end)
+sync.provide(function(player: Player): { [string]: () -> any }?
+	local getter = afk.viewGetter(player)
+	return if getter ~= nil then { [AfkSwitch.key(player.UserId)] = getter } else nil
+end)
+
+TrainingDummy.start(arena.waterTop, function()
+	knockdowns.resetDamage(TrainingDummy.bodyId)
+end)
 
 -- Studio only: a test can hit any body as if it was punched (see DevHooks).
 DevHooks.add("Hit", function(body: Model, direction: Vector3): boolean
 	return knockdowns.hit(body, direction)
 end)
 
-local function placeOnSpot(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid", 10)
-	local root = character:WaitForChild("HumanoidRootPart", 10)
-	if humanoid == nil or not humanoid:IsA("Humanoid") or root == nil or not root:IsA("BasePart") then
-		return
-	end
-	local index = spots.take(player.UserId)
-	if index == nil then
-		Log.warn("Arena", `no free start spot for {player.Name}`)
-		return
-	end
-	-- Wait a frame so Roblox has finished putting the character together before moving it.
-	task.defer(function()
-		if character.Parent ~= nil then
-			character:PivotTo(arena.standOn(index, humanoid.HipHeight, root.Size.Y))
-		end
-	end)
-end
+-- Last, once everything above is ready: players get their characters.
+spawner = Spawner.start({
+	keepsWatching = match.isOut,
+	respawnSeconds = Config.lobby.respawnSeconds,
+	onCharacter = function(player: Player, character: Model)
+		elimination.watch(player.UserId, character)
+	end,
+})
 
-local function onPlayer(player: Player)
-	player.CharacterAdded:Connect(function(character: Model)
-		-- Test mode: a new character starts again at 0%. (From stage 4, damage is reset for every match instead.)
-		knockdowns.resetDamage(tostring(player.UserId))
-		placeOnSpot(player, character)
-	end)
-	if player.Character ~= nil then
-		task.spawn(placeOnSpot, player, player.Character)
-	end
-end
-
-Players.PlayerAdded:Connect(onPlayer)
-for _, player in Players:GetPlayers() do
-	task.spawn(onPlayer, player)
-end
-Players.PlayerRemoving:Connect(function(player: Player)
-	spots.release(player.UserId)
-	knockdowns.resetDamage(tostring(player.UserId))
-end)
-
-WaterWatch.start(arena.waterTop, function(player: Player)
-	Log.info("Match", `{player.Name} touched the water and is out`)
-	spots.release(player.UserId)
-end)
-
-if RunService:IsStudio() and Config.dev.practiceDummy then
-	local middle = Config.arena.center
-	PracticeDummy.start({
-		position = middle,
-		facing = middle + Vector3.new(1, 0, 0),
-		floor = arena.platformTop,
-		waterTop = arena.waterTop,
-		tag = PunchService.punchableTag,
-		onSpawned = function()
-			knockdowns.resetDamage(PracticeDummy.bodyId)
-		end,
-	})
-end
-
-Log.info("Main", "Punch Them Off server started (stage 3: damage and knockback)")
+Log.info("Main", "Punch Them Off server started (stage 4: lobby and match flow)")

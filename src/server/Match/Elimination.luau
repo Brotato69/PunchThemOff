@@ -1,0 +1,117 @@
+--!strict
+
+-- Decides who is out, on the server (adapted from Bombastic's Elimination). A fighter whose feet touch the water, or
+-- who is thrown onto the lobby, is out at once, and the last player who hit them (recently) gets the credit. A fighter
+-- who dies any other way (by resetting) is out with no credit. A body that went out is taken away after the splash,
+-- and the player watches the rest of the fight.
+--
+-- A player who is not fighting and walks into the water is simply put back on the lobby pad.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Safely = require(ReplicatedStorage.Shared.Safely)
+local Trove = require(ReplicatedStorage.Packages.Trove)
+local WaterRules = require(ReplicatedStorage.Shared.Game.WaterRules)
+local Fighters = require(script.Parent.Fighters)
+local MatchService = require(script.Parent.MatchService)
+
+export type Options = {
+	match: MatchService.Controller,
+	fighters: Fighters.Fighters,
+	waterTop: number,
+	-- Whether feet at this point stand on the lobby floor.
+	isOnLobby: (feet: Vector3) -> boolean,
+	-- Who gets the credit when this fighter goes out at `at`, if anyone.
+	creditFor: (userId: number, at: number) -> number?,
+	-- A player who is not fighting touched the water: put them back.
+	backToLobby: (player: Player, character: Model) -> (),
+	-- How long a body that went out stays before it is taken away, in seconds.
+	removeBodySeconds: number,
+}
+
+export type Elimination = {
+	-- Watches a fighter's body (a player's character, or a test fighter): when it dies during the match, the fighter is
+	-- out.
+	watch: (userId: number, character: Model) -> (),
+	stop: () -> (),
+}
+
+local Elimination = {}
+
+function Elimination.start(options: Options): Elimination
+	local trove = Trove.new()
+	local match = options.match
+	-- When each body touched the water (or the lobby). Weak, so a removed body is forgotten by itself.
+	local wentOutAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+	local function removeBody(userId: number, character: Model)
+		task.delay(options.removeBodySeconds, function()
+			local player = Players:GetPlayerByUserId(userId)
+			if player ~= nil and player.Character == character then
+				player.Character = nil
+			end
+			character:Destroy()
+		end)
+	end
+
+	local function watch(userId: number, character: Model)
+		task.spawn(function()
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid == nil or not humanoid:IsA("Humanoid") then
+				return
+			end
+			humanoid.Died:Connect(function()
+				if not match.isAlive(userId) then
+					return
+				end
+				local at = wentOutAt[character]
+				local by = if at ~= nil then options.creditFor(userId, at) else nil
+				match.eliminate(userId, by, at or os.clock())
+				removeBody(userId, character)
+			end)
+		end)
+	end
+
+	trove:Connect(RunService.Heartbeat, function()
+		-- Everyone touching the water in the same frame went out at exactly the same moment (an exact tie).
+		local now = os.clock()
+		Safely.run("Elimination", function()
+			for _, entry in options.fighters.everyone() do
+				local character = entry.character
+				if character == nil then
+					continue
+				end
+				local humanoid = character:FindFirstChildOfClass("Humanoid")
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+					continue
+				end
+				local feetHeight = WaterRules.feetHeight(root.Position.Y, root.Size.Y, humanoid.HipHeight)
+				local inWater = WaterRules.touches(feetHeight, options.waterTop)
+				if match.isAlive(entry.userId) then
+					local feet = Vector3.new(root.Position.X, feetHeight, root.Position.Z)
+					if inWater or options.isOnLobby(feet) then
+						wentOutAt[character] = now
+						-- Out: the body dies, which the watcher above turns into the elimination.
+						humanoid.Health = 0
+					end
+				elseif inWater and not entry.isTestFighter then
+					local player = Players:GetPlayerByUserId(entry.userId)
+					if player ~= nil then
+						options.backToLobby(player, character)
+					end
+				end
+			end
+		end)
+	end)
+
+	return {
+		watch = watch,
+		stop = function()
+			trove:Destroy()
+		end,
+	}
+end
+
+return Elimination

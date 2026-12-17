@@ -16,7 +16,7 @@ local Punches = require(script.Parent.Punches)
 
 local PunchService = {}
 
--- Models with this tag can be punched even though no player owns them (the practice dummy).
+-- Models with this tag can be punched even though no player owns them (the training dummy, test fighters).
 PunchService.punchableTag = Damages.PUNCHABLE_TAG
 
 export type Options = {
@@ -26,6 +26,8 @@ export type Options = {
 	canBeHit: ((body: Model) -> boolean)?,
 	-- Told about every hit the server decides on; answers whether it counted (only then do the screens show it).
 	onHit: ((attacker: Player, victim: Model, position: Vector3, direction: Vector3) -> boolean)?,
+	-- Told every time a player's punch starts.
+	onPunched: ((player: Player) -> ())?,
 }
 
 export type PunchService = {
@@ -66,6 +68,7 @@ function PunchService.start(options: Options?): PunchService
 	local canPunch = if options ~= nil then options.canPunch else nil
 	local canBeHit = if options ~= nil then options.canBeHit else nil
 	local onHit = if options ~= nil then options.onHit else nil
+	local onPunched = if options ~= nil then options.onPunched else nil
 	local punches = Punches.new(glove)
 	-- Keep a little more than the forgiveness window, so the oldest sample needed is always there.
 	local history = PositionHistory.new(glove.lagForgiveness + 0.2)
@@ -83,6 +86,9 @@ function PunchService.start(options: Options?): PunchService
 		local held = PunchRules.heldPosition(root.Position, direction, glove)
 		if punches.start(player.UserId, character, os.clock(), held, direction) then
 			Net.punched:fireAllExcept(player, player.UserId)
+			if onPunched ~= nil then
+				onPunched(player)
+			end
 		end
 	end)
 
