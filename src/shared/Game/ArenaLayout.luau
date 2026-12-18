@@ -13,6 +13,9 @@ local ArenaLayout = {}
 local HALF_SIDE_ANGLE = math.rad(22.5)
 local SIDES = 8
 
+-- How many sides the octagon has, so every ring has this many tiles.
+ArenaLayout.SIDES = SIDES
+
 export type PieceKind = "Block" | "Wedge"
 
 export type Piece = {

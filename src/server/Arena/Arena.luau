@@ -2,12 +2,13 @@
 
 -- Builds the arena in the world: the octagon platform of tiles (shape from ArenaLayout), the posts under it, the start
 -- spot markers and the water around it. Each tile is its own model, so tiles can be taken away one by one (the falling
--- tiles of stage 5) without the match code knowing anything about how they are built.
+-- tiles, see TileFall) without the match code knowing anything about how they are built.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local ArenaLayout = require(ReplicatedStorage.Shared.Game.ArenaLayout)
 local Config = require(ReplicatedStorage.Shared.Config)
+local TileSchedule = require(ReplicatedStorage.Shared.Game.TileSchedule)
 
 local Arena = {}
 
@@ -26,7 +27,15 @@ export type Arena = {
 	tile: (id: string) -> Model?,
 	-- The names of all tiles still standing.
 	tileIds: () -> { string },
-	-- Takes a tile away at once. (Stage 5 adds the warning and the fall.)
+	-- Marks a tile as about to fall at server time `dropsAt` (workspace:GetServerTimeNow()). Every screen makes it flash
+	-- and shake until then (the client's TileWarnings).
+	warnTile: (id: string, dropsAt: number) -> (),
+	-- Drops a tile: from this moment it holds nobody up, every screen lets it sink into the water, and it is gone a moment
+	-- later (Config.tiles.fallSeconds).
+	dropTile: (id: string) -> (),
+	-- Takes the warning off every tile that has not dropped (the fight ended before they fell).
+	calmTiles: () -> (),
+	-- Takes a tile away at once, without a warning or a fall.
 	removeTile: (id: string) -> (),
 	-- Puts every tile back.
 	rebuild: () -> (),
@@ -225,12 +234,18 @@ function Arena.build(settings: Config.ArenaSettings?): Arena
 	buildPosts(options, platformTop - options.tileThickness, waterTop - options.waterDepth).Parent = model
 
 	local tiles: { [string]: Model } = {}
+	-- Tiles that dropped and are sinking out of sight.
+	local sinking: { [Model]: boolean } = {}
 
 	local function clearTiles()
 		for _, tileModel in tiles do
 			tileModel:Destroy()
 		end
 		table.clear(tiles)
+		for tileModel in sinking do
+			tileModel:Destroy()
+		end
+		table.clear(sinking)
 	end
 
 	local function placeTiles()
@@ -262,6 +277,41 @@ function Arena.build(settings: Config.ArenaSettings?): Arena
 			end
 			table.sort(ids)
 			return ids
+		end,
+		warnTile = function(id: string, dropsAt: number)
+			local tileModel: Model? = tiles[id]
+			if tileModel ~= nil then
+				tileModel:SetAttribute(TileSchedule.FALLS_AT_ATTRIBUTE, dropsAt)
+			end
+		end,
+		dropTile = function(id: string)
+			local tileModel: Model? = tiles[id]
+			if tileModel == nil then
+				return
+			end
+			tiles[id] = nil
+			sinking[tileModel] = true
+			for _, part in tileModel:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+				end
+			end
+			tileModel:SetAttribute(TileSchedule.FALLS_AT_ATTRIBUTE, nil)
+			tileModel:SetAttribute(TileSchedule.DROPPED_ATTRIBUTE, Workspace:GetServerTimeNow())
+			-- A little longer than the screens take to sink it, so none of them sees it vanish halfway.
+			task.delay(Config.tiles.fallSeconds + 0.5, function()
+				if sinking[tileModel] then
+					sinking[tileModel] = nil
+					tileModel:Destroy()
+				end
+			end)
+		end,
+		calmTiles = function()
+			for _, tileModel in tiles do
+				tileModel:SetAttribute(TileSchedule.FALLS_AT_ATTRIBUTE, nil)
+			end
 		end,
 		removeTile = function(id: string)
 			local tileModel: Model? = tiles[id]

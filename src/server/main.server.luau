@@ -3,8 +3,9 @@
 -- Starts the game on the server.
 --
 -- Players wait on the lobby island next to the arena. Once at least 2 are ready (not AFK), a 15-second countdown
--- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform,
--- and that player's name shows before everyone goes back to the lobby. New players punch the training dummy in the
+-- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform
+-- (which falls away section by section from 25 s), and that player's name shows before everyone goes back to the
+-- lobby. New players punch the training dummy in the
 -- lobby as their tutorial, and anyone waiting can play Punch Park there. In Studio, test fighters join every match, so a
 -- match can be played alone.
 local Players = game:GetService("Players")
@@ -23,6 +24,7 @@ local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local Arena = require(script.Parent.Arena.Arena)
+local TileFall = require(script.Parent.Arena.TileFall)
 local DevHooks = require(script.Parent.DevHooks)
 local PlayerData = require(script.Parent.Data.PlayerData)
 local TestFighters = require(script.Parent.Dummies.TestFighters)
@@ -60,6 +62,8 @@ end
 local data = PlayerData.start()
 
 local arena = Arena.build()
+-- From 25 s into a fight, the platform falls away section by section, so every fight ends.
+local tileFall = TileFall.new(arena)
 local lobby = Lobby.build()
 -- The lobby mini-game. Its best scores are saved, but it never counts toward match stats.
 local park = PunchPark.start({
@@ -199,7 +203,7 @@ local flow = MatchFlow.new({
 
 match = MatchService.start(
 	store,
-	{ hitReset, backToLobby.listener, park.listener, flow, idle, MatchStats.new(data, fighters) },
+	{ hitReset, backToLobby.listener, park.listener, tileFall.listener, flow, idle, MatchStats.new(data, fighters) },
 	fighters,
 	afk.isAfk,
 	Config.match
@@ -283,4 +287,4 @@ spawner = Spawner.start({
 	end,
 })
 
-Log.info("Main", "Punch Them Off server started (stage 4: lobby, match flow and Punch Park)")
+Log.info("Main", "Punch Them Off server started (stage 5: falling tiles)")

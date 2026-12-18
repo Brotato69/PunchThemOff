@@ -9,9 +9,9 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
 - The game is built in the ten stages of the design document (six game stages, then four progression stages). Since
   16 Dec 2026 the agent builds and tests every remaining stage itself, one after another, without stopping for the
   owner to test in between; the owner reviews everything at the end. Done: stage 1 (arena), stage 2 (glove),
-  stage 3 (damage and knockback), stage 4 (lobby, match flow and Punch Park), the 17 Dec review changes to the fight
-  (missed punches, standard hitbox, combo window, stronger first punch), and the 18 Dec audit fixes (punch rate limit,
-  credit after a reset).
+  stage 3 (damage and knockback), stage 4 (lobby, match flow and Punch Park), stage 5 (falling tiles), the 17 Dec
+  review changes to the fight (missed punches, standard hitbox, combo window, stronger first punch), and the 18 Dec
+  audit fixes (punch rate limit, credit after a reset).
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
   adapt its parts (see the table in the design document); never paste in bomb-specific code.
 - `AGENTS.md` and `docs/codex/` hold the working agreement and the outside review of 18 Dec 2026. They were written for

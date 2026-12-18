@@ -24,6 +24,23 @@ export type ArenaSettings = {
 	waterDepth: number,
 }
 
+-- The falling tiles. Times are in seconds after "GO!".
+export type TileSettings = {
+	-- The opening: nothing falls before this.
+	firstFallAt: number,
+	-- How many neighbouring tiles of a ring fall together (one section), and how long after one section the next one
+	-- falls. The outer ring goes first, then the middle ring.
+	sectionSize: number,
+	sectionEvery: number,
+	-- After both rings, the centre pieces fall one at a time, this far apart (the first one sectionEvery after the last
+	-- section), until none are left, so every fight ends.
+	centreEvery: number,
+	-- How long a tile flashes and shakes before it drops.
+	warnSeconds: number,
+	-- How long a dropped tile takes to sink out of sight. It stops holding anyone up the moment it drops.
+	fallSeconds: number,
+}
+
 export type GloveSettings = {
 	-- How far the glove reaches, in studs.
 	reach: number,
@@ -213,6 +230,17 @@ local arena: ArenaSettings = {
 	waterDepth = 24,
 }
 
+-- The design's starting schedule: nothing for 25 s; the outer ring from 25 to 55 s, in 4 sections of 2 tiles; the
+-- middle ring from 55 s the same way; then the centre pieces from 85 s, one every 4 s, so the last one goes at 113 s.
+local tiles: TileSettings = {
+	firstFallAt = 25,
+	sectionSize = 2,
+	sectionEvery = 7.5,
+	centreEvery = 4,
+	warnSeconds = 3,
+	fallSeconds = 1.2,
+}
+
 local glove: GloveSettings = {
 	reach = 8,
 	extendTime = 0.25,
@@ -333,6 +361,7 @@ local data: DataSettings = {
 
 return {
 	arena = arena,
+	tiles = tiles,
 	glove = glove,
 	damage = damage,
 	knockback = knockback,
