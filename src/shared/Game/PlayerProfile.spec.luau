@@ -10,20 +10,56 @@ local expect = JestGlobals.expect
 local it = JestGlobals.it
 
 describe("PlayerProfile", function()
-	it("starts a new player before the tutorial, with nothing counted", function()
+	it("starts a new player before the tutorial, with nothing counted and every switch on", function()
 		expect(PlayerProfile.new()).toEqual({
 			tutorialDone = false,
 			wins = 0,
 			knockOffs = 0,
 			matchesPlayed = 0,
 			parkBest = 0,
+			screenShake = true,
+			music = true,
+			soundEffects = true,
 		})
 	end)
 
 	it("repairs missing and damaged data", function()
-		local data = { tutorialDone = "yes", wins = -3, knockOffs = 2.7 } :: any
+		local data = { tutorialDone = "yes", wins = -3, knockOffs = 2.7, music = "off" } :: any
 		PlayerProfile.repair(data)
-		expect(data).toEqual({ tutorialDone = false, wins = 0, knockOffs = 2, matchesPlayed = 0, parkBest = 0 })
+		expect(data).toEqual({
+			tutorialDone = false,
+			wins = 0,
+			knockOffs = 2,
+			matchesPlayed = 0,
+			parkBest = 0,
+			screenShake = true,
+			music = true,
+			soundEffects = true,
+		})
+	end)
+
+	it("keeps switches a player turned off when the data is repaired", function()
+		local data = PlayerProfile.new()
+		data.screenShake = false
+		PlayerProfile.repair(data)
+		expect(data.screenShake).toBe(false)
+	end)
+
+	it("turns each switch on and off, and says when it changed", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.setSetting(data, "ScreenShake", false)).toBe(true)
+		expect(PlayerProfile.setSetting(data, "ScreenShake", false)).toBe(false)
+		expect(PlayerProfile.setSetting(data, "Music", false)).toBe(true)
+		expect(PlayerProfile.setSetting(data, "SoundEffects", false)).toBe(true)
+		expect(data.screenShake).toBe(false)
+		expect(data.music).toBe(false)
+		expect(data.soundEffects).toBe(false)
+		expect(PlayerProfile.setSetting(data, "Music", true)).toBe(true)
+		local view = PlayerProfile.view(data)
+		expect(view.screenShake).toBe(false)
+		expect(view.music).toBe(true)
+		expect(view.soundEffects).toBe(false)
+		expect(#PlayerProfile.SETTINGS).toBe(3)
 	end)
 
 	it("finishes the tutorial only once", function()

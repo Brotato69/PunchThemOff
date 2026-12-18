@@ -26,8 +26,10 @@ export type Options = {
 	-- Whether this body can be hit right now (for example, not while protected after getting up). Nil: always.
 	canBeHit: ((body: Model) -> boolean)?,
 	-- Told about every hit the server decides on, with the puncher's id (a player's, or a test fighter's); answers
-	-- whether it counted (only then do the screens show it, and only then is the punch no miss).
-	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> boolean)?,
+	-- with the damage the victim has now if the hit counted (0 for something without damage, like a Punch Park target),
+	-- or nil if it did not. Only a hit that counted is shown on the screens, and only then is the punch no miss. Nil:
+	-- every hit counts, with no damage.
+	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> number?)?,
 	-- Told every time a player's punch starts.
 	onPunched: ((player: Player) -> ())?,
 	-- Things that are no character but can be punched right now (Punch Park's targets), each with where it was over
@@ -134,10 +136,10 @@ function PunchService.start(options: Options?): PunchService
 		end
 
 		for _, hit in punches.step(now, bodies) do
-			local counted = if onHit ~= nil then onHit(hit.attacker, hit.victim, hit.position, hit.direction) else true
-			if counted then
+			local damage = if onHit ~= nil then onHit(hit.attacker, hit.victim, hit.position, hit.direction) else 0
+			if damage ~= nil then
 				punches.landed(hit.attacker)
-				Net.hit:fireAll(hit.attacker, hit.victim, hit.position)
+				Net.hit:fireAll(hit.attacker, hit.victim, hit.position, damage)
 			end
 		end
 	end)

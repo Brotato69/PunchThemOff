@@ -23,6 +23,9 @@ export type PlayerData = {
 	recordParkScore: (player: Player, score: number) -> (number?, boolean),
 	-- The player's best Punch Park score, or nil if their data is not loaded.
 	parkBest: (player: Player) -> number?,
+	-- Turns one of the player's switches from the settings window on or off. Returns whether it changed (false if it
+	-- was already so, or their data is not loaded).
+	setSetting: (player: Player, setting: PlayerProfile.Setting, on: boolean) -> boolean,
 	stop: () -> (),
 }
 

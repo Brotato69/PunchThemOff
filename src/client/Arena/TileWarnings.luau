@@ -2,9 +2,9 @@
 
 -- Shows which tiles are about to fall. On this screen, a tile the server has marked (TileSchedule.FALLS_AT_ATTRIBUTE)
 -- gets a white outline, flashes between red and yellow and shakes, faster and harder as its drop comes closer (bright
--- enough to stand out on the coral rim as well as the sandy middle); once it has dropped
--- (TileSchedule.DROPPED_ATTRIBUTE) it sinks into the water and fades away. Only the look happens here: the server
--- decides when a tile stops holding anyone up.
+-- enough to stand out on the coral rim as well as the sandy middle), and the section creaks; once it has dropped
+-- (TileSchedule.DROPPED_ATTRIBUTE) the creak stops, it rumbles, and it sinks into the water and fades away. Only the
+-- look and the sound happen here: the server decides when a tile stops holding anyone up.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local TileSchedule = require(ReplicatedStorage.Shared.Game.TileSchedule)
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local TileWarnings = {}
 
@@ -28,6 +29,8 @@ local SHAKE_START = 0.04
 local SHAKE_END = 0.18
 -- How far a dropped tile sinks while it fades away, in studs.
 local SINK_DEPTH = 14
+-- The tiles of a section drop at the same moment; one rumble is enough for drops this close together, in seconds.
+local DROP_SOUND_GAP = 0.3
 
 -- A part of a tile as it was before the warning.
 type Look = {
@@ -85,9 +88,21 @@ end
 
 function TileWarnings.start()
 	local warnings: { [Model]: Warning } = {}
+	-- The creak of each warned section (its tiles share the moment they fall), to stop when it drops.
+	local creaks: { [number]: Sfx.Stop } = {}
+	local lastRumble = -math.huge
 
-	-- Brings a tile's look up to date with what the server says about it.
-	local function update(model: Model)
+	local function stopCreak(fallsAt: number)
+		local stop = creaks[fallsAt]
+		if stop ~= nil then
+			creaks[fallsAt] = nil
+			stop()
+		end
+	end
+
+	-- Brings a tile's look up to date with what the server says about it. `quiet`: the first look at a tile, when it
+	-- may have dropped or started warning long ago, so it makes no sound.
+	local function update(model: Model, quiet: boolean)
 		local fallsAt = model:GetAttribute(TileSchedule.FALLS_AT_ATTRIBUTE)
 		local dropped = model:GetAttribute(TileSchedule.DROPPED_ATTRIBUTE)
 		local warning = warnings[model]
@@ -96,12 +111,21 @@ function TileWarnings.start()
 			local looks = if warning ~= nil then warning.looks else looksOf(model)
 			if warning ~= nil then
 				warning.outline:Destroy()
+				stopCreak(warning.fallsAt)
 			end
 			restore(looks)
 			sink(looks)
+			local now = os.clock()
+			if not quiet and now - lastRumble >= DROP_SOUND_GAP then
+				lastRumble = now
+				Sfx.playAt("TileDrop", model:GetPivot().Position)
+			end
 		elseif typeof(fallsAt) == "number" then
 			if warning == nil then
 				warnings[model] = { looks = looksOf(model), fallsAt = fallsAt, outline = outline(model) }
+				if not quiet and creaks[fallsAt] == nil then
+					creaks[fallsAt] = Sfx.playAt("TileWarning", model:GetPivot().Position)
+				end
 			else
 				warning.fallsAt = fallsAt
 			end
@@ -109,6 +133,7 @@ function TileWarnings.start()
 			-- The fight ended before it fell.
 			warnings[model] = nil
 			warning.outline:Destroy()
+			stopCreak(warning.fallsAt)
 			restore(warning.looks)
 		end
 	end
@@ -119,13 +144,13 @@ function TileWarnings.start()
 		end
 		local model = child :: Model
 		model:GetAttributeChangedSignal(TileSchedule.FALLS_AT_ATTRIBUTE):Connect(function()
-			update(model)
+			update(model, false)
 		end)
 		model:GetAttributeChangedSignal(TileSchedule.DROPPED_ATTRIBUTE):Connect(function()
-			update(model)
+			update(model, false)
 		end)
 		-- A player who arrives in the middle of a fight sees the warnings that are already on.
-		update(model)
+		update(model, true)
 	end
 
 	task.spawn(function()

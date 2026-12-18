@@ -27,8 +27,8 @@ local Knockdowns = {}
 
 export type Knockdowns = {
 	-- A punch going in `direction` hit `body`: adds its damage, throws it and leaves it down until it gets up.
-	-- Returns whether it was hit (not when it is protected or has no living body).
-	hit: (body: Model, direction: Vector3) -> boolean,
+	-- Returns the damage the body has now, or nil if it was not hit (when it is protected or has no living body).
+	hit: (body: Model, direction: Vector3) -> number?,
 	-- Whether the body is down (thrown, lying, or getting up). It cannot punch or move then.
 	isDown: (body: Model) -> boolean,
 	-- Whether a punch can hit this body right now: not once a knockdown's combo time is over, and not while it is
@@ -116,11 +116,11 @@ function Knockdowns.new(
 	local self: Knockdowns
 
 	self = {
-		hit = function(body: Model, direction: Vector3): boolean
+		hit = function(body: Model, direction: Vector3): number?
 			local _, root = partsOf(body)
 			local id = idOf(body)
 			if root == nil or id == nil or not self.canBeHit(body) then
-				return false
+				return nil
 			end
 
 			local damages = state.damages()
@@ -133,7 +133,7 @@ function Knockdowns.new(
 			-- server take over, and the throw is given again, because the player's computer could have overwritten the
 			-- first one just before. (As in Bombastic's Knockback.)
 			if not Ragdoll.knock(body, impulse, Config.ragdoll) then
-				return false
+				return nil
 			end
 			control.hold(body, "Limp")
 			Ragdoll.push(body, impulse)
@@ -165,7 +165,7 @@ function Knockdowns.new(
 			if onKnocked ~= nil then
 				onKnocked(body)
 			end
-			return true
+			return after
 		end,
 		isDown = function(body: Model): boolean
 			return downs[body] ~= nil

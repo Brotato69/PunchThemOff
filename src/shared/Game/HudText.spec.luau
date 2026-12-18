@@ -22,6 +22,7 @@ local function facts(changes: { [string]: any }): HudText.Facts
 		draw = false,
 		afk = false,
 		go = false,
+		outMessage = "",
 	}
 	for key, value in changes do
 		(base :: any)[key] = value
@@ -67,6 +68,10 @@ describe("HudText", function()
 	it("tells a knocked-out player they can watch or go back to the lobby", function()
 		local shown = HudText.describe(facts({ phase = Phase.Fight, role = Role.Out }))
 		expect(shown.title).toBe("You are out!")
+		local knocked =
+			HudText.describe(facts({ phase = Phase.Fight, role = Role.Out, outMessage = "Anna knocked you off!" }))
+		expect(knocked.title).toBe("Anna knocked you off!")
+		expect(knocked.subtitle).toBe(shown.subtitle)
 		expect(shown.subtitle).toBe("Watch the fight, or go back to the lobby")
 	end)
 
@@ -94,5 +99,10 @@ describe("HudText", function()
 			expect(shown.center).toBe("Draw!")
 			expect(shown.title).toBe("")
 		end
+	end)
+
+	it("counts the players still in the match", function()
+		expect(HudText.alive(1)).toBe("1 player left")
+		expect(HudText.alive(5)).toBe("5 players left")
 	end)
 end)

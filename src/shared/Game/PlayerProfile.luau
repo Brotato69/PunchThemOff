@@ -14,6 +14,11 @@ export type Data = {
 	matchesPlayed: number,
 	-- The best score in a round of Punch Park (the lobby mini-game). It never counts toward match stats.
 	parkBest: number,
+	-- The player's switches in the settings window: whether the camera shakes and zooms on a hit, and whether the
+	-- music and the sound effects play. All on for a new player.
+	screenShake: boolean,
+	music: boolean,
+	soundEffects: boolean,
 }
 
 -- What the player's own screen sees of their data.
@@ -23,7 +28,13 @@ export type View = {
 	knockOffs: number,
 	matchesPlayed: number,
 	parkBest: number,
+	screenShake: boolean,
+	music: boolean,
+	soundEffects: boolean,
 }
+
+-- The switches in the settings window, as the screen names them when it asks the server to remember one.
+export type Setting = "ScreenShake" | "Music" | "SoundEffects"
 
 -- How one match went for a player.
 export type MatchResult = {
@@ -40,6 +51,9 @@ function PlayerProfile.new(): Data
 		knockOffs = 0,
 		matchesPlayed = 0,
 		parkBest = 0,
+		screenShake = true,
+		music = true,
+		soundEffects = true,
 	}
 end
 
@@ -65,6 +79,9 @@ function PlayerProfile.view(data: Data): View
 		knockOffs = data.knockOffs,
 		matchesPlayed = data.matchesPlayed,
 		parkBest = data.parkBest,
+		screenShake = data.screenShake,
+		music = data.music,
+		soundEffects = data.soundEffects,
 	}
 end
 
@@ -93,6 +110,30 @@ function PlayerProfile.recordParkScore(data: Data, score: number): boolean
 		return false
 	end
 	data.parkBest = points
+	return true
+end
+
+local SETTINGS: { Setting } = { "ScreenShake", "Music", "SoundEffects" }
+PlayerProfile.SETTINGS = SETTINGS
+
+-- Turns one of the player's switches on or off. Returns whether it changed.
+function PlayerProfile.setSetting(data: Data, setting: Setting, on: boolean): boolean
+	if setting == "ScreenShake" then
+		if data.screenShake == on then
+			return false
+		end
+		data.screenShake = on
+	elseif setting == "Music" then
+		if data.music == on then
+			return false
+		end
+		data.music = on
+	else
+		if data.soundEffects == on then
+			return false
+		end
+		data.soundEffects = on
+	end
 	return true
 end
 

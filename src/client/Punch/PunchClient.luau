@@ -3,7 +3,7 @@
 -- The punch on this player's screen. Pressing punch draws the glove shooting out at once (no waiting for the server),
 -- locks the player in place until it is back, and tells the server, which decides what it hits. A punch that hit
 -- nobody keeps the player locked a moment longer (Config.glove.missRecovery), as the server does. Other players' (and
--- test fighters') punches are drawn when the server says they happened.
+-- test fighters') punches are drawn when the server says they happened. What a landed punch looks like is HitEffects'.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,9 +17,6 @@ local GloveView = require(script.Parent.GloveView)
 local PunchInput = require(script.Parent.PunchInput)
 
 local PunchClient = {}
-
--- How long a hit character flashes, in seconds (a placeholder until the hit effects of stage 6).
-local FLASH_SECONDS = 0.15
 
 type Saved = {
 	humanoid: Humanoid,
@@ -37,20 +34,9 @@ local function aliveHumanoid(character: Model?): Humanoid?
 	return humanoid
 end
 
-local function flash(victim: Model)
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = Color3.new(1, 1, 1)
-	highlight.FillTransparency = 0.2
-	highlight.OutlineTransparency = 1
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Adornee = victim
-	highlight.Parent = victim
-	task.delay(FLASH_SECONDS, function()
-		highlight:Destroy()
-	end)
-end
-
-function PunchClient.start()
+-- Starts the punch. `onGlove` is told about every glove that shoots out on this screen (this player's and everyone
+-- else's), for the sounds.
+function PunchClient.start(onGlove: ((character: Model) -> ())?)
 	local player = Players.LocalPlayer
 	local gloves = GloveView.start()
 	local duration = PunchRules.duration(Config.glove)
@@ -122,6 +108,9 @@ function PunchClient.start()
 		landed = false
 		missLocked = nil
 		gloves.punch(character)
+		if onGlove ~= nil then
+			onGlove(character)
+		end
 		lock(humanoid)
 		Net.punch:fire()
 		task.delay(duration, function()
@@ -155,10 +144,13 @@ function PunchClient.start()
 		local character = Bodies.find(userId)
 		if character ~= nil and userId ~= player.UserId then
 			gloves.punch(character)
+			if onGlove ~= nil then
+				onGlove(character)
+			end
 		end
 	end)
 
-	Net.hit:connect(function(attacker: number, victim: Model)
+	Net.hit:connect(function(attacker: number)
 		if attacker == player.UserId then
 			landed = true
 			if missLocked == punchNumber then
@@ -166,9 +158,6 @@ function PunchClient.start()
 				busyUntil = os.clock()
 				unlock()
 			end
-		end
-		if victim.Parent ~= nil then
-			flash(victim)
 		end
 	end)
 end

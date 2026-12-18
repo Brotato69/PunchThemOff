@@ -1,22 +1,31 @@
 --!strict
 
--- What the player sees on screen in the lobby and during a match: the banner at the top (the countdown and how many
--- players are ready), the big 3-2-1, "GO!" and winner in the middle, the AFK button, the tutorial prompt, the spectating
--- bar with the Back to lobby button, and the messages about AFK and lost data. A plain first version; the styled HUD
--- comes in stage 6. It only shows the state it is given and never changes the game: its buttons ask the server.
+-- What the player sees on screen in the lobby and during a match, in the comic-book style: the banner at the top (the
+-- countdown, how many players are ready, and how a knocked-off player went out), the "players left" badge during a
+-- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the AFK and
+-- Settings buttons on the left, the tutorial prompt, the spectating bar with the Back to lobby button, and the messages
+-- about AFK and lost data. It only shows the state it is given and never changes the game: its buttons ask the server.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Feed = require(ReplicatedStorage.Shared.Game.Feed)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Role = require(ReplicatedStorage.Shared.Game.Role)
+local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
+local Settings = require(script.Parent.Parent.Settings)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
+local KillFeed = require(script.Parent.KillFeed)
+local SettingsWindow = require(script.Parent.SettingsWindow)
 local Style = require(script.Parent.Style)
 
 local create = Vide.create
@@ -24,16 +33,19 @@ local source = Vide.source
 local derive = Vide.derive
 
 local text = Style.text
-local corner = Style.corner
+local panel = Style.panel
 local button = Style.button
-local OUTLINE = Style.OUTLINE
-local PANEL = Style.PANEL
-local RED = Style.RED
 local AFK_ON = Style.ORANGE
 local AFK_OFF = Style.GREY
-local BLUE = Style.BLUE
 -- How long the "you are now AFK" message stays, in seconds.
 local NOTICE_SECONDS = 6
+-- The big words in the middle pop in: they start this much bigger and shrink to their size in this many seconds.
+local CENTER_POP_SCALE = 1.8
+local CENTER_POP_SECONDS = 0.3
+-- Where the top of the "players left" badge is: just below the banner while the banner shows, else at the top.
+local BANNER_TOP = 6
+local BANNER_HEIGHT = 66
+local BADGE_GAP = 8
 
 local Hud = {}
 
@@ -47,6 +59,18 @@ local function punchHint(input: Enum.PreferredInput): string
 	return "Click, or press F, to punch"
 end
 
+-- The colour of the big words: yellow numbers, a green "GO!", a gold winner, and white for a draw or nobody.
+local function centerColor(phase: Phase.Phase, winnerName: string, draw: boolean): Color3
+	if phase == Phase.Intro then
+		return Style.YELLOW
+	elseif phase == Phase.Fight then
+		return Style.GREEN
+	elseif phase == Phase.Winner and not draw and winnerName ~= "" then
+		return Style.GOLD
+	end
+	return Style.WHITE
+end
+
 -- Puts the HUD on this player's screen. `role` says what the player is doing (see MyRole). Returns a function that
 -- takes it away.
 function Hud.mount(
@@ -54,7 +78,8 @@ function Hud.mount(
 	store: MatchStore.MatchStore,
 	personal: Sync.Personal,
 	spectator: Spectator.Spectator,
-	myRole: () -> Role.Role
+	myRole: () -> Role.Role,
+	settings: Settings.Settings
 ): () -> ()
 	return Vide.mount(function()
 		local phase = VideCharm.useAtom(store.phase)
@@ -62,6 +87,7 @@ function Hud.mount(
 		local waitingCount = VideCharm.useAtom(store.waitingCount)
 		local winnerName = VideCharm.useAtom(store.winnerName)
 		local draw = VideCharm.useAtom(store.draw)
+		local alive = VideCharm.useAtom(store.alive)
 		local afk = VideCharm.useAtom(personal.afk)
 		local profile = VideCharm.useAtom(personal.profile)
 		local watching = VideCharm.useAtom(spectator.watching)
@@ -86,6 +112,23 @@ function Hud.mount(
 			end)
 		end)
 
+		-- How this player went out of the match ("Anna knocked you off!"), from the knock-off feed. Forgotten once they
+		-- are back in the lobby or in a new fight.
+		local outMessage = source("")
+		local myId = Players.LocalPlayer.UserId
+		Vide.cleanup(Net.feed:connect(function(event: Feed.Event)
+			local message = Feed.messageFor(event, myId)
+			if message ~= nil then
+				outMessage(message)
+			end
+		end))
+		Vide.effect(function()
+			local now = role()
+			if now == Role.Lobby or now == Role.Fighting then
+				outMessage("")
+			end
+		end)
+
 		local words = derive(function(): HudText.Text
 			return HudText.describe({
 				phase = phase() :: Phase.Phase,
@@ -97,7 +140,33 @@ function Hud.mount(
 				draw = draw(),
 				afk = afk(),
 				go = go(),
+				outMessage = outMessage(),
 			})
+		end)
+
+		-- The big words pop in whenever they change.
+		local center = derive(function(): string
+			return words().center
+		end)
+		local centerPop = create("UIScale")({ Scale = 1 }) :: UIScale
+		Vide.effect(function()
+			if center() == "" then
+				return
+			end
+			centerPop.Scale = CENTER_POP_SCALE
+			TweenService:Create(
+				centerPop,
+				TweenInfo.new(CENTER_POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+		end)
+
+		local aliveCount = derive(function(): number
+			local count = 0
+			for _ in alive() do
+				count += 1
+			end
+			return count
 		end)
 
 		local preferredInput = source(UserInputService.PreferredInput)
@@ -141,211 +210,278 @@ function Hud.mount(
 			end)
 		end))
 
+		local settingsParts = SettingsWindow(settings)
+
+		-- How tall the screen is, following the camera (a phone can be turned, a window resized).
+		local screenHeight = source(0)
+		local sizeWatch: RBXScriptConnection? = nil
+		local function followCamera()
+			if sizeWatch ~= nil then
+				sizeWatch:Disconnect()
+			end
+			local camera = Workspace.CurrentCamera
+			if camera ~= nil then
+				screenHeight(camera.ViewportSize.Y)
+				sizeWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+					screenHeight(camera.ViewportSize.Y)
+				end)
+			end
+		end
+		followCamera()
+		local cameraSwap = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(followCamera)
+		Vide.cleanup(function()
+			cameraSwap:Disconnect()
+			if sizeWatch ~= nil then
+				sizeWatch:Disconnect()
+			end
+		end)
+		local scale = derive(function(): number
+			return UiScale.forHeight(screenHeight())
+		end)
+
 		return create("ScreenGui")({
 			Name = "Hud",
 			ResetOnSpawn = false,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 
-			-- The banner at the top.
+			-- Everything is drawn at the size that suits the screen (see UiScale). The frame is made bigger by as much as the
+			-- scale shrinks it, so after scaling it covers exactly the whole screen.
 			create("Frame")({
-				Name = "Banner",
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, 6),
-				Size = UDim2.fromOffset(420, 66),
-				BackgroundColor3 = PANEL,
-				BackgroundTransparency = 0.25,
-				Visible = function(): boolean
-					return words().title ~= ""
+				Name = "Scaled",
+				BackgroundTransparency = 1,
+				Size = function(): UDim2
+					local grow = 1 / scale()
+					return UDim2.fromScale(grow, grow)
 				end,
-				corner(14),
-				text({
-					Name = "Title",
-					Position = UDim2.fromOffset(12, 4),
-					Size = UDim2.new(1, -24, 0, 36),
-					Text = function(): string
-						return words().title
+				create("UIScale")({ Scale = scale }),
+
+				-- The banner at the top.
+				panel({
+					Name = "Banner",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, BANNER_TOP),
+					Size = UDim2.fromOffset(440, BANNER_HEIGHT),
+					Visible = function(): boolean
+						return words().title ~= ""
 					end,
-				}),
-				text({
-					Name = "Subtitle",
-					Position = UDim2.fromOffset(12, 40),
-					Size = UDim2.new(1, -24, 0, 20),
-					StrokeThickness = 1.5,
-					Text = function(): string
-						return words().subtitle
-					end,
-				}),
-			}),
-
-			-- The big words in the middle: 3, 2, 1, GO! and the winner.
-			text({
-				Name = "Center",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.3),
-				Size = UDim2.new(0.8, 0, 0, 110),
-				StrokeThickness = 5,
-				Text = function(): string
-					return words().center
-				end,
-				Visible = function(): boolean
-					return words().center ~= ""
-				end,
-			}),
-
-			-- The AFK switch. A fighter in the running match does not need it.
-			button({
-				Name = "AfkButton",
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 12, 0.5, 0),
-				Size = UDim2.fromOffset(104, 46),
-				BackgroundColor3 = function(): Color3
-					return if afk() then AFK_ON else AFK_OFF
-				end,
-				Text = function(): string
-					return if afk() then "AFK: ON" else "AFK: OFF"
-				end,
-				Visible = function(): boolean
-					return role() ~= Role.Fighting
-				end,
-				Activated = function()
-					Net.setAfk:fire(not afk())
-				end,
-			}),
-
-			-- The tutorial prompt.
-			create("Frame")({
-				Name = "Tutorial",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.74),
-				Size = UDim2.fromOffset(460, 86),
-				BackgroundColor3 = RED,
-				BackgroundTransparency = 0.1,
-				Visible = showTutorial,
-				corner(16),
-				create("UIStroke")({ Color = OUTLINE, Thickness = 3 }),
-				text({
-					Name = "Title",
-					Position = UDim2.fromOffset(12, 6),
-					Size = UDim2.new(1, -24, 0, 42),
-					StrokeThickness = 2.5,
-					Text = "Punch the training dummy!",
-				}),
-				text({
-					Name = "Hint",
-					Position = UDim2.fromOffset(12, 52),
-					Size = UDim2.new(1, -24, 0, 24),
-					StrokeThickness = 1.5,
-					Text = function(): string
-						return punchHint(preferredInput())
-					end,
-				}),
-			}),
-
-			-- Spectating: who is watched, and the arrows to switch.
-			create("Frame")({
-				Name = "Spectate",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -24),
-				Size = UDim2.fromOffset(400, 54),
-				BackgroundColor3 = PANEL,
-				BackgroundTransparency = 0.25,
-				Visible = watching,
-				corner(14),
-				button({
-					Name = "Previous",
-					Position = UDim2.fromOffset(5, 5),
-					Size = UDim2.fromOffset(44, 44),
-					BackgroundColor3 = AFK_OFF,
-					Text = "<",
-					Visible = canSwitch,
-					Activated = function()
-						spectator.previous()
-					end,
-				}),
-				text({
-					Name = "Watching",
-					Position = UDim2.fromOffset(56, 9),
-					Size = UDim2.new(1, -112, 0, 36),
-					Text = function(): string
-						return `Watching {watchedName()}`
-					end,
-				}),
-				button({
-					Name = "Next",
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.new(1, -5, 0, 5),
-					Size = UDim2.fromOffset(44, 44),
-					BackgroundColor3 = AFK_OFF,
-					Text = ">",
-					Visible = canSwitch,
-					Activated = function()
-						spectator.next()
-					end,
-				}),
-			}),
-
-			-- A knocked-out player can go back to the lobby instead of watching.
-			button({
-				Name = "BackToLobby",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -86),
-				Size = UDim2.fromOffset(220, 46),
-				BackgroundColor3 = BLUE,
-				Text = "Back to lobby",
-				Visible = function(): boolean
-					return role() == Role.Out
-				end,
-				Activated = function()
-					Net.backToLobby:fire()
-				end,
-			}),
-
-			-- Switched to AFK for doing nothing.
-			create("Frame")({
-				Name = "AfkNotice",
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, 84),
-				Size = UDim2.fromOffset(520, 56),
-				BackgroundColor3 = AFK_ON,
-				BackgroundTransparency = 0.1,
-				Visible = afkNotice,
-				corner(14),
-				text({
-					Position = UDim2.fromOffset(12, 6),
-					Size = UDim2.new(1, -24, 1, -12),
-					StrokeThickness = 1.5,
-					Text = `You did nothing for {Config.idle.matchesToAfk} matches, so you are AFK now. Tap AFK to play again.`,
-				}),
-			}),
-
-			-- The player's data could not be loaded.
-			create("Frame")({
-				Name = "DataFailed",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = Color3.new(0, 0, 0),
-				BackgroundTransparency = 0.35,
-				ZIndex = 10,
-				Visible = function(): boolean
-					return leavingIn() > 0
-				end,
-				create("Frame")({
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromOffset(480, 150),
-					BackgroundColor3 = PANEL,
-					corner(16),
 					text({
-						Position = UDim2.fromOffset(16, 14),
-						Size = UDim2.new(1, -32, 0, 44),
-						Text = "Your data could not be loaded",
+						Name = "Title",
+						Position = UDim2.fromOffset(14, 5),
+						Size = UDim2.new(1, -28, 0, 34),
+						Comic = true,
+						StrokeThickness = 2.5,
+						Text = function(): string
+							return words().title
+						end,
 					}),
 					text({
-						Position = UDim2.fromOffset(16, 70),
-						Size = UDim2.new(1, -32, 0, 56),
+						Name = "Subtitle",
+						Position = UDim2.fromOffset(14, 40),
+						Size = UDim2.new(1, -28, 0, 20),
 						StrokeThickness = 1.5,
 						Text = function(): string
-							return `To keep your progress safe, you leave the game in {leavingIn()} seconds. Please rejoin in a moment.`
+							return words().subtitle
 						end,
+					}),
+				}),
+
+				-- How many players are still in the fight.
+				panel({
+					Name = "AliveBadge",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = function(): UDim2
+						local top = if words().title ~= "" then BANNER_TOP + BANNER_HEIGHT + BADGE_GAP else BANNER_TOP
+						return UDim2.new(0.5, 0, 0, top)
+					end,
+					Size = UDim2.fromOffset(210, 40),
+					BackgroundColor3 = Style.RED,
+					Radius = 20,
+					Visible = function(): boolean
+						return Phase.isMatchPhase(phase() :: Phase.Phase) and aliveCount() > 0
+					end,
+					text({
+						Name = "Count",
+						Position = UDim2.fromOffset(12, 5),
+						Size = UDim2.new(1, -24, 1, -10),
+						Comic = true,
+						Text = function(): string
+							return HudText.alive(aliveCount())
+						end,
+					}),
+				}),
+
+				-- The big words in the middle: 3, 2, 1, GO! and the winner.
+				text({
+					Name = "Center",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.3),
+					Size = UDim2.new(0.8, 0, 0, 120),
+					Comic = true,
+					StrokeThickness = 6,
+					TextColor3 = function(): Color3
+						return centerColor(phase() :: Phase.Phase, winnerName(), draw())
+					end,
+					Text = center,
+					Visible = function(): boolean
+						return center() ~= ""
+					end,
+					centerPop,
+				}),
+
+				KillFeed(),
+
+				-- The AFK switch. A fighter in the running match does not need it.
+				button({
+					Name = "AfkButton",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 12, 0.5, 0),
+					Size = UDim2.fromOffset(104, 46),
+					BackgroundColor3 = function(): Color3
+						return if afk() then AFK_ON else AFK_OFF
+					end,
+					Text = function(): string
+						return if afk() then "AFK: ON" else "AFK: OFF"
+					end,
+					Visible = function(): boolean
+						return role() ~= Role.Fighting
+					end,
+					Activated = function()
+						Net.setAfk:fire(not afk())
+					end,
+				}),
+
+				settingsParts.button,
+				settingsParts.window,
+
+				-- The tutorial prompt.
+				panel({
+					Name = "Tutorial",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.74),
+					Size = UDim2.fromOffset(460, 86),
+					BackgroundColor3 = Style.RED,
+					Radius = 16,
+					Visible = showTutorial,
+					text({
+						Name = "Title",
+						Position = UDim2.fromOffset(12, 6),
+						Size = UDim2.new(1, -24, 0, 42),
+						Comic = true,
+						StrokeThickness = 2.5,
+						Text = "Punch the training dummy!",
+					}),
+					text({
+						Name = "Hint",
+						Position = UDim2.fromOffset(12, 52),
+						Size = UDim2.new(1, -24, 0, 24),
+						StrokeThickness = 1.5,
+						Text = function(): string
+							return punchHint(preferredInput())
+						end,
+					}),
+				}),
+
+				-- Spectating: who is watched, and the arrows to switch.
+				panel({
+					Name = "Spectate",
+					AnchorPoint = Vector2.new(0.5, 1),
+					Position = UDim2.new(0.5, 0, 1, -24),
+					Size = UDim2.fromOffset(400, 54),
+					Visible = watching,
+					button({
+						Name = "Previous",
+						Position = UDim2.fromOffset(5, 5),
+						Size = UDim2.fromOffset(44, 44),
+						BackgroundColor3 = AFK_OFF,
+						Text = "<",
+						Visible = canSwitch,
+						Activated = function()
+							spectator.previous()
+						end,
+					}),
+					text({
+						Name = "Watching",
+						Position = UDim2.fromOffset(56, 9),
+						Size = UDim2.new(1, -112, 0, 36),
+						Text = function(): string
+							return `Watching {watchedName()}`
+						end,
+					}),
+					button({
+						Name = "Next",
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -5, 0, 5),
+						Size = UDim2.fromOffset(44, 44),
+						BackgroundColor3 = AFK_OFF,
+						Text = ">",
+						Visible = canSwitch,
+						Activated = function()
+							spectator.next()
+						end,
+					}),
+				}),
+
+				-- A knocked-out player can go back to the lobby instead of watching.
+				button({
+					Name = "BackToLobby",
+					AnchorPoint = Vector2.new(0.5, 1),
+					Position = UDim2.new(0.5, 0, 1, -86),
+					Size = UDim2.fromOffset(220, 46),
+					BackgroundColor3 = Style.BLUE,
+					Text = "Back to lobby",
+					Visible = function(): boolean
+						return role() == Role.Out
+					end,
+					Activated = function()
+						Net.backToLobby:fire()
+					end,
+				}),
+
+				-- Switched to AFK for doing nothing. It stands below the "players left" badge.
+				panel({
+					Name = "AfkNotice",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, 132),
+					Size = UDim2.fromOffset(520, 56),
+					BackgroundColor3 = AFK_ON,
+					Visible = afkNotice,
+					text({
+						Position = UDim2.fromOffset(12, 6),
+						Size = UDim2.new(1, -24, 1, -12),
+						StrokeThickness = 1.5,
+						Text = `You did nothing for {Config.idle.matchesToAfk} matches, so you are AFK now. Tap AFK to play again.`,
+					}),
+				}),
+
+				-- The player's data could not be loaded.
+				create("Frame")({
+					Name = "DataFailed",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = Color3.new(0, 0, 0),
+					BackgroundTransparency = 0.35,
+					ZIndex = 10,
+					Visible = function(): boolean
+						return leavingIn() > 0
+					end,
+					panel({
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Size = UDim2.fromOffset(480, 150),
+						Radius = 16,
+						text({
+							Position = UDim2.fromOffset(16, 14),
+							Size = UDim2.new(1, -32, 0, 44),
+							Comic = true,
+							Text = "Your data could not be loaded",
+						}),
+						text({
+							Position = UDim2.fromOffset(16, 70),
+							Size = UDim2.new(1, -32, 0, 56),
+							StrokeThickness = 1.5,
+							Text = function(): string
+								return `To keep your progress safe, you leave the game in {leavingIn()} seconds. Please rejoin in a moment.`
+							end,
+						}),
 					}),
 				}),
 			}),

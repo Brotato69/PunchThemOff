@@ -27,6 +27,7 @@ local Arena = require(script.Parent.Arena.Arena)
 local TileFall = require(script.Parent.Arena.TileFall)
 local DevHooks = require(script.Parent.DevHooks)
 local PlayerData = require(script.Parent.Data.PlayerData)
+local SettingsService = require(script.Parent.Data.SettingsService)
 local TestFighters = require(script.Parent.Dummies.TestFighters)
 local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
 local Lobby = require(script.Parent.Lobby.Lobby)
@@ -36,6 +37,7 @@ local AfkService = require(script.Parent.Match.AfkService)
 local BackToLobby = require(script.Parent.Match.BackToLobby)
 local CharacterControl = require(script.Parent.Match.CharacterControl)
 local Elimination = require(script.Parent.Match.Elimination)
+local FeedService = require(script.Parent.Match.FeedService)
 local Fighters = require(script.Parent.Match.Fighters)
 local HitLog = require(script.Parent.Match.HitLog)
 local IdleService = require(script.Parent.Match.IdleService)
@@ -60,6 +62,8 @@ end
 
 -- Player data comes first: nothing about a player is saved until their data has loaded.
 local data = PlayerData.start()
+-- The switches players set in their settings window are saved with their data.
+SettingsService.start(data)
 
 local arena = Arena.build()
 -- From 25 s into a fight, the platform falls away section by section, so every fight ends.
@@ -126,12 +130,13 @@ punches = PunchService.start({
 	canPunch = canPunch,
 	canBeHit = knockdowns.canBeHit,
 	targets = park.bodies,
-	onHit = function(attackerId: number, victim: Model, _position: Vector3, direction: Vector3): boolean
+	onHit = function(attackerId: number, victim: Model, _position: Vector3, direction: Vector3): number?
 		if park.owns(victim) then
-			return park.hit(attackerId, victim)
+			return if park.hit(attackerId, victim) then 0 else nil
 		end
-		if not mayHit(attackerId, victim) or not knockdowns.hit(victim, direction) then
-			return false
+		local damage = if mayHit(attackerId, victim) then knockdowns.hit(victim, direction) else nil
+		if damage == nil then
+			return nil
 		end
 		if TrainingDummy.is(victim) then
 			-- Punching the training dummy is the whole tutorial.
@@ -154,7 +159,7 @@ punches = PunchService.start({
 				(to - from).Magnitude
 			)} studs)`
 		)
-		return true
+		return damage
 	end,
 	onPunched = function(player: Player)
 		idle.punched(player.UserId)
@@ -201,13 +206,17 @@ local flow = MatchFlow.new({
 	end,
 })
 
-match = MatchService.start(
-	store,
-	{ hitReset, backToLobby.listener, park.listener, tileFall.listener, flow, idle, MatchStats.new(data, fighters) },
-	fighters,
-	afk.isAfk,
-	Config.match
-)
+match = MatchService.start(store, {
+	hitReset,
+	backToLobby.listener,
+	park.listener,
+	tileFall.listener,
+	flow,
+	idle,
+	MatchStats.new(data, fighters),
+	-- Every screen's knock-off feed.
+	FeedService.new(fighters.nameOf),
+}, fighters, afk.isAfk, Config.match)
 
 elimination = Elimination.start({
 	match = match,
@@ -249,7 +258,7 @@ end)
 
 -- Studio only: a test can hit any body as if it was punched, and make a test fighter throw a punch (see DevHooks).
 DevHooks.add("Hit", function(body: Model, direction: Vector3): boolean
-	return knockdowns.hit(body, direction)
+	return knockdowns.hit(body, direction) ~= nil
 end)
 DevHooks.add("Punch", function(body: Model): boolean
 	local id = fighters.userIdOfCharacter(body)
@@ -287,4 +296,4 @@ spawner = Spawner.start({
 	end,
 })
 
-Log.info("Main", "Punch Them Off server started (stage 5: falling tiles)")
+Log.info("Main", "Punch Them Off server started (stage 6: HUD, effects and sound)")

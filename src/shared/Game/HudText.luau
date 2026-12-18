@@ -21,6 +21,9 @@ export type Facts = {
 	afk: boolean,
 	-- Whether "GO!" is showing (the first moment of the fight).
 	go: boolean,
+	-- How this player went out of the running match ("Anna knocked you off!"), or "" if they are not out or it is not
+	-- known.
+	outMessage: string,
 }
 
 export type Text = {
@@ -62,7 +65,8 @@ function HudText.describe(facts: Facts): Text
 
 	if Phase.isMatchPhase(facts.phase) then
 		if role == Role.Out then
-			return text("You are out!", "Watch the fight, or go back to the lobby", "")
+			local title = if facts.outMessage ~= "" then facts.outMessage else "You are out!"
+			return text(title, "Watch the fight, or go back to the lobby", "")
 		end
 		if role ~= Role.Fighting then
 			return sidelined(facts)
@@ -86,6 +90,11 @@ function HudText.describe(facts: Facts): Text
 		then `{players(facts.waitingCount)} ready`
 		else `{facts.waitingCount}/{facts.minPlayers} players ready`
 	return text("Waiting for players", if facts.afk then "You are AFK. Tap AFK to join matches." else ready, "")
+end
+
+-- The alive counter during a match: how many players are still in it.
+function HudText.alive(count: number): string
+	return if count == 1 then "1 player left" else `{count} players left`
 end
 
 return HudText

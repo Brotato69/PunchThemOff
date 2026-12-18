@@ -1,26 +1,46 @@
 --!strict
 
--- Shows every fighter's damage percentage over their head. A plain placeholder: the styled damage tag (borrowed from
--- Bombastic) comes with the rest of the HUD in stage 6.
+-- Shows every fighter's damage percentage over their head, in the comic headline letters: it turns from white to
+-- yellow, orange and red as the punches add up (see DamageTag), and pops bigger for a moment each time it goes up.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local DamageTag = require(ReplicatedStorage.Shared.Game.DamageTag)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
+local Style = require(script.Parent.Parent.UI.Style)
 
 local create = Vide.create
 
 local DamageLabels = {}
 
-local TEXT_COLOR = Color3.new(1, 1, 1)
-local OUTLINE_COLOR = Color3.fromRGB(30, 36, 70)
+-- When the damage goes up, the number starts this much bigger and shrinks back in this many seconds.
+local POP_SCALE = 1.6
+local POP_SECONDS = 0.35
 
 -- One label over `head`, showing the damage kept under `id`.
 local function label(store: MatchStore.MatchStore, id: string, head: BasePart): BillboardGui
 	local damages = VideCharm.useAtom(store.damages)
+	local damage = Vide.derive(function(): number
+		return math.floor(damages()[id] or 0)
+	end)
+	local pop = create("UIScale")({ Scale = 1 }) :: UIScale
+	local shown = Vide.untrack(damage)
+	Vide.effect(function()
+		local now = damage()
+		if now > shown then
+			pop.Scale = POP_SCALE
+			TweenService
+				:Create(pop, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+				:Play()
+		end
+		shown = now
+	end)
 	return create("BillboardGui")({
 		Name = "DamageLabel",
 		Adornee = head,
@@ -34,12 +54,15 @@ local function label(store: MatchStore.MatchStore, id: string, head: BasePart): 
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Text = function(): string
-				return `{math.floor(damages()[id] or 0)}%`
+				return `{damage()}%`
 			end,
-			TextColor3 = TEXT_COLOR,
+			TextColor3 = function(): Color3
+				return DamageTag.color(damage(), Config.damage.perPunch)
+			end,
 			TextScaled = true,
-			FontFace = Font.fromEnum(Enum.Font.FredokaOne),
-			create("UIStroke")({ Color = OUTLINE_COLOR, Thickness = 2 }),
+			FontFace = Style.COMIC,
+			pop,
+			create("UIStroke")({ Color = Style.OUTLINE, Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round }),
 		}),
 	}) :: BillboardGui
 end

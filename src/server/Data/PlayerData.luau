@@ -214,6 +214,15 @@ function PlayerDataModule.start(): PlayerData
 		return if profile ~= nil then profile.Data.parkBest else nil
 	end
 
+	function self.setSetting(player: Player, setting: PlayerProfile.Setting, on: boolean): boolean
+		local profile = profiles[player]
+		if profile == nil or not PlayerProfile.setSetting(profile.Data, setting, on) then
+			return false
+		end
+		publish(player)
+		return true
+	end
+
 	function self.stop()
 		trove:Destroy()
 		for _, profile in profiles do

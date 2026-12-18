@@ -218,6 +218,72 @@ export type DataSettings = {
 	failedNoticeSeconds: number,
 }
 
+-- How a hit feels (adapted from Bombastic's impact rules). A hit's size is the damage the victim has after it,
+-- compared with `fullHitDamage`: the first punch is small, the punch that reaches about 100% is 1.0, and later punches
+-- are bigger still. A bigger hit throws further, so it also shakes harder and gets a bigger comic burst.
+export type ImpactSettings = {
+	fullHitDamage: number,
+	-- The smallest and the biggest size a hit counts as, so a small hit still shows and a huge one does not get silly.
+	smallestHit: number,
+	biggestHit: number,
+	-- A hit of size 1.0 shakes the camera of the player who is hit this far (in studs), for `shakeSeconds` plus
+	-- `shakeExtraSeconds` (a harder hit shakes a little longer).
+	shakeStuds: number,
+	shakeSeconds: number,
+	shakeExtraSeconds: number,
+	-- The picture zooms in by this many degrees of view for a hit of size 1.0, quickly, and eases back out.
+	zoomDegrees: number,
+	zoomInSeconds: number,
+	zoomOutSeconds: number,
+	-- The player who landed the punch feels this share of the shake and zoom (0 = nothing), so landing a hit feels
+	-- good too.
+	attackerShare: number,
+	-- How loud the hit sounds, as a share of its listed volume, for the smallest and the biggest hits. In between it
+	-- grows with the drawn size of the hit.
+	quietestHit: number,
+	loudestHit: number,
+}
+
+-- The look of the effects every screen draws. Sizes are in studs and times in seconds.
+export type EffectSettings = {
+	-- The comic burst where a punch lands: how wide it is for a hit of size 1.0, and how long it pops up, stays and
+	-- fades.
+	burstStuds: number,
+	burstInSeconds: number,
+	burstHoldSeconds: number,
+	burstOutSeconds: number,
+	-- How long a body that is hit flashes white.
+	flashSeconds: number,
+	-- The ring that spreads out from a hit: how wide it grows for a hit of size 1.0, and how long that takes.
+	ringStuds: number,
+	ringSeconds: number,
+	-- The splash when someone lands in the water: how wide its foam ring grows, how high the water jumps, how many
+	-- drops fly, and how long it lasts.
+	splashRingStuds: number,
+	splashHeight: number,
+	splashDrops: number,
+	splashSeconds: number,
+	-- A body that bobs at the surface splashes at most once in this many seconds.
+	splashCooldown: number,
+}
+
+-- The lines on the screen.
+export type HudSettings = {
+	-- How long a line stays in the knock-off feed, and how many lines it shows at most.
+	feedSeconds: number,
+	feedLines: number,
+}
+
+-- The background music: one track, over and over. The sound effects are listed in SoundSpots.
+export type MusicSettings = {
+	-- The Roblox number of the track (the number in its web address). 0 = no music.
+	id: number,
+	-- How loud: 0 (silent) to 1 (full). It stays well under the sound effects, so a hit is always heard over it.
+	volume: number,
+	-- The music fades in (and out when switched off) over this long.
+	fadeSeconds: number,
+}
+
 local arena: ArenaSettings = {
 	center = Vector3.new(0, 20, 0),
 	across = 65,
@@ -359,6 +425,49 @@ local data: DataSettings = {
 	failedNoticeSeconds = 6,
 }
 
+-- Three punches reach 99%, so the third punch is a hit of size 1.0, the first about a third.
+local impact: ImpactSettings = {
+	fullHitDamage = 99,
+	smallestHit = 0.35,
+	biggestHit = 2,
+	shakeStuds = 0.9,
+	shakeSeconds = 0.3,
+	shakeExtraSeconds = 0.2,
+	zoomDegrees = 5,
+	zoomInSeconds = 0.05,
+	zoomOutSeconds = 0.3,
+	attackerShare = 0.4,
+	quietestHit = 0.6,
+	loudestHit = 1.3,
+}
+
+local effects: EffectSettings = {
+	burstStuds = 6,
+	burstInSeconds = 0.08,
+	burstHoldSeconds = 0.2,
+	burstOutSeconds = 0.2,
+	flashSeconds = 0.15,
+	ringStuds = 10,
+	ringSeconds = 0.3,
+	splashRingStuds = 16,
+	splashHeight = 10,
+	splashDrops = 40,
+	splashSeconds = 1.2,
+	splashCooldown = 2,
+}
+
+local hud: HudSettings = {
+	feedSeconds = 5,
+	feedLines = 4,
+}
+
+-- "Happy Island" (APM Music, free in the Creator Store).
+local music: MusicSettings = {
+	id = 9043824232,
+	volume = 0.35,
+	fadeSeconds = 3,
+}
+
 return {
 	arena = arena,
 	tiles = tiles,
@@ -372,5 +481,9 @@ return {
 	park = park,
 	idle = idle,
 	data = data,
+	impact = impact,
+	effects = effects,
+	hud = hud,
+	music = music,
 	dev = dev,
 }

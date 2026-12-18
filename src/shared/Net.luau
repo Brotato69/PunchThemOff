@@ -4,6 +4,8 @@
 -- Remo creates the remotes and checks what arrives against the validators given to `remote(...)`.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Feed = require(script.Parent.Game.Feed)
+local PlayerProfile = require(script.Parent.Game.PlayerProfile)
 local Remo = require(ReplicatedStorage.Packages.Remo)
 local t = require(ReplicatedStorage.Packages.t)
 
@@ -22,8 +24,13 @@ type NetMap = {
 	-- Server -> every other screen: this player (their id) started a punch, so their glove is drawn shooting out. The
 	-- puncher's own screen already drew it when they pressed.
 	punched: Remo.ServerToClient<number>,
-	-- Server -> all screens: this player's glove (their id) hit this character, which was standing here.
-	hit: Remo.ServerToClient<number, Model, Vector3>,
+	-- Server -> all screens: this player's glove (their id) hit this character, which was standing here, and the
+	-- damage it has now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks.
+	hit: Remo.ServerToClient<number, Model, Vector3, number>,
+	-- Server -> all screens: a fighter went out of the match (for the knock-off feed).
+	feed: Remo.ServerToClient<Feed.Event>,
+	-- Screen -> server: "remember this switch from my settings window". The screen already follows it by itself.
+	setSetting: Remo.ClientToServer<PlayerProfile.Setting, boolean>,
 	-- Screen -> server: "switch me to AFK" (true) or "I want to play again" (false).
 	setAfk: Remo.ClientToServer<boolean>,
 	-- Screen -> server: "I was knocked out; take me back to the lobby instead of watching the rest of the fight."
@@ -44,7 +51,14 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	sync = Remo.remote(t.array(t.interface({ type = t.string, data = t.table }))),
 	punch = Remo.remote(),
 	punched = Remo.remote(t.number),
-	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3),
+	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3, t.number),
+	feed = Remo.remote(t.interface({
+		kind = t.literal("KnockedOff", "Fell", "Left"),
+		victimId = t.number,
+		victim = t.string,
+		puncher = t.string,
+	})),
+	setSetting = Remo.remote(t.literal("ScreenShake", "Music", "SoundEffects"), t.boolean),
 	setAfk = Remo.remote(t.boolean),
 	backToLobby = Remo.remote(),
 	parkRound = Remo.remote(t.number, t.number),
