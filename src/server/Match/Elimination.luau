@@ -2,8 +2,9 @@
 
 -- Decides who is out, on the server (adapted from Bombastic's Elimination). A fighter whose feet touch the water, or
 -- who is thrown onto the lobby, is out at once, and the last player who hit them (recently) gets the credit. A fighter
--- who dies any other way (by resetting) is out with no credit. A body that went out is taken away after the splash,
--- and the player watches the rest of the fight.
+-- who dies any other way (by resetting) is out too, and the credit still goes to whoever hit them recently, so a reset
+-- cannot take a knock-off away. A body that went out is taken away after the splash, and the player watches the rest
+-- of the fight.
 --
 -- A player who is not fighting and walks into the water is simply put back on the lobby pad.
 local Players = game:GetService("Players")
@@ -65,9 +66,10 @@ function Elimination.start(options: Options): Elimination
 				if not match.isAlive(userId) then
 					return
 				end
-				local at = wentOutAt[character]
-				local by = if at ~= nil then options.creditFor(userId, at) else nil
-				match.eliminate(userId, by, at or os.clock())
+				-- A fighter who touched the water (or the lobby) went out right then; any other death (a reset) is now.
+				-- Either way the last player who hit them recently gets the credit, so resetting cannot take it away.
+				local at = wentOutAt[character] or os.clock()
+				match.eliminate(userId, options.creditFor(userId, at), at)
 				removeBody(userId, character)
 			end)
 		end)

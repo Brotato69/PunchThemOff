@@ -17,6 +17,7 @@ local RunService = game:GetService("RunService")
 
 local AfkSwitch = require(ReplicatedStorage.Shared.Game.AfkSwitch)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local Log = require(ReplicatedStorage.Shared.Log)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
@@ -252,6 +253,16 @@ DevHooks.add("Punch", function(body: Model): boolean
 		return false
 	end
 	return punches.punchAs(id, body)
+end)
+-- Studio only: sets a body's damage, to measure how far a hit throws at any damage (see docs/codex/BALANCING-PLAN.md).
+DevHooks.add("Damage", function(body: Model, percent: number): boolean
+	local player = Players:GetPlayerFromCharacter(body)
+	local id = Damages.bodyId(body, if player ~= nil then player.UserId else nil)
+	if id == nil then
+		return false
+	end
+	store.setDamages(Damages.with(store.damages(), id, percent))
+	return true
 end)
 -- Studio only: tries out another value for a tunable number while playing (not saved; see Config).
 DevHooks.add("Tune", function(section: string, key: string, value: any): boolean

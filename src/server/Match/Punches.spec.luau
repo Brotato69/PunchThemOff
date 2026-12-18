@@ -16,6 +16,7 @@ local GLOVE: Config.GloveSettings = {
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
 	startSlack = 0.1,
+	runSlack = 0.5,
 	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
@@ -120,6 +121,52 @@ describe("Punches", function()
 		expect(punches.start(1, me, 0.5, HELD, FORWARD)).toBe(true)
 		expect(punches.start(1, me, 0.95, HELD, FORWARD)).toBe(false)
 		expect(punches.start(1, me, 1.1, HELD, FORWARD)).toBe(true)
+	end)
+
+	it("lets nobody punch faster than one punch per glove cycle by asking early every time", function()
+		local punches = Punches.new(GLOVE)
+		local me = Instance.new("Model")
+		-- A cheater asks to punch a hundred times a second for 10 seconds, and every punch hits.
+		local started = 0
+		for step = 0, 1000 do
+			if punches.start(1, me, step / 100, HELD, FORWARD) then
+				started += 1
+				punches.landed(1)
+			end
+		end
+		-- Pressing right as the glove is back gets 21 punches in these 10 seconds (one every 0.5 s). Asking early every
+		-- time, which a single early press is allowed (lag), would get 26; it gains one at most.
+		expect(started >= 20).toBe(true)
+		expect(started <= 22).toBe(true)
+	end)
+
+	it("does not refuse a player whose lag shrinks over a run of punches", function()
+		local punches = Punches.new(GLOVE)
+		local me = Instance.new("Model")
+		-- Every press arrives 0.03 s sooner than it is due, because the player's lag shrinks a little each time.
+		local now = 0
+		for _ = 1, 12 do
+			expect(punches.start(1, me, now, HELD, FORWARD)).toBe(true)
+			punches.landed(1)
+			now += 0.5 - 0.03
+		end
+	end)
+
+	it("is due again at once after a pause", function()
+		local punches = Punches.new(GLOVE)
+		local me = Instance.new("Model")
+		-- Five early presses in a row (0.09 s early each) use up the early time a run of punches may have...
+		local now = 0
+		for _ = 1, 6 do
+			expect(punches.start(1, me, now, HELD, FORWARD)).toBe(true)
+			punches.landed(1)
+			now += 0.41
+		end
+		expect(punches.start(1, me, now, HELD, FORWARD)).toBe(false)
+		-- ...but after a short pause the player may press early again.
+		expect(punches.start(1, me, now + 1, HELD, FORWARD)).toBe(true)
+		punches.landed(1)
+		expect(punches.start(1, me, now + 1.41, HELD, FORWARD)).toBe(true)
 	end)
 
 	it("hits nothing more with a punch that was stopped", function()

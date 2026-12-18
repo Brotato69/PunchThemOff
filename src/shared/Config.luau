@@ -36,6 +36,10 @@ export type GloveSettings = {
 	-- How much earlier than the glove is back a new punch may be asked for, in seconds, so a player pressing right
 	-- away is not refused because their message arrived a moment early.
 	startSlack: number,
+	-- Over a run of punches, how much earlier than due all those early starts together may be, in seconds. Lag can make
+	-- one punch arrive a moment early (startSlack), but nobody punches faster than one punch per glove cycle on average,
+	-- so a cheater asking early every time gains nothing.
+	runSlack: number,
 	-- A punch that hits nobody keeps the player locked this much longer, in seconds, so timing beats button mashing.
 	missRecovery: number,
 	-- How far in front of the body the glove is held when it is not punching, in studs.
@@ -215,6 +219,7 @@ local glove: GloveSettings = {
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
 	startSlack = 0.1,
+	runSlack = 0.5,
 	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,

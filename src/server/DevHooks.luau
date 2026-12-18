@@ -7,6 +7,7 @@
 -- From Studio's command bar, on the server:
 --   game.ServerStorage.DevHooks.Hit:Invoke(character, direction)
 --   game.ServerStorage.DevHooks.Punch:Invoke(testFighterBody)
+--   game.ServerStorage.DevHooks.Damage:Invoke(body, 66)
 --   game.ServerStorage.DevHooks.Tune:Invoke("knockback", "side", 12)
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")

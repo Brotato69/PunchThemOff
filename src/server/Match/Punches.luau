@@ -54,6 +54,9 @@ export type Punches = {
 function Punches.new(glove: Config.GloveSettings): Punches
 	local active: { [number]: Punch } = {}
 	local lastStart: { [number]: number } = {}
+	-- When each attacker's last punch was due: never sooner than the one before it plus its lock time. A press may come
+	-- a little early (lag), but the early bits add up here, so asking early every time does not punch faster.
+	local dueStart: { [number]: number } = {}
 	-- Whether each attacker's last punch hit something that counted.
 	local hitLast: { [number]: boolean } = {}
 
@@ -64,7 +67,12 @@ function Punches.new(glove: Config.GloveSettings): Punches
 			if not PunchRules.canStart(if last ~= nil then now - last else nil, missed, glove) then
 				return false
 			end
+			local due = if last ~= nil then dueStart[attacker] + PunchRules.lockTime(missed, glove) else now
+			if now < due - glove.runSlack then
+				return false
+			end
 			lastStart[attacker] = now
+			dueStart[attacker] = math.max(now, due)
 			hitLast[attacker] = false
 			active[attacker] = {
 				attacker = attacker,
@@ -125,6 +133,7 @@ function Punches.new(glove: Config.GloveSettings): Punches
 		forget = function(attacker: number)
 			active[attacker] = nil
 			lastStart[attacker] = nil
+			dueStart[attacker] = nil
 			hitLast[attacker] = nil
 		end,
 	}

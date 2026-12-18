@@ -16,6 +16,7 @@ local GLOVE: Config.GloveSettings = {
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
 	startSlack = 0.1,
+	runSlack = 0.5,
 	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
