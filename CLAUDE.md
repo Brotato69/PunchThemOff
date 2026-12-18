@@ -9,10 +9,15 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
 - The game is built in the ten stages of the design document (six game stages, then four progression stages). Since
   16 Dec 2026 the agent builds and tests every remaining stage itself, one after another, without stopping for the
   owner to test in between; the owner reviews everything at the end. Done: stage 1 (arena), stage 2 (glove),
-  stage 3 (damage and knockback), stage 4 (lobby, match flow and Punch Park), and the 17 Dec review changes to the
-  fight (missed punches, standard hitbox, combo window, stronger first punch).
+  stage 3 (damage and knockback), stage 4 (lobby, match flow and Punch Park), the 17 Dec review changes to the fight
+  (missed punches, standard hitbox, combo window, stronger first punch), and the 18 Dec audit fixes (punch rate limit,
+  credit after a reset).
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
   adapt its parts (see the table in the design document); never paste in bomb-specific code.
+- `AGENTS.md` and `docs/codex/` hold the working agreement and the outside review of 18 Dec 2026. They were written for
+  Codex; Claude follows them too. Log every design decision, with its date and evidence, in `docs/codex/DECISIONS.md`,
+  and every check in `docs/codex/PLAYTEST-LOG.md` as PASS, FAIL or NOT RUN; never invent a result.
+  `docs/codex/reference/` is historical.
 
 ## Layout
 
@@ -48,3 +53,5 @@ don't ask first. Stage files by name. The `pre-push` hook runs `scripts/check-cl
 - Every tunable number goes in `src/shared/Config.luau`.
 - The arena is modular: tiles are named `R<ring>S<side>` (ring 1 is the outer rim) and removed through `Arena.removeTile`.
 - Use the Wally packages (Vide, Charm, CharmSync, Remo, t, Trove, ProfileStore) instead of hand-written equivalents.
+- Never save or publish the Studio place; only the owner does. Dev tools (`DevHooks`, test fighters) exist only in
+  Studio.

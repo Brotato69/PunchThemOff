@@ -1,0 +1,49 @@
+# Punch Them Off
+
+Roblox party brawler: 2 to 8 players punch each other off an octagon platform over water with a spring glove. Source
+lives on disk and is synced into Studio with Rojo. Luau, strict mode.
+
+- `docs/design.md` is the owner's design document and the source of truth for what the game does. Read it first.
+- The owner is a game designer, not a programmer: explain in plain game terms, make the technical decisions yourself,
+  and tell them how to check each step in Studio.
+- The game is built in the ten stages of the design document (six game stages, then four progression stages). Since
+  16 Dec 2026 the agent builds and tests every remaining stage itself, one after another, without stopping for the
+  owner to test in between; the owner reviews everything at the end. Done: stage 1 (arena), stage 2 (glove),
+  stage 3 (damage and knockback).
+- Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
+  adapt its parts (see the table in the design document); never paste in bomb-specific code.
+
+## Layout
+
+| Path | Maps to |
+|---|---|
+| `src/shared` | `ReplicatedStorage.Shared` (`Config.luau` holds every tunable number) |
+| `src/server` | `ServerScriptService.Server` |
+| `src/client` | `StarterPlayer.StarterPlayerScripts.Client` |
+| `Packages`, `ServerPackages`, `DevPackages` | Wally installs (generated, git-ignored) |
+
+`default.project.json` is the game while developing, `test.project.json` the test place, `prod.project.json` the live
+game without tests. Tests sit next to the code as `Name.spec.luau`.
+
+## Commands
+
+```sh
+bash scripts/setup.sh   # rokit install + wally install + sourcemap + package types
+bash scripts/check.sh   # stylua, selene, rojo build, luau-lsp analyze. Run before finishing any change.
+bash scripts/test.sh    # Jest-Lua tests in headless Studio
+rojo serve              # live sync into Studio (Rojo plugin: Connect)
+bash scripts/preview.sh # re-save the see-through arena preview for edit mode after changing the arena
+```
+
+## Git
+
+Commit and push to `origin main` automatically after each finished piece of work once `bash scripts/check.sh` passes;
+don't ask first. Stage files by name. The `pre-push` hook runs `scripts/check-clean.sh`; never skip it.
+
+## Rules
+
+- Start every file with `--!strict`; annotate parameters and return types. Format with StyLua.
+- The server decides hits, damage, knockback and falls. The client only says a punch was pressed.
+- Every tunable number goes in `src/shared/Config.luau`.
+- The arena is modular: tiles are named `R<ring>S<side>` (ring 1 is the outer rim) and removed through `Arena.removeTile`.
+- Use the Wally packages (Vide, Charm, CharmSync, Remo, t, Trove, ProfileStore) instead of hand-written equivalents.
