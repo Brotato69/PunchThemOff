@@ -17,52 +17,25 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
+local Style = require(script.Parent.Style)
 
 local create = Vide.create
 local source = Vide.source
 local derive = Vide.derive
 
-local FONT = Font.fromEnum(Enum.Font.FredokaOne)
-local WHITE = Color3.new(1, 1, 1)
-local OUTLINE = Color3.fromRGB(30, 36, 70)
-local PANEL = Color3.fromRGB(30, 36, 70)
-local RED = Color3.fromRGB(232, 64, 52)
-local AFK_ON = Color3.fromRGB(255, 160, 40)
-local AFK_OFF = Color3.fromRGB(90, 100, 140)
-local BLUE = Color3.fromRGB(40, 140, 230)
+local text = Style.text
+local corner = Style.corner
+local button = Style.button
+local OUTLINE = Style.OUTLINE
+local PANEL = Style.PANEL
+local RED = Style.RED
+local AFK_ON = Style.ORANGE
+local AFK_OFF = Style.GREY
+local BLUE = Style.BLUE
 -- How long the "you are now AFK" message stays, in seconds.
 local NOTICE_SECONDS = 6
 
 local Hud = {}
-
--- White text with a dark outline, readable on sand, water and sky.
-local function text(props: { [any]: any }): Instance
-	props.BackgroundTransparency = 1
-	props.FontFace = FONT
-	props.TextColor3 = props.TextColor3 or WHITE
-	props.TextScaled = true
-	table.insert(props, create("UIStroke")({ Color = OUTLINE, Thickness = props.StrokeThickness or 2 }))
-	props.StrokeThickness = nil
-	return create("TextLabel")(props)
-end
-
-local function corner(radius: number): Instance
-	return create("UICorner")({ CornerRadius = UDim.new(0, radius) })
-end
-
-local function button(props: { [any]: any }): Instance
-	props.FontFace = FONT
-	props.TextColor3 = WHITE
-	props.TextScaled = true
-	props.AutoButtonColor = true
-	table.insert(props, corner(12))
-	table.insert(
-		props,
-		create("UIStroke")({ ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = OUTLINE, Thickness = 3 })
-	)
-	table.insert(props, create("UIPadding")({ PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }))
-	return create("TextButton")(props)
-end
 
 -- How to punch, for the device the player is using.
 local function punchHint(input: Enum.PreferredInput): string

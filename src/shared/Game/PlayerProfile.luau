@@ -12,6 +12,8 @@ export type Data = {
 	wins: number,
 	knockOffs: number,
 	matchesPlayed: number,
+	-- The best score in a round of Punch Park (the lobby mini-game). It never counts toward match stats.
+	parkBest: number,
 }
 
 -- What the player's own screen sees of their data.
@@ -20,6 +22,7 @@ export type View = {
 	wins: number,
 	knockOffs: number,
 	matchesPlayed: number,
+	parkBest: number,
 }
 
 -- How one match went for a player.
@@ -28,7 +31,7 @@ export type MatchResult = {
 	knockOffs: number,
 }
 
-local COUNTERS = { "wins", "knockOffs", "matchesPlayed" }
+local COUNTERS = { "wins", "knockOffs", "matchesPlayed", "parkBest" }
 
 function PlayerProfile.new(): Data
 	return {
@@ -36,6 +39,7 @@ function PlayerProfile.new(): Data
 		wins = 0,
 		knockOffs = 0,
 		matchesPlayed = 0,
+		parkBest = 0,
 	}
 end
 
@@ -60,6 +64,7 @@ function PlayerProfile.view(data: Data): View
 		wins = data.wins,
 		knockOffs = data.knockOffs,
 		matchesPlayed = data.matchesPlayed,
+		parkBest = data.parkBest,
 	}
 end
 
@@ -79,6 +84,16 @@ function PlayerProfile.recordMatch(data: Data, result: MatchResult)
 		data.wins += 1
 	end
 	data.knockOffs += math.max(0, math.floor(result.knockOffs))
+end
+
+-- Counts a finished round of Punch Park. Returns whether it beat the player's best score.
+function PlayerProfile.recordParkScore(data: Data, score: number): boolean
+	local points = math.max(0, math.floor(score))
+	if points <= data.parkBest then
+		return false
+	end
+	data.parkBest = points
+	return true
 end
 
 -- The name a player's own view is sent to their screen under. It holds their id, so nobody else's screen gets it.

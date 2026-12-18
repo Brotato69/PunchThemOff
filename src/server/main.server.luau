@@ -5,7 +5,8 @@
 -- Players wait on the lobby island next to the arena. Once at least 2 are ready (not AFK), a 15-second countdown
 -- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform,
 -- and that player's name shows before everyone goes back to the lobby. New players punch the training dummy in the
--- lobby as their tutorial. In Studio, test fighters join every match, so a match can be played alone.
+-- lobby as their tutorial, and anyone waiting can play Punch Park there. In Studio, test fighters join every match, so a
+-- match can be played alone.
 local Players = game:GetService("Players")
 
 -- Roblox must not give anyone a character by itself: the lobby does, once a player has really arrived (see Spawner).
@@ -26,6 +27,7 @@ local PlayerData = require(script.Parent.Data.PlayerData)
 local TestFighters = require(script.Parent.Dummies.TestFighters)
 local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
 local Lobby = require(script.Parent.Lobby.Lobby)
+local PunchPark = require(script.Parent.Lobby.PunchPark)
 local Spawner = require(script.Parent.Lobby.Spawner)
 local AfkService = require(script.Parent.Match.AfkService)
 local BackToLobby = require(script.Parent.Match.BackToLobby)
@@ -58,6 +60,11 @@ local data = PlayerData.start()
 
 local arena = Arena.build()
 local lobby = Lobby.build()
+-- The lobby mini-game. Its best scores are saved, but it never counts toward match stats.
+local park = PunchPark.start({
+	record = data.recordParkScore,
+	bestOf = data.parkBest,
+})
 local store = MatchStore.new()
 local control = CharacterControl.default()
 local afk = AfkService.start()
@@ -113,7 +120,11 @@ end
 punches = PunchService.start({
 	canPunch = canPunch,
 	canBeHit = knockdowns.canBeHit,
+	targets = park.bodies,
 	onHit = function(attackerId: number, victim: Model, _position: Vector3, direction: Vector3): boolean
+		if park.owns(victim) then
+			return park.hit(attackerId, victim)
+		end
 		if not mayHit(attackerId, victim) or not knockdowns.hit(victim, direction) then
 			return false
 		end
@@ -187,7 +198,7 @@ local flow = MatchFlow.new({
 
 match = MatchService.start(
 	store,
-	{ hitReset, backToLobby.listener, flow, idle, MatchStats.new(data, fighters) },
+	{ hitReset, backToLobby.listener, park.listener, flow, idle, MatchStats.new(data, fighters) },
 	fighters,
 	afk.isAfk,
 	Config.match
@@ -261,4 +272,4 @@ spawner = Spawner.start({
 	end,
 })
 
-Log.info("Main", "Punch Them Off server started (stage 4: lobby and match flow)")
+Log.info("Main", "Punch Them Off server started (stage 4: lobby, match flow and Punch Park)")

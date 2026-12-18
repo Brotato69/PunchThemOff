@@ -28,6 +28,11 @@ type NetMap = {
 	setAfk: Remo.ClientToServer<boolean>,
 	-- Screen -> server: "I was knocked out; take me back to the lobby instead of watching the rest of the fight."
 	backToLobby: Remo.ClientToServer<>,
+	-- Server -> one screen: your Punch Park round runs until this server time, and you have this many points so far.
+	parkRound: Remo.ServerToClient<number, number>,
+	-- Server -> one screen: your Punch Park round is over, with this score; your best is now this, and whether this
+	-- round beat it.
+	parkResult: Remo.ServerToClient<number, number, boolean>,
 	-- Server -> one screen: you did nothing in a few matches in a row, so you were switched to AFK.
 	afkNotice: Remo.ServerToClient<>,
 	-- Server -> one screen: your saved data could not be loaded, and you are about to be sent out of the game.
@@ -42,6 +47,8 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3),
 	setAfk = Remo.remote(t.boolean),
 	backToLobby = Remo.remote(),
+	parkRound = Remo.remote(t.number, t.number),
+	parkResult = Remo.remote(t.number, t.number, t.boolean),
 	afkNotice = Remo.remote(),
 	dataFailed = Remo.remote(),
 })

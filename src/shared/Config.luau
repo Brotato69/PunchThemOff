@@ -138,13 +138,43 @@ export type LobbySettings = {
 	-- the dummy.
 	spawnOffset: Vector3,
 	dummyOffset: Vector3,
-	-- The empty spot kept free for the owner's lobby mini-game, from the middle of the floor, and its size.
+	-- Where Punch Park (the lobby mini-game) is, from the middle of the floor, and its size.
 	miniGameOffset: Vector3,
 	miniGameSize: Vector2,
 	-- A player in the lobby who dies (or resets) comes back after this many seconds.
 	respawnSeconds: number,
 	-- The training dummy comes back this many seconds after it fell in the water.
 	dummyRespawnSeconds: number,
+}
+
+-- One target in Punch Park: it slides back and forth along its lane, across the park's length.
+export type ParkTarget = {
+	-- Where the middle of its lane is, from the middle of the park: across (X) and along (Z), in studs.
+	lane: Vector2,
+	-- How far it slides to either side of the middle of its lane, in studs, and how long one swing there and back
+	-- takes, in seconds.
+	swing: number,
+	swingSeconds: number,
+	-- Where in its swing it starts (0 to 1), so the targets do not all move together.
+	start: number,
+	-- Points for punching it. The golden target is worth more.
+	points: number,
+	golden: boolean,
+}
+
+-- Punch Park, the lobby mini-game: punching the start button begins a short round, and every target punched in it
+-- scores points. The best score is saved. The park is the spot kept free in the lobby (see LobbySettings).
+export type ParkSettings = {
+	-- How long a round lasts, in seconds.
+	roundSeconds: number,
+	-- How long a punched target stays down before it pops back up, in seconds.
+	targetDownSeconds: number,
+	-- Where the start button and the score board stand, from the middle of the park (across, along), in studs.
+	startButton: Vector2,
+	board: Vector2,
+	-- How many players the board shows.
+	boardSize: number,
+	targets: { ParkTarget },
 }
 
 -- Players who do nothing in a match are switched to AFK, so they cannot keep matches going without playing.
@@ -266,6 +296,23 @@ local lobby: LobbySettings = {
 	dummyRespawnSeconds = 2,
 }
 
+-- The park is 24 studs across and 32 along. Players come in from the spawn side (across = -12), where the start button
+-- is; the targets slide in five lanes, the golden one fastest.
+local park: ParkSettings = {
+	roundSeconds = 20,
+	targetDownSeconds = 1,
+	startButton = Vector2.new(-9, -12),
+	board = Vector2.new(13, 0),
+	boardSize = 5,
+	targets = {
+		{ lane = Vector2.new(-6, 0), swing = 9, swingSeconds = 4, start = 0, points = 1, golden = false },
+		{ lane = Vector2.new(-2, 0), swing = 11, swingSeconds = 5, start = 0.5, points = 1, golden = false },
+		{ lane = Vector2.new(2, 0), swing = 11, swingSeconds = 2.4, start = 0.2, points = 3, golden = true },
+		{ lane = Vector2.new(6, 0), swing = 11, swingSeconds = 4.5, start = 0.75, points = 1, golden = false },
+		{ lane = Vector2.new(10, 0), swing = 9, swingSeconds = 3.5, start = 0.35, points = 1, golden = false },
+	},
+}
+
 local idle: IdleSettings = {
 	matchesToAfk = 2,
 	moveStuds = 6,
@@ -288,6 +335,7 @@ return {
 	ragdoll = ragdoll,
 	match = match,
 	lobby = lobby,
+	park = park,
 	idle = idle,
 	data = data,
 	dev = dev,

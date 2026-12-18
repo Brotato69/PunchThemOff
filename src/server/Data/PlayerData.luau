@@ -196,6 +196,24 @@ function PlayerDataModule.start(): PlayerData
 		return true
 	end
 
+	function self.recordParkScore(player: Player, score: number): (number?, boolean)
+		local profile = profiles[player]
+		if profile == nil then
+			return nil, false
+		end
+		local beaten = PlayerProfile.recordParkScore(profile.Data, score)
+		if beaten then
+			publish(player)
+			Log.info("Data", `{player.Name} set a new Punch Park best: {profile.Data.parkBest}`)
+		end
+		return profile.Data.parkBest, beaten
+	end
+
+	function self.parkBest(player: Player): number?
+		local profile = profiles[player]
+		return if profile ~= nil then profile.Data.parkBest else nil
+	end
+
 	function self.stop()
 		trove:Destroy()
 		for _, profile in profiles do

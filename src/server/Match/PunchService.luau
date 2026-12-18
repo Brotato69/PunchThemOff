@@ -30,6 +30,9 @@ export type Options = {
 	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> boolean)?,
 	-- Told every time a player's punch starts.
 	onPunched: ((player: Player) -> ())?,
+	-- Things that are no character but can be punched right now (Punch Park's targets), each with where it was over
+	-- the last `window` seconds. Nil: none.
+	targets: ((window: number) -> { Punches.Body })?,
 }
 
 export type PunchService = {
@@ -78,6 +81,7 @@ function PunchService.start(options: Options?): PunchService
 	local canBeHit = if options ~= nil then options.canBeHit else nil
 	local onHit = if options ~= nil then options.onHit else nil
 	local onPunched = if options ~= nil then options.onPunched else nil
+	local targets = if options ~= nil then options.targets else nil
 	local punches = Punches.new(glove)
 	-- Keep a little more than the forgiveness window, so the oldest sample needed is always there.
 	local history = PositionHistory.new(glove.lagForgiveness + 0.2)
@@ -123,6 +127,11 @@ function PunchService.start(options: Options?): PunchService
 			end
 		end
 		history.prune(now)
+		if targets ~= nil then
+			for _, target in targets(glove.lagForgiveness) do
+				table.insert(bodies, target)
+			end
+		end
 
 		for _, hit in punches.step(now, bodies) do
 			local counted = if onHit ~= nil then onHit(hit.attacker, hit.victim, hit.position, hit.direction) else true

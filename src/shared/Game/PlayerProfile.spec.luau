@@ -11,13 +11,19 @@ local it = JestGlobals.it
 
 describe("PlayerProfile", function()
 	it("starts a new player before the tutorial, with nothing counted", function()
-		expect(PlayerProfile.new()).toEqual({ tutorialDone = false, wins = 0, knockOffs = 0, matchesPlayed = 0 })
+		expect(PlayerProfile.new()).toEqual({
+			tutorialDone = false,
+			wins = 0,
+			knockOffs = 0,
+			matchesPlayed = 0,
+			parkBest = 0,
+		})
 	end)
 
 	it("repairs missing and damaged data", function()
 		local data = { tutorialDone = "yes", wins = -3, knockOffs = 2.7 } :: any
 		PlayerProfile.repair(data)
-		expect(data).toEqual({ tutorialDone = false, wins = 0, knockOffs = 2, matchesPlayed = 0 })
+		expect(data).toEqual({ tutorialDone = false, wins = 0, knockOffs = 2, matchesPlayed = 0, parkBest = 0 })
 	end)
 
 	it("finishes the tutorial only once", function()
@@ -34,6 +40,19 @@ describe("PlayerProfile", function()
 		expect(data.matchesPlayed).toBe(2)
 		expect(data.wins).toBe(1)
 		expect(data.knockOffs).toBe(2)
+	end)
+
+	it("keeps the best Punch Park score, and says when it was beaten", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.recordParkScore(data, 7)).toBe(true)
+		expect(PlayerProfile.recordParkScore(data, 5)).toBe(false)
+		expect(PlayerProfile.recordParkScore(data, 7)).toBe(false)
+		expect(data.parkBest).toBe(7)
+		expect(PlayerProfile.recordParkScore(data, 12.9)).toBe(true)
+		expect(data.parkBest).toBe(12)
+		-- Punch Park never counts toward the match stats.
+		expect(data.matchesPlayed).toBe(0)
+		expect(data.wins).toBe(0)
 	end)
 
 	it("sends each player's view under a name of their own", function()

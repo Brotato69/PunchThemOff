@@ -18,6 +18,11 @@ export type PlayerData = {
 	finishTutorial: (player: Player) -> boolean,
 	-- Counts a finished match for a player. Returns false if their data is not loaded.
 	recordMatch: (userId: number, result: PlayerProfile.MatchResult) -> boolean,
+	-- Counts a finished round of Punch Park. Returns the player's best score after it and whether this round beat it,
+	-- or nil if their data is not loaded.
+	recordParkScore: (player: Player, score: number) -> (number?, boolean),
+	-- The player's best Punch Park score, or nil if their data is not loaded.
+	parkBest: (player: Player) -> number?,
 	stop: () -> (),
 }
 
