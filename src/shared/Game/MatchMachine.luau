@@ -190,6 +190,35 @@ function MatchMachine.playerRemoved(state: State, userId: number, reason: Remova
 	return nextState
 end
 
+-- The place a fighter finished in (1 is the best), and whether they drew, for their payout. Players who went out at
+-- exactly the same moment share the better place, and the players who drew share first place (they get the
+-- second-place bonus, see Payout). A fighter still in the running match places below everyone else still in it, as if
+-- they went out now: that is the place of a fighter who leaves the game mid-match. Nil for a player not in this match.
+function MatchMachine.placeOf(state: State, userId: number): (number?, boolean)
+	if table.find(state.drawn, userId) ~= nil then
+		return 1, true
+	end
+	if state.winner == userId then
+		return 1, false
+	end
+	if table.find(state.alive, userId) ~= nil then
+		return #state.alive, false
+	end
+	for _, removal in state.removed do
+		if removal.userId == userId then
+			-- Everyone still in the match, and everyone who went out later, placed better.
+			local better = #state.alive
+			for _, other in state.removed do
+				if other.at > removal.at then
+					better += 1
+				end
+			end
+			return better + 1, false
+		end
+	end
+	return nil, false
+end
+
 -- Everyone who fought in the match, best first: the winner, then the others from the last one out to the first. (In a
 -- draw, the players who drew come first.)
 function MatchMachine.placements(state: State): { number }

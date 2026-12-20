@@ -1,11 +1,13 @@
 --!strict
 
 -- Punch Park on screen: while a round runs, a bar shows the points so far and the seconds left; when it ends, the score
--- shows for a moment, with "New best!" when it beat the player's best. It only shows what the server says.
+-- shows for a moment, with "New best!" when it beat the player's best, and the coins the round paid (or that the daily
+-- coin limit is reached). It only shows what the server says.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -21,12 +23,23 @@ type Result = {
 	score: number,
 	best: number,
 	beaten: boolean,
+	coins: number,
+	capped: boolean,
 }
 
 local ParkHud = {}
 
 local function points(count: number): string
 	return if count == 1 then "1 point" else `{count} points`
+end
+
+-- What the round paid, in words: "+4 coins", or why it paid less.
+local function coinWords(result: Result): string
+	if result.coins > 0 then
+		local paid = if result.coins == 1 then "+1 coin" else `+{HudText.number(result.coins)} coins`
+		return if result.capped then `{paid} (daily limit reached)` else paid
+	end
+	return if result.capped then "Daily coin limit reached" else ""
 end
 
 -- Puts Punch Park's bar on this player's screen. Returns a function that takes it away.
@@ -44,16 +57,17 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 				result(nil)
 			end
 		end))
-		Vide.cleanup(Net.parkResult:connect(function(final: number, best: number, beaten: boolean)
+		local function onResult(final: number, best: number, beaten: boolean, coins: number, capped: boolean)
 			endsAt(0)
-			local shown: Result = { score = final, best = best, beaten = beaten }
+			local shown: Result = { score = final, best = best, beaten = beaten, coins = coins, capped = capped }
 			result(shown)
 			task.delay(RESULT_SECONDS, function()
 				if result() == shown then
 					result(nil)
 				end
 			end)
-		end))
+		end
+		Vide.cleanup(Net.parkResult:connect(onResult))
 		-- The seconds left, counted down by this screen from the end time the server gave.
 		Vide.cleanup(RunService.Heartbeat:Connect(function()
 			local ends = endsAt()
@@ -109,7 +123,10 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 				Name = "Result",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.47),
-				Size = UDim2.fromOffset(380, 96),
+				Size = function(): UDim2
+					local shown = result()
+					return UDim2.fromOffset(380, if shown ~= nil and coinWords(shown) ~= "" then 128 else 96)
+				end,
 				BackgroundColor3 = Style.PANEL,
 				BackgroundTransparency = 0.15,
 				Visible = function(): boolean
@@ -140,6 +157,17 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 							return ""
 						end
 						return if shown.beaten then "New best!" else `Your best: {points(shown.best)}`
+					end,
+				}),
+				Style.text({
+					Name = "Coins",
+					Position = UDim2.fromOffset(12, 90),
+					Size = UDim2.new(1, -24, 0, 28),
+					StrokeThickness = 1.5,
+					TextColor3 = Style.GOLD,
+					Text = function(): string
+						local shown = result()
+						return if shown ~= nil then coinWords(shown) else ""
 					end,
 				}),
 			}),

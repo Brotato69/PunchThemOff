@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Feed = require(script.Parent.Game.Feed)
+local Payout = require(script.Parent.Game.Payout)
 local PlayerProfile = require(script.Parent.Game.PlayerProfile)
 local Remo = require(ReplicatedStorage.Packages.Remo)
 local t = require(ReplicatedStorage.Packages.t)
@@ -37,9 +38,11 @@ type NetMap = {
 	backToLobby: Remo.ClientToServer<>,
 	-- Server -> one screen: your Punch Park round runs until this server time, and you have this many points so far.
 	parkRound: Remo.ServerToClient<number, number>,
-	-- Server -> one screen: your Punch Park round is over, with this score; your best is now this, and whether this
-	-- round beat it.
-	parkResult: Remo.ServerToClient<number, number, boolean>,
+	-- Server -> one screen: your Punch Park round is over, with this score; your best is now this, whether this round
+	-- beat it, the coins it paid, and whether the daily coin limit held some or all of them back.
+	parkResult: Remo.ServerToClient<number, number, boolean, number, boolean>,
+	-- Server -> one screen: what the match you were in paid you (for the pop-up in the lobby).
+	payout: Remo.ServerToClient<Payout.Payout>,
 	-- Server -> one screen: you did nothing in a few matches in a row, so you were switched to AFK.
 	afkNotice: Remo.ServerToClient<>,
 	-- Server -> one screen: your saved data could not be loaded, and you are about to be sent out of the game.
@@ -62,7 +65,26 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	setAfk = Remo.remote(t.boolean),
 	backToLobby = Remo.remote(),
 	parkRound = Remo.remote(t.number, t.number),
-	parkResult = Remo.remote(t.number, t.number, t.boolean),
+	parkResult = Remo.remote(t.number, t.number, t.boolean, t.number, t.boolean),
+	payout = Remo.remote(t.interface({
+		lines = t.array(t.interface({
+			kind = t.literal(
+				"TakingPart",
+				"Alive",
+				"KnockOffs",
+				"Place",
+				"Draw",
+				"FirstMatch",
+				"FirstOfDay",
+				"Boost",
+				"Friend"
+			),
+			count = t.number,
+			coins = t.number,
+		})),
+		coins = t.number,
+		xp = t.number,
+	})),
 	afkNotice = Remo.remote(),
 	dataFailed = Remo.remote(),
 })

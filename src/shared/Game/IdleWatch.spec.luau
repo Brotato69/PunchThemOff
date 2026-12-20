@@ -73,4 +73,62 @@ describe("IdleWatch", function()
 		watch.forget(1)
 		expect(idleMatch(watch, { 1 })).toEqual({})
 	end)
+
+	it("says who took part, until the next match starts", function()
+		local watch = IdleWatch.new(SETTINGS)
+		watch.matchStarted({ 1, 2, 3 })
+		watch.fightStarted(0)
+		watch.punched(1)
+		watch.observe(2, Vector3.zero, 3)
+		watch.observe(2, Vector3.new(0, 0, 8), 5)
+		watch.observe(3, Vector3.zero, 3)
+		expect({ watch.tookPart(1), watch.tookPart(2), watch.tookPart(3), watch.tookPart(4) }).toEqual({
+			true,
+			true,
+			false,
+			false,
+		})
+		watch.matchEnded()
+		-- The payout asks once the match is over.
+		expect(watch.tookPart(1)).toBe(true)
+		watch.matchStarted({ 1 })
+		expect(watch.tookPart(1)).toBe(false)
+	end)
+
+	it("only counts punches thrown during the fight", function()
+		local watch = IdleWatch.new(SETTINGS)
+		watch.matchStarted({ 1 })
+		watch.punched(1)
+		expect(watch.tookPart(1)).toBe(false)
+		watch.fightStarted(0)
+		watch.matchEnded()
+		watch.punched(1)
+		expect(watch.tookPart(1)).toBe(false)
+	end)
+
+	it("does not count being thrown by a hit as walking", function()
+		local watch = IdleWatch.new(SETTINGS)
+		watch.matchStarted({ 1 })
+		watch.fightStarted(0)
+		watch.observe(1, Vector3.zero, 3)
+		watch.pushed(1)
+		-- Where the hit threw them is where the measuring starts again.
+		watch.observe(1, Vector3.new(15, 0, 0), 5)
+		expect(watch.tookPart(1)).toBe(false)
+		watch.observe(1, Vector3.new(22, 0, 0), 7)
+		expect(watch.tookPart(1)).toBe(true)
+	end)
+
+	it("still knows what a player who left did, but does not count the match for them", function()
+		local watch = IdleWatch.new(SETTINGS)
+		watch.matchStarted({ 1, 2 })
+		watch.fightStarted(0)
+		watch.punched(1)
+		watch.forget(1)
+		watch.forget(2)
+		expect(watch.tookPart(1)).toBe(true)
+		expect(watch.matchEnded()).toEqual({})
+		-- Player 2 did nothing in that match but left: back again, they start counting from nothing.
+		expect(idleMatch(watch, { 2 })).toEqual({})
+	end)
 end)

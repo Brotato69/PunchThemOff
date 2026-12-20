@@ -10,12 +10,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
 local Charm = require(ReplicatedStorage.Packages.Charm)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
+local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 local PlayerDataApi = require(script.Parent.PlayerDataApi)
 local ProfileLoader = require(script.Parent.ProfileLoader)
@@ -49,6 +51,8 @@ function PlayerDataModule.start(): PlayerData
 
 	local profiles: { [Player]: Profile } = {}
 	local views: { [Player]: View } = {}
+	-- What to do with a leaving player before their data is put away (see `onLeaving`).
+	local leavingHooks: { (player: Player) -> () } = {}
 
 	-- Tells the player's screen what their data looks like now.
 	local function publish(player: Player)
@@ -131,7 +135,7 @@ function PlayerDataModule.start(): PlayerData
 				set(view)
 			end,
 		}
-		Log.info("Data", `Loaded {player.Name}'s data ({profile.Data.wins} wins)`)
+		Log.info("Data", `Loaded {player.Name}'s data ({profile.Data.wins} wins, {profile.Data.coins} coins)`)
 	end
 
 	trove:Connect(Players.PlayerAdded, function(player: Player)
@@ -143,15 +147,18 @@ function PlayerDataModule.start(): PlayerData
 
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
 		local profile = profiles[player]
-		if profile ~= nil then
-			profile:EndSession()
+		if profile == nil then
+			return
 		end
+		-- Anything still owed to the player (the match they are leaving) is counted first, then their data is saved.
+		-- Each hook is guarded on its own, so a failing one never keeps their data from being saved.
+		for _, hook in leavingHooks do
+			Safely.run("Data", function()
+				hook(player)
+			end)
+		end
+		profile:EndSession()
 	end)
-
-	local function profileOf(userId: number): (Player?, Profile?)
-		local player = Players:GetPlayerByUserId(userId)
-		return player, if player ~= nil then profiles[player] else nil
-	end
 
 	local self = {} :: PlayerData
 
@@ -184,29 +191,41 @@ function PlayerDataModule.start(): PlayerData
 		return true
 	end
 
-	function self.recordMatch(userId: number, result: PlayerProfile.MatchResult): boolean
-		local player, profile = profileOf(userId)
-		if player == nil or profile == nil then
-			return false
+	function self.matchBonuses(player: Player, day: number): PlayerProfile.MatchBonuses?
+		local profile = profiles[player]
+		return if profile ~= nil then PlayerProfile.matchBonuses(profile.Data, day) else nil
+	end
+
+	function self.recordMatch(player: Player, result: PlayerProfile.MatchResult): PlayerProfile.Totals?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
 		end
 		PlayerProfile.recordMatch(profile.Data, result)
 		publish(player)
 		local saved = profile.Data
-		Log.info("Data", `{player.Name}: {saved.matchesPlayed} played, {saved.wins} won, {saved.knockOffs} knock-offs`)
-		return true
+		Log.info(
+			"Data",
+			`{player.Name}: {saved.matchesPlayed} played, {saved.wins} won, {saved.knockOffs} knock-offs, {saved.coins} coins, {saved.xp} XP`
+		)
+		return PlayerProfile.totals(saved)
 	end
 
-	function self.recordParkScore(player: Player, score: number): (number?, boolean)
+	function self.recordParkRound(player: Player, score: number, coins: number): PlayerDataApi.ParkRound?
 		local profile = profiles[player]
 		if profile == nil then
-			return nil, false
+			return nil
 		end
-		local beaten = PlayerProfile.recordParkScore(profile.Data, score)
-		if beaten then
+		local saved = profile.Data
+		local beaten = PlayerProfile.recordParkScore(saved, score)
+		local paid, capped = PlayerProfile.payPark(saved, coins, Calendar.dayOf(os.time()), Config.park.coinsPerDay)
+		if beaten or paid > 0 then
 			publish(player)
-			Log.info("Data", `{player.Name} set a new Punch Park best: {profile.Data.parkBest}`)
 		end
-		return profile.Data.parkBest, beaten
+		if beaten then
+			Log.info("Data", `{player.Name} set a new Punch Park best: {saved.parkBest}`)
+		end
+		return { best = saved.parkBest, beaten = beaten, coins = paid, capped = capped, balance = saved.coins }
 	end
 
 	function self.parkBest(player: Player): number?
@@ -221,6 +240,10 @@ function PlayerDataModule.start(): PlayerData
 		end
 		publish(player)
 		return true
+	end
+
+	function self.onLeaving(hook: (player: Player) -> ())
+		table.insert(leavingHooks, hook)
 	end
 
 	function self.stop()

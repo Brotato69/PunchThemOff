@@ -48,6 +48,15 @@ function ParkRules.tilt(downUntil: number?, time: number, settings: Config.ParkS
 	return 0
 end
 
+-- The coins a round with this score earns: one for every `pointsPerCoin` points, at most `coinsPerRound`. (The daily
+-- limit is kept with the player's data, see PlayerProfile.payPark.)
+function ParkRules.coinsFor(score: number, settings: Config.ParkSettings): number
+	if score ~= score then
+		return 0
+	end
+	return math.clamp(math.floor(score / settings.pointsPerCoin), 0, settings.coinsPerRound)
+end
+
 -- Whole seconds left in a round that ends at `endsAt`, rounded up, never below 0.
 function ParkRules.secondsLeft(endsAt: number, time: number): number
 	return math.max(0, math.ceil(endsAt - time))

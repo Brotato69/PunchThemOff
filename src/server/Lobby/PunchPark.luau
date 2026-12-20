@@ -3,7 +3,8 @@
 -- Punch Park, the lobby mini-game. Builds the park on its marked spot in the lobby: targets sliding in lanes, a start
 -- button and a score board. Punching the start button begins a round for that player (Config.park.roundSeconds);
 -- every target they punch in it scores points (the golden one more) and flips down for a moment. The best score is
--- saved, and the board shows the best scores of the players in the server. It never counts toward match stats.
+-- saved, and the board shows the best scores of the players in the server. A round pays a few coins (at most
+-- Config.park.coinsPerRound, and Config.park.coinsPerDay a day). It never counts toward match stats.
 --
 -- The targets move by the server's clock (ParkRules.targetOffset): every screen moves its own copy the same way
 -- (ParkView), and the server checks punches against where the clock says they are, so no positions are sent.
@@ -18,13 +19,16 @@ local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
+local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
 local MatchListener = require(script.Parent.Parent.Match.MatchListener)
 local Punches = require(script.Parent.Parent.Match.Punches)
 
 export type Options = {
-	-- Records a finished round. Returns the player's best score after it and whether this round beat it (nil when
-	-- their data is not loaded).
-	record: (player: Player, score: number) -> (number?, boolean),
+	-- Records a finished round and pays the coins it earned (up to the daily limit). Nil when the player's data is not
+	-- loaded.
+	record: (player: Player, score: number, coins: number) -> PlayerDataApi.ParkRound?,
+	-- A round paid coins; `balance` is the player's coins after it (for the analytics).
+	onPaid: (player: Player, coins: number, balance: number) -> (),
 	-- The player's saved best, for the board (nil when their data is not loaded).
 	bestOf: (player: Player) -> number?,
 }
@@ -250,9 +254,17 @@ function PunchPark.start(options: Options): PunchPark
 		if player.Parent ~= Players then
 			return
 		end
-		local best, beaten = options.record(player, round.score)
-		Net.parkResult:fire(player, round.score, best or round.score, beaten)
-		Log.info("Park", `{player.Name} scored {round.score} in Punch Park`)
+		local recorded = options.record(player, round.score, ParkRules.coinsFor(round.score, settings))
+		if recorded == nil then
+			Net.parkResult:fire(player, round.score, round.score, false, 0, false)
+		else
+			Net.parkResult:fire(player, round.score, recorded.best, recorded.beaten, recorded.coins, recorded.capped)
+			if recorded.coins > 0 then
+				options.onPaid(player, recorded.coins, recorded.balance)
+			end
+		end
+		local coins = if recorded ~= nil then recorded.coins else 0
+		Log.info("Park", `{player.Name} scored {round.score} in Punch Park and earned {coins} coins`)
 		refreshBoard()
 	end
 

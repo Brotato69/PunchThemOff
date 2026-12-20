@@ -14,6 +14,15 @@ export type Data = {
 	matchesPlayed: number,
 	-- The best score in a round of Punch Park (the lobby mini-game). It never counts toward match stats.
 	parkBest: number,
+	-- Coins to spend (in the shop, from stage 8) and XP (for the Battle Pass, from stage 9), earned in matches; Punch
+	-- Park pays a few coins too.
+	coins: number,
+	xp: number,
+	-- The day (Calendar.dayOf) of the player's last match, for the first match of the day. 0: never.
+	lastMatchDay: number,
+	-- How many coins Punch Park paid on the day `parkCoinsDay`, for its daily limit.
+	parkCoinsDay: number,
+	parkCoinsToday: number,
 	-- The player's switches in the settings window: whether the camera shakes and zooms on a hit, and whether the
 	-- music and the sound effects play. All on for a new player.
 	screenShake: boolean,
@@ -28,6 +37,8 @@ export type View = {
 	knockOffs: number,
 	matchesPlayed: number,
 	parkBest: number,
+	coins: number,
+	xp: number,
 	screenShake: boolean,
 	music: boolean,
 	soundEffects: boolean,
@@ -36,13 +47,40 @@ export type View = {
 -- The switches in the settings window, as the screen names them when it asks the server to remember one.
 export type Setting = "ScreenShake" | "Music" | "SoundEffects"
 
--- How one match went for a player.
+-- How one match went for a player, and what it paid them.
 export type MatchResult = {
 	won: boolean,
 	knockOffs: number,
+	coins: number,
+	xp: number,
+	-- The day it was played (Calendar.dayOf).
+	day: number,
 }
 
-local COUNTERS = { "wins", "knockOffs", "matchesPlayed", "parkBest" }
+-- The bonuses a match pays on top: for the player's first match ever, and for their first match of the day.
+export type MatchBonuses = {
+	firstMatch: boolean,
+	firstOfDay: boolean,
+}
+
+-- What a player has after a match was counted.
+export type Totals = {
+	coins: number,
+	xp: number,
+	matchesPlayed: number,
+}
+
+local COUNTERS = {
+	"wins",
+	"knockOffs",
+	"matchesPlayed",
+	"parkBest",
+	"coins",
+	"xp",
+	"lastMatchDay",
+	"parkCoinsDay",
+	"parkCoinsToday",
+}
 
 function PlayerProfile.new(): Data
 	return {
@@ -51,6 +89,11 @@ function PlayerProfile.new(): Data
 		knockOffs = 0,
 		matchesPlayed = 0,
 		parkBest = 0,
+		coins = 0,
+		xp = 0,
+		lastMatchDay = 0,
+		parkCoinsDay = 0,
+		parkCoinsToday = 0,
 		screenShake = true,
 		music = true,
 		soundEffects = true,
@@ -79,6 +122,8 @@ function PlayerProfile.view(data: Data): View
 		knockOffs = data.knockOffs,
 		matchesPlayed = data.matchesPlayed,
 		parkBest = data.parkBest,
+		coins = data.coins,
+		xp = data.xp,
 		screenShake = data.screenShake,
 		music = data.music,
 		soundEffects = data.soundEffects,
@@ -94,18 +139,52 @@ function PlayerProfile.finishTutorial(data: Data): boolean
 	return true
 end
 
--- Counts a finished match.
+local function whole(count: number): number
+	return if count ~= count or count == math.huge then 0 else math.max(0, math.floor(count))
+end
+
+-- Which bonuses a match played on `day` pays on top: the first match ever, and the first match of that day.
+function PlayerProfile.matchBonuses(data: Data, day: number): MatchBonuses
+	return {
+		firstMatch = data.matchesPlayed == 0,
+		firstOfDay = data.lastMatchDay ~= day,
+	}
+end
+
+-- Counts a finished match, with what it paid.
 function PlayerProfile.recordMatch(data: Data, result: MatchResult)
 	data.matchesPlayed += 1
 	if result.won then
 		data.wins += 1
 	end
-	data.knockOffs += math.max(0, math.floor(result.knockOffs))
+	data.knockOffs += whole(result.knockOffs)
+	data.coins += whole(result.coins)
+	data.xp += whole(result.xp)
+	data.lastMatchDay = whole(result.day)
+end
+
+-- What the player has now, after a match was counted.
+function PlayerProfile.totals(data: Data): Totals
+	return { coins = data.coins, xp = data.xp, matchesPlayed = data.matchesPlayed }
+end
+
+-- Pays the coins a round of Punch Park earned on `day`, up to `perDay` coins a day. Returns the coins paid, and whether
+-- the daily limit held some or all of them back.
+function PlayerProfile.payPark(data: Data, coins: number, day: number, perDay: number): (number, boolean)
+	if data.parkCoinsDay ~= day then
+		data.parkCoinsDay = whole(day)
+		data.parkCoinsToday = 0
+	end
+	local earned = whole(coins)
+	local paid = math.min(earned, math.max(0, perDay - data.parkCoinsToday))
+	data.parkCoinsToday += paid
+	data.coins += paid
+	return paid, paid < earned
 end
 
 -- Counts a finished round of Punch Park. Returns whether it beat the player's best score.
 function PlayerProfile.recordParkScore(data: Data, score: number): boolean
-	local points = math.max(0, math.floor(score))
+	local points = whole(score)
 	if points <= data.parkBest then
 		return false
 	end

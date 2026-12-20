@@ -23,6 +23,8 @@ Style.BLUE = Color3.fromRGB(40, 140, 230)
 Style.GREEN = Color3.fromRGB(70, 190, 90)
 Style.GOLD = Color3.fromRGB(255, 196, 40)
 Style.YELLOW = Color3.fromRGB(255, 226, 70)
+Style.COIN_MIDDLE = Color3.fromRGB(235, 160, 20)
+Style.XP = Color3.fromRGB(120, 200, 255)
 
 -- The cartoon shading: full colour at the top, a little darker at the bottom. It works on any background colour. Only
 -- for frames: on a text label or a button it would shade the letters too.
@@ -85,6 +87,28 @@ function Style.panel(props: { [any]: any }): Instance
 	table.insert(props, Style.shade())
 	props.Radius = nil
 	props.EdgeThickness = nil
+	return create("Frame")(props)
+end
+
+-- A coin, `size` pixels across: a gold disc with a dark edge and a deeper gold middle. Set where it goes with the props.
+function Style.coin(size: number, props: { [any]: any }): Instance
+	props.Size = UDim2.fromOffset(size, size)
+	props.BackgroundColor3 = Style.GOLD
+	props.BorderSizePixel = 0
+	table.insert(props, create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }))
+	table.insert(props, create("UIStroke")({ Color = Style.OUTLINE, Thickness = math.max(1.5, size / 14) }))
+	table.insert(
+		props,
+		create("Frame")({
+			Name = "Middle",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.58, 0.58),
+			BackgroundColor3 = Style.COIN_MIDDLE,
+			BorderSizePixel = 0,
+			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
+		})
+	)
 	return create("Frame")(props)
 end
 

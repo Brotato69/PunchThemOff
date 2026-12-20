@@ -1,13 +1,15 @@
 --!strict
 
 -- Switches players who do nothing in matches to AFK (adapted from Bombastic). A fighter who neither walks nor punches in
--- a few matches in a row sits out the next ones instead of keeping matches going without playing, and is told so.
--- IdleWatch holds the rules; this gathers positions and punches and carries out the decision.
+-- a few matches in a row sits out the next ones instead of keeping matches going without playing, and is told so. The
+-- match payout asks it who took part. IdleWatch holds the rules; this gathers positions, hits and punches and carries
+-- out the decision.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local IdleWatch = require(ReplicatedStorage.Shared.Game.IdleWatch)
+local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Log = require(ReplicatedStorage.Shared.Log)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -25,6 +27,10 @@ export type Dependencies = {
 export type IdleService = MatchListener.Listener & {
 	-- A fighter punched, which counts as playing.
 	punched: (userId: number) -> (),
+	-- A fighter was hit: being thrown does not count as walking.
+	pushed: (userId: number) -> (),
+	-- Whether a fighter walked or punched during the fight of the current match (or the one that just ended).
+	tookPart: (userId: number) -> boolean,
 	stop: () -> (),
 }
 
@@ -43,7 +49,13 @@ function IdleService.start(deps: Dependencies): IdleService
 		for _, userId in current.alive do
 			local character = deps.fighters.characterOf(userId)
 			local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-			if root ~= nil and root:IsA("BasePart") then
+			if character == nil or root == nil or not root:IsA("BasePart") then
+				continue
+			end
+			if character:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true then
+				-- Flying or lying down after a hit: measuring starts again once they are back up.
+				watch.pushed(userId)
+			else
 				watch.observe(userId, root.Position, now)
 			end
 		end
@@ -88,6 +100,8 @@ function IdleService.start(deps: Dependencies): IdleService
 	return {
 		onStateChanged = onStateChanged,
 		punched = watch.punched,
+		pushed = watch.pushed,
+		tookPart = watch.tookPart,
 		stop = function()
 			task.cancel(loop)
 			leaving:Disconnect()

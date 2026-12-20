@@ -2,9 +2,10 @@
 
 -- What the player sees on screen in the lobby and during a match, in the comic-book style: the banner at the top (the
 -- countdown, how many players are ready, and how a knocked-off player went out), the "players left" badge during a
--- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the AFK and
--- Settings buttons on the left, the tutorial prompt, the spectating bar with the Back to lobby button, and the messages
--- about AFK and lost data. It only shows the state it is given and never changes the game: its buttons ask the server.
+-- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the coin counter
+-- (with the friend bonus under it) at the top left, the AFK and Settings buttons on the left, the tutorial prompt, the
+-- payout pop-up after a match, the spectating bar with the Back to lobby button, and the messages about AFK and lost
+-- data. It only shows the state it is given and never changes the game: its buttons ask the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -13,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Feed = require(ReplicatedStorage.Shared.Game.Feed)
+local FriendBonus = require(ReplicatedStorage.Shared.Game.FriendBonus)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -25,6 +27,7 @@ local Settings = require(script.Parent.Parent.Settings)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
 local KillFeed = require(script.Parent.KillFeed)
+local PayoutPopup = require(script.Parent.PayoutPopup)
 local SettingsWindow = require(script.Parent.SettingsWindow)
 local Style = require(script.Parent.Style)
 
@@ -46,6 +49,9 @@ local CENTER_POP_SECONDS = 0.3
 local BANNER_TOP = 6
 local BANNER_HEIGHT = 66
 local BADGE_GAP = 8
+-- The coin counter pops up a little when coins come in.
+local COIN_POP_SCALE = 1.25
+local COIN_POP_SECONDS = 0.3
 
 local Hud = {}
 
@@ -212,6 +218,35 @@ function Hud.mount(
 
 		local settingsParts = SettingsWindow(settings)
 
+		-- The coins counter, and whether a friend is in the server (the friend bonus).
+		local coins = derive(function(): number?
+			local view = profile()
+			return if view ~= nil then view.coins else nil
+		end)
+		local coinPop = create("UIScale")({ Scale = 1 }) :: UIScale
+		local lastCoins: number? = nil
+		Vide.effect(function()
+			local now = coins()
+			if now ~= nil and lastCoins ~= nil and now > lastCoins then
+				coinPop.Scale = COIN_POP_SCALE
+				TweenService:Create(
+					coinPop,
+					TweenInfo.new(COIN_POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				):Play()
+			end
+			lastCoins = now
+		end)
+		local localPlayer = Players.LocalPlayer
+		local hasFriend = source(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
+		Vide.cleanup(localPlayer:GetAttributeChangedSignal(FriendBonus.ATTRIBUTE):Connect(function()
+			hasFriend(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
+		end))
+		-- The counter stays out of the way during the player's own fight.
+		local showCoins = derive(function(): boolean
+			return coins() ~= nil and role() ~= Role.Fighting
+		end)
+
 		-- How tall the screen is, following the camera (a phone can be turned, a window resized).
 		local screenHeight = source(0)
 		local sizeWatch: RBXScriptConnection? = nil
@@ -329,6 +364,54 @@ function Hud.mount(
 				}),
 
 				KillFeed(),
+
+				-- The coin counter, at the top left.
+				panel({
+					Name = "Coins",
+					Position = UDim2.fromOffset(12, 6),
+					Size = UDim2.fromOffset(160, 44),
+					Radius = 22,
+					Visible = showCoins,
+					coinPop,
+					Style.coin(30, {
+						Name = "Coin",
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = UDim2.new(0, 8, 0.5, 0),
+					}),
+					text({
+						Name = "Amount",
+						Position = UDim2.fromOffset(46, 6),
+						Size = UDim2.new(1, -58, 1, -12),
+						TextXAlignment = Enum.TextXAlignment.Left,
+						Comic = true,
+						Text = function(): string
+							return HudText.number(coins() or 0)
+						end,
+					}),
+				}),
+
+				-- The friend bonus, under the coin counter, while a friend is in the server.
+				panel({
+					Name = "FriendBonus",
+					Position = UDim2.fromOffset(12, 56),
+					Size = UDim2.fromOffset(160, 30),
+					BackgroundColor3 = Style.GREEN,
+					Radius = 15,
+					EdgeThickness = 2,
+					Visible = function(): boolean
+						return showCoins() and hasFriend()
+					end,
+					text({
+						Position = UDim2.fromOffset(8, 4),
+						Size = UDim2.new(1, -16, 1, -8),
+						StrokeThickness = 1.5,
+						Text = `+{Config.rewards.friendBonusPercent}% friend bonus`,
+					}),
+				}),
+
+				PayoutPopup(function(): Role.Role
+					return role() :: Role.Role
+				end),
 
 				-- The AFK switch. A fighter in the running match does not need it.
 				button({

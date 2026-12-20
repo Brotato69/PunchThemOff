@@ -97,4 +97,11 @@ function HudText.alive(count: number): string
 	return if count == 1 then "1 player left" else `{count} players left`
 end
 
+-- A whole number with a comma between every three digits, as the coin counter shows it: "12,450".
+function HudText.number(count: number): string
+	local digits = tostring(math.max(0, math.floor(count)))
+	local grouped = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
+	return if string.sub(grouped, 1, 1) == "," then string.sub(grouped, 2) else grouped
+end
+
 return HudText

@@ -196,6 +196,37 @@ export type ParkSettings = {
 	-- How many players the board shows.
 	boardSize: number,
 	targets: { ParkTarget },
+	-- The coins a round pays: one for every `pointsPerCoin` points, at most `coinsPerRound`, and Punch Park pays at
+	-- most `coinsPerDay` coins a day (the day changes at 00:00 UTC), so matches stay the main way to earn.
+	pointsPerCoin: number,
+	coinsPerRound: number,
+	coinsPerDay: number,
+}
+
+-- The coins and XP a match pays every fighter (see Payout). XP is the coins from taking part, time alive, knock-offs
+-- and placement; the first-match, first-of-the-day and friend bonuses add coins only.
+export type RewardSettings = {
+	-- For every fighter who took part (walked or punched during the fight).
+	takingPart: number,
+	-- `aliveCoins` for every whole `aliveSeconds` a fighter stays in the fight, counted from "GO!".
+	aliveCoins: number,
+	aliveSeconds: number,
+	-- For each player a fighter knocked off.
+	knockOff: number,
+	-- For 1st, 2nd and 3rd place. Players who draw all get the second-place bonus.
+	placement: { number },
+	-- Once for a player's first match ever, and for their first match of each day (the day changes at 00:00 UTC).
+	firstMatch: number,
+	firstOfDay: number,
+	-- A player with a friend in the same server gets this many percent more coins from a match.
+	friendBonusPercent: number,
+}
+
+-- Asking Roblox whether two players are friends (for the friend bonus) can fail for a moment: each pair is asked this
+-- many times, this many seconds apart, before they count as not friends.
+export type FriendSettings = {
+	checkAttempts: number,
+	checkRetrySeconds: number,
 }
 
 -- Players who do nothing in a match are switched to AFK, so they cannot keep matches going without playing.
@@ -272,6 +303,8 @@ export type HudSettings = {
 	-- How long a line stays in the knock-off feed, and how many lines it shows at most.
 	feedSeconds: number,
 	feedLines: number,
+	-- How long the payout pop-up stays in the lobby after a match, in seconds (a tap closes it sooner).
+	payoutSeconds: number,
 }
 
 -- The background music: one track, over and over. The sound effects are listed in SoundSpots.
@@ -410,6 +443,28 @@ local park: ParkSettings = {
 		{ lane = Vector2.new(6, 0), swing = 11, swingSeconds = 4.5, start = 0.75, points = 1, golden = false },
 		{ lane = Vector2.new(10, 0), swing = 9, swingSeconds = 3.5, start = 0.35, points = 1, golden = false },
 	},
+	-- A round of 15 points or more pays the full 5 coins, and 10 such rounds reach the daily limit.
+	pointsPerCoin = 3,
+	coinsPerRound = 5,
+	coinsPerDay = 50,
+}
+
+-- The design's starting values: a fighter who takes part and survives 60 s earns 35 coins, plus 10 per knock-off and
+-- 40, 20 or 10 for the top three places.
+local rewards: RewardSettings = {
+	takingPart = 5,
+	aliveCoins = 5,
+	aliveSeconds = 10,
+	knockOff = 10,
+	placement = { 40, 20, 10 },
+	firstMatch = 50,
+	firstOfDay = 25,
+	friendBonusPercent = 5,
+}
+
+local friends: FriendSettings = {
+	checkAttempts = 3,
+	checkRetrySeconds = 2,
 }
 
 local idle: IdleSettings = {
@@ -459,6 +514,7 @@ local effects: EffectSettings = {
 local hud: HudSettings = {
 	feedSeconds = 5,
 	feedLines = 4,
+	payoutSeconds = 8,
 }
 
 -- "Happy Island" (APM Music, free in the Creator Store).
@@ -479,6 +535,8 @@ return {
 	match = match,
 	lobby = lobby,
 	park = park,
+	rewards = rewards,
+	friends = friends,
 	idle = idle,
 	data = data,
 	impact = impact,

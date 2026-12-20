@@ -90,3 +90,22 @@ describe("ParkRules.spot", function()
 		expect(ParkRules.spot(lobby, Vector2.new(-3, 5))).toEqual(Vector3.new(7, 20, 105))
 	end)
 end)
+
+describe("ParkRules.coinsFor", function()
+	local settings = table.clone(Config.park)
+	settings.pointsPerCoin = 3
+	settings.coinsPerRound = 5
+
+	it("pays a coin for every 3 points, at most 5 a round", function()
+		local coins: { number } = {}
+		for _, score in { 0, 2, 3, 8, 14, 15, 40 } do
+			table.insert(coins, ParkRules.coinsFor(score, settings))
+		end
+		expect(coins).toEqual({ 0, 0, 1, 2, 4, 5, 5 })
+	end)
+
+	it("pays nothing for a broken score", function()
+		expect(ParkRules.coinsFor(0 / 0, settings)).toBe(0)
+		expect(ParkRules.coinsFor(-6, settings)).toBe(0)
+	end)
+end)

@@ -190,3 +190,69 @@ describe("MatchMachine.placements", function()
 		expect(MatchMachine.placements(state)).toEqual({ 1, 3, 2, 4 })
 	end)
 end)
+
+describe("MatchMachine.placeOf", function()
+	-- Each player's place, as "1", or "1 drew" for players who drew, or "none".
+	local function places(state: MatchMachine.State, userIds: { number }): { string }
+		local found: { string } = {}
+		for _, userId in userIds do
+			local place, drew = MatchMachine.placeOf(state, userId)
+			table.insert(found, if place == nil then "none" elseif drew then `{place} drew` else tostring(place))
+		end
+		return found
+	end
+
+	it("gives the winner 1st and the others their place from the last one out to the first", function()
+		local state = fighting({ 1, 2, 3, 4 })
+		state = MatchMachine.playerRemoved(state, 4, "Eliminated", nil, 1)
+		state = MatchMachine.playerRemoved(state, 2, "Left", nil, 2)
+		state = MatchMachine.playerRemoved(state, 3, "Eliminated", nil, 3)
+		state = ticks(state, 1, {})
+		expect(places(state, { 1, 3, 2, 4 })).toEqual({ "1", "2", "3", "4" })
+	end)
+
+	it("lets the later of the final two to go out win, and gives the other 2nd", function()
+		local state = fighting({ 1, 2, 3 })
+		state = MatchMachine.playerRemoved(state, 3, "Eliminated", nil, 1)
+		state = MatchMachine.playerRemoved(state, 1, "Eliminated", nil, 5.2)
+		state = MatchMachine.playerRemoved(state, 2, "Eliminated", nil, 5.4)
+		state = ticks(state, 1, {})
+		expect(state.winner).toBe(2)
+		expect(places(state, { 2, 1, 3 })).toEqual({ "1", "2", "3" })
+	end)
+
+	it("lets players who went out at exactly the same moment share the better place", function()
+		local state = fighting({ 1, 2, 3, 4 })
+		state = MatchMachine.playerRemoved(state, 3, "Eliminated", nil, 2)
+		state = MatchMachine.playerRemoved(state, 4, "Eliminated", nil, 2)
+		state = MatchMachine.playerRemoved(state, 2, "Eliminated", nil, 6)
+		state = ticks(state, 1, {})
+		expect(places(state, { 1, 2, 3, 4 })).toEqual({ "1", "2", "3", "3" })
+	end)
+
+	it("marks the players who drew, and puts the next one out right after them", function()
+		local state = fighting({ 1, 2, 3, 4 })
+		state = MatchMachine.playerRemoved(state, 4, "Eliminated", nil, 1)
+		state = MatchMachine.playerRemoved(state, 3, "Eliminated", nil, 4)
+		state = MatchMachine.playerRemoved(state, 1, "Eliminated", nil, 9)
+		state = MatchMachine.playerRemoved(state, 2, "Eliminated", nil, 9)
+		state = ticks(state, 1, {})
+		expect(state.drawn).toEqual({ 1, 2 })
+		expect(places(state, { 1, 2, 3, 4 })).toEqual({ "1 drew", "1 drew", "3", "4" })
+	end)
+
+	it("places a fighter who leaves mid-match below everyone still in it", function()
+		local state = fighting({ 1, 2, 3, 4 })
+		state = MatchMachine.playerRemoved(state, 4, "Eliminated", nil, 1)
+		-- Still standing, as the game is told they are leaving.
+		expect(places(state, { 2 })).toEqual({ "3" })
+		-- Once they are out, the same place.
+		state = MatchMachine.playerRemoved(state, 2, "Left", nil, 3)
+		expect(places(state, { 2, 4 })).toEqual({ "3", "4" })
+	end)
+
+	it("knows no place for a player who is not in the match", function()
+		local state = fighting({ 1, 2 })
+		expect(places(state, { 7 })).toEqual({ "none" })
+	end)
+end)

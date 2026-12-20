@@ -5,7 +5,7 @@
 -- Players wait on the lobby island next to the arena. Once at least 2 are ready (not AFK), a 15-second countdown
 -- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform
 -- (which falls away section by section from 25 s), and that player's name shows before everyone goes back to the
--- lobby. New players punch the training dummy in the
+-- lobby, where each fighter sees what the match paid them in coins and XP. New players punch the training dummy in the
 -- lobby as their tutorial, and anyone waiting can play Punch Park there. In Studio, test fighters join every match, so a
 -- match can be played alone.
 local Players = game:GetService("Players")
@@ -23,6 +23,7 @@ local Log = require(ReplicatedStorage.Shared.Log)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
+local GameAnalytics = require(script.Parent.Analytics.GameAnalytics)
 local Arena = require(script.Parent.Arena.Arena)
 local TileFall = require(script.Parent.Arena.TileFall)
 local DevHooks = require(script.Parent.DevHooks)
@@ -45,8 +46,9 @@ local Knockdowns = require(script.Parent.Match.Knockdowns)
 local MatchFlow = require(script.Parent.Match.MatchFlow)
 local MatchListener = require(script.Parent.Match.MatchListener)
 local MatchService = require(script.Parent.Match.MatchService)
-local MatchStats = require(script.Parent.Match.MatchStats)
+local PayoutService = require(script.Parent.Match.PayoutService)
 local PunchService = require(script.Parent.Match.PunchService)
+local FriendBonusService = require(script.Parent.Social.FriendBonusService)
 local Sync = require(script.Parent.Sync)
 
 -- In Studio the Output window also shows every hit and where fighters are put, for testing.
@@ -64,14 +66,21 @@ end
 local data = PlayerData.start()
 -- The switches players set in their settings window are saved with their data.
 SettingsService.start(data)
+-- A player with a friend in the server earns a few percent more coins from a match.
+local friends = FriendBonusService.start()
+-- Made further down; what Punch Park tells it only happens once everything has started.
+local analytics: GameAnalytics.GameAnalytics
 
 local arena = Arena.build()
 -- From 25 s into a fight, the platform falls away section by section, so every fight ends.
 local tileFall = TileFall.new(arena)
 local lobby = Lobby.build()
--- The lobby mini-game. Its best scores are saved, but it never counts toward match stats.
+-- The lobby mini-game. Its best scores are saved and it pays a few coins, but it never counts toward match stats.
 local park = PunchPark.start({
-	record = data.recordParkScore,
+	record = data.recordParkRound,
+	onPaid = function(player: Player, coins: number, balance: number)
+		analytics.parkPaid(player, coins, balance)
+	end,
 	bestOf = data.parkBest,
 })
 local store = MatchStore.new()
@@ -104,6 +113,18 @@ local knockdowns = Knockdowns.new(store, control, function(body: Model)
 end)
 
 local idle = IdleService.start({ fighters = fighters, setAfk = afk.setAfk })
+analytics = GameAnalytics.start(data, fighters)
+
+-- Every fighter is paid for the match when it ends, or as they leave the game before that (just before their data is
+-- saved).
+local payouts = PayoutService.new({
+	data = data,
+	fighters = fighters,
+	tookPart = idle.tookPart,
+	hasFriend = friends.hasFriend,
+	report = analytics.paid,
+})
+data.onLeaving(payouts.leaving)
 
 -- Who may punch: anyone standing, except fighters locked for the 3-2-1.
 local function canPunch(player: Player): boolean
@@ -141,13 +162,16 @@ punches = PunchService.start({
 		if TrainingDummy.is(victim) then
 			-- Punching the training dummy is the whole tutorial.
 			local attacker = Players:GetPlayerByUserId(attackerId)
-			if attacker ~= nil then
-				data.finishTutorial(attacker)
+			if attacker ~= nil and data.finishTutorial(attacker) then
+				analytics.tutorialDone(attacker)
 			end
 		else
 			local victimId = fighters.userIdOfCharacter(victim)
 			if victimId ~= nil then
 				hits.record(victimId, attackerId, os.clock())
+				-- Being thrown is not walking: it does not count as taking part.
+				idle.pushed(victimId)
+				analytics.landed(attackerId)
 			end
 		end
 		local character = fighters.characterOf(attackerId)
@@ -163,6 +187,7 @@ punches = PunchService.start({
 	end,
 	onPunched = function(player: Player)
 		idle.punched(player.UserId)
+		analytics.thrown(player.UserId)
 	end,
 })
 
@@ -213,7 +238,8 @@ match = MatchService.start(store, {
 	tileFall.listener,
 	flow,
 	idle,
-	MatchStats.new(data, fighters),
+	payouts,
+	analytics,
 	-- Every screen's knock-off feed.
 	FeedService.new(fighters.nameOf),
 }, fighters, afk.isAfk, Config.match)
@@ -296,4 +322,4 @@ spawner = Spawner.start({
 	end,
 })
 
-Log.info("Main", "Punch Them Off server started (stage 6: HUD, effects and sound)")
+Log.info("Main", "Punch Them Off server started (stage 7: data and payouts)")

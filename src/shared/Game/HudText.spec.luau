@@ -105,4 +105,12 @@ describe("HudText", function()
 		expect(HudText.alive(1)).toBe("1 player left")
 		expect(HudText.alive(5)).toBe("5 players left")
 	end)
+
+	it("writes coin numbers with a comma between every three digits", function()
+		local written: { string } = {}
+		for _, count in { 0, 7, 999, 1000, 12450, 123456, 1234567, 12.9 } do
+			table.insert(written, HudText.number(count))
+		end
+		expect(written).toEqual({ "0", "7", "999", "1,000", "12,450", "123,456", "1,234,567", "12" })
+	end)
 end)

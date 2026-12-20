@@ -17,6 +17,11 @@ describe("PlayerProfile", function()
 			knockOffs = 0,
 			matchesPlayed = 0,
 			parkBest = 0,
+			coins = 0,
+			xp = 0,
+			lastMatchDay = 0,
+			parkCoinsDay = 0,
+			parkCoinsToday = 0,
 			screenShake = true,
 			music = true,
 			soundEffects = true,
@@ -24,7 +29,8 @@ describe("PlayerProfile", function()
 	end)
 
 	it("repairs missing and damaged data", function()
-		local data = { tutorialDone = "yes", wins = -3, knockOffs = 2.7, music = "off" } :: any
+		local data =
+			{ tutorialDone = "yes", wins = -3, knockOffs = 2.7, music = "off", coins = 0 / 0, xp = "lots" } :: any
 		PlayerProfile.repair(data)
 		expect(data).toEqual({
 			tutorialDone = false,
@@ -32,6 +38,11 @@ describe("PlayerProfile", function()
 			knockOffs = 2,
 			matchesPlayed = 0,
 			parkBest = 0,
+			coins = 0,
+			xp = 0,
+			lastMatchDay = 0,
+			parkCoinsDay = 0,
+			parkCoinsToday = 0,
 			screenShake = true,
 			music = true,
 			soundEffects = true,
@@ -69,13 +80,61 @@ describe("PlayerProfile", function()
 		expect(data.tutorialDone).toBe(true)
 	end)
 
-	it("counts matches, wins and knock-offs", function()
+	it("counts matches, wins, knock-offs and what they paid", function()
 		local data = PlayerProfile.new()
-		PlayerProfile.recordMatch(data, { won = true, knockOffs = 2 })
-		PlayerProfile.recordMatch(data, { won = false, knockOffs = 0 })
+		PlayerProfile.recordMatch(data, { won = true, knockOffs = 2, coins = 160, xp = 85, day = 20807 })
+		PlayerProfile.recordMatch(data, { won = false, knockOffs = 0, coins = 15.9, xp = -4, day = 20808 })
 		expect(data.matchesPlayed).toBe(2)
 		expect(data.wins).toBe(1)
 		expect(data.knockOffs).toBe(2)
+		expect(data.coins).toBe(175)
+		expect(data.xp).toBe(85)
+		expect(data.lastMatchDay).toBe(20808)
+		expect(PlayerProfile.totals(data)).toEqual({ coins = 175, xp = 85, matchesPlayed = 2 })
+		local view = PlayerProfile.view(data)
+		expect(view.coins).toBe(175)
+		expect(view.xp).toBe(85)
+	end)
+
+	it("pays the first-match bonus once ever, and the first-of-the-day bonus once a day", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.matchBonuses(data, 20807)).toEqual({ firstMatch = true, firstOfDay = true })
+		PlayerProfile.recordMatch(data, { won = false, knockOffs = 0, coins = 80, xp = 5, day = 20807 })
+		expect(PlayerProfile.matchBonuses(data, 20807)).toEqual({ firstMatch = false, firstOfDay = false })
+		-- The next day (after midnight UTC).
+		expect(PlayerProfile.matchBonuses(data, 20808)).toEqual({ firstMatch = false, firstOfDay = true })
+	end)
+
+	-- What one round paid, as "5", or "0 held back" when the daily limit of 50 held some back.
+	local function payPark(data: PlayerProfile.Data, coins: number, day: number): string
+		local paid, capped = PlayerProfile.payPark(data, coins, day, 50)
+		return if capped then `{paid} held back` else tostring(paid)
+	end
+
+	it("pays Punch Park's coins up to the daily limit, and starts again the next day", function()
+		local data = PlayerProfile.new()
+		local paid: { string } = {}
+		for _ = 1, 11 do
+			table.insert(paid, payPark(data, 5, 20807))
+		end
+		expect(paid[1]).toBe("5")
+		expect(paid[10]).toBe("5")
+		-- The 11th full round of the day is held back by the limit.
+		expect(paid[11]).toBe("0 held back")
+		expect(data.coins).toBe(50)
+		-- A round that earned nothing hits no limit.
+		expect(payPark(data, 0, 20807)).toBe("0")
+		-- The next day.
+		expect(payPark(data, 4, 20808)).toBe("4")
+		expect(data.coins).toBe(54)
+		expect(data.parkCoinsToday).toBe(4)
+	end)
+
+	it("pays only what is left of the daily limit", function()
+		local data = PlayerProfile.new()
+		payPark(data, 48, 20807)
+		expect(payPark(data, 5, 20807)).toBe("2 held back")
+		expect(data.coins).toBe(50)
 	end)
 
 	it("keeps the best Punch Park score, and says when it was beaten", function()
