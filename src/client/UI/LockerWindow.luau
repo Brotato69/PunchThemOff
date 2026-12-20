@@ -16,6 +16,7 @@ local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
+local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local ShopText = require(ReplicatedStorage.Shared.Game.ShopText)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
@@ -61,6 +62,12 @@ local function emptySlot(key: string): Catalogue.Category
 		end
 	end
 	error(`LockerWindow: {key} is not a card`)
+end
+
+-- How the player gets an item they do not own yet (a Battle Pass item says its tier in this season's pass).
+local function howToGet(item: Catalogue.Item, view: PlayerProfile.View): string
+	local season = Seasons.numberAt(workspace:GetServerTimeNow())
+	return ShopText.howToGet(item, PlayerProfile.milestones(view), season)
 end
 
 -- One number in the profile: what it is on the left, the number on the right.
@@ -259,7 +266,7 @@ local function LockerWindow(props: Props): Instance
 					trying(id)
 					local view = props.profile()
 					if view ~= nil then
-						say(`{item.name}: {ShopText.howToGet(item, view)}`)
+						say(`{item.name}: {howToGet(item, view)}`)
 					end
 				end
 			end,
@@ -308,7 +315,7 @@ local function LockerWindow(props: Props): Instance
 					Visible = footerVisible("Hint"),
 					Text = function(): string
 						local view = props.profile()
-						return if item ~= nil and view ~= nil then ShopText.howToGet(item, view) else ""
+						return if item ~= nil and view ~= nil then howToGet(item, view) else ""
 					end,
 				}),
 			}),

@@ -104,4 +104,18 @@ function HudText.number(count: number): string
 	return if string.sub(grouped, 1, 1) == "," then string.sub(grouped, 2) else grouped
 end
 
+-- How long until something happens, short: "2d 5h", "3h 7m" or "12m" (never less than "1m", so it never reads 0).
+function HudText.timeLeft(secondsLeft: number): string
+	local left = if secondsLeft == secondsLeft then math.max(0, math.floor(secondsLeft)) else 0
+	local days = left // 86400
+	local hours = (left % 86400) // 3600
+	local minutes = (left % 3600) // 60
+	if days > 0 then
+		return `{days}d {hours}h`
+	elseif hours > 0 then
+		return `{hours}h {minutes}m`
+	end
+	return `{math.max(1, minutes)}m`
+end
+
 return HudText

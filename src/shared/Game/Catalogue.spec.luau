@@ -30,16 +30,20 @@ local function count(category: Catalogue.Category, source: Catalogue.Source?): n
 end
 
 describe("Catalogue", function()
-	it(
-		"has the design's launch content: 8 gloves, 4 springs, 5 hit effects, 5 splashes and 6 comic text sets",
-		function()
-			expect(count("Glove")).toBe(8)
-			expect(count("Spring")).toBe(4)
-			expect(count("HitEffect")).toBe(5)
-			expect(count("Splash")).toBe(5)
-			expect(count("ComicText")).toBe(6)
+	it("has the design's launch content (8 gloves, 4 springs, 5 hit effects, 5 splashes, 6 comic text sets)", function()
+		-- Plus the 12 new items of season 1's Battle Pass, which gives 21 cosmetics (see Seasons).
+		expect(count("Glove") - 4).toBe(8)
+		expect(count("Spring") - 2).toBe(4)
+		expect(count("HitEffect") - 2).toBe(5)
+		expect(count("Splash") - 2).toBe(5)
+		expect(count("ComicText") - 2).toBe(6)
+		local cosmetics: { Catalogue.Category } = { "Glove", "Spring", "HitEffect", "Splash", "ComicText" }
+		local pass = 0
+		for _, category: Catalogue.Category in cosmetics do
+			pass += count(category, "Pass")
 		end
-	)
+		expect(pass).toBe(21)
+	end)
 
 	it("gives one free default in every category except comic text and titles", function()
 		local filled: { Catalogue.Category } = { "Glove", "Spring", "HitEffect", "Splash" }
@@ -92,11 +96,29 @@ describe("Catalogue", function()
 		expect(categories).toEqual({ "ComicText", "Glove", "HitEffect" })
 	end)
 
-	it("never sells a title", function()
+	it("never sells a title: titles come from milestones and the Battle Pass's free track", function()
 		for _, item in Catalogue.inCategory("Title") do
-			expect(item.source).toBe("Milestone")
+			expect(item.source == "Milestone" or item.source == "Pass").toBe(true)
 			expect(Catalogue.price(item)).toBeNil()
 		end
+	end)
+
+	it("gives every milestone title a number to reach, and a Battle Pass title none", function()
+		for _, item in Catalogue.inCategory("Title") do
+			local title = item.title :: Catalogue.TitleLook
+			if item.source == "Milestone" then
+				expect(title.stat).never.toBeNil()
+				expect((title.count :: number) > 0).toBe(true)
+			else
+				expect(title.stat).toBeNil()
+				expect(title.count).toBeNil()
+			end
+		end
+	end)
+
+	it("knows what any item is worth by its rarity, sold in the shop or not", function()
+		expect(Catalogue.worth(Catalogue.item("glove_lava") :: Catalogue.Item)).toBe(4000)
+		expect(Catalogue.worth(Catalogue.item("glove_coconut") :: Catalogue.Item)).toBe(200)
 	end)
 
 	it("lists each category in its order", function()
@@ -104,7 +126,7 @@ describe("Catalogue", function()
 		for _, item in Catalogue.inCategory("Glove") do
 			table.insert(orders, item.order)
 		end
-		expect(orders).toEqual({ 0, 1, 2, 3, 4, 5, 6, 7 })
+		expect(orders).toEqual({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 })
 	end)
 
 	it("lists what the coin shop sells in a category, in its order", function()

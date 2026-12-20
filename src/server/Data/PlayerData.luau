@@ -2,6 +2,9 @@
 
 -- Loads, changes and saves every player's data with ProfileStore (adapted from Bombastic).
 --
+-- Every few seconds it also looks whether a new day, week or Battle Pass season has started, so each player's screen
+-- shows the new quests and the new pass straight away (see PlayerProfile.refresh).
+--
 -- Data is only ever used after it has loaded. If it cannot be loaded the player is told, and sent away a few seconds
 -- later instead of playing on with empty data, which would later overwrite their real save. Only one server at a time
 -- can have a player's data (a session lock), so nothing can be counted twice.
@@ -10,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Charm = require(ReplicatedStorage.Packages.Charm)
@@ -19,7 +23,10 @@ local Log = require(ReplicatedStorage.Shared.Log)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
+local Quests = require(ReplicatedStorage.Shared.Game.Quests)
+local RewardNotes = require(ReplicatedStorage.Shared.Game.RewardNotes)
 local Safely = require(ReplicatedStorage.Shared.Safely)
+local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 local DevHooks = require(script.Parent.Parent.DevHooks)
 local PlayerDataApi = require(script.Parent.PlayerDataApi)
@@ -54,6 +61,8 @@ function PlayerDataModule.start(): PlayerData
 
 	local profiles: { [Player]: Profile } = {}
 	local views: { [Player]: View } = {}
+	-- What boxes hold is drawn with this.
+	local random = Random.new()
 	-- What to do with a leaving player before their data is put away (see `onLeaving`).
 	local leavingHooks: { (player: Player) -> () } = {}
 
@@ -98,6 +107,8 @@ function PlayerDataModule.start(): PlayerData
 				-- Tying the save to the player's id lets Roblox find and delete it if the player asks for that.
 				loaded:AddUserId(player.UserId)
 				PlayerProfile.repair(loaded.Data)
+				-- (A new day, week or season may have started since the player last played.)
+				PlayerProfile.refresh(loaded.Data, PlayerProfile.momentOf(os.time()))
 				-- (A title whose milestone was lowered since the player last played is theirs now.)
 				PlayerProfile.unlockTitles(loaded.Data)
 			end,
@@ -150,6 +161,20 @@ function PlayerDataModule.start(): PlayerData
 		task.spawn(load, player)
 	end
 
+	-- A new day, week or season starts for everyone at the same moment: the quests and the pass of the players here
+	-- start again then, without waiting for their next match.
+	trove:Add(task.spawn(function()
+		while true do
+			task.wait(Config.quests.refreshSeconds)
+			local now = PlayerProfile.momentOf(os.time())
+			for player, profile in profiles do
+				if PlayerProfile.refresh(profile.Data, now) then
+					publish(player)
+				end
+			end
+		end
+	end))
+
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
 		local profile = profiles[player]
 		if profile == nil then
@@ -164,6 +189,24 @@ function PlayerDataModule.start(): PlayerData
 		end
 		profile:EndSession()
 	end)
+
+	-- Writes the Battle Pass rewards a player was given to the Output.
+	local function logRewards(player: Player, given: { BattlePass.Given })
+		for _, reward in given do
+			local item = if reward.item ~= nil then Catalogue.item(reward.item) else nil
+			local what = if item ~= nil then item.name else `{reward.coins} coins`
+			local had = if item ~= nil and reward.coins > 0 then ` (already had it: {reward.coins} coins)` else ""
+			Log.info("Pass", `{player.Name} got tier {reward.tier} {reward.track}: {what}{had}`)
+		end
+	end
+
+	-- Tells the player's screen about rewards they were given outside a match (for the pop-ups in the lobby).
+	local function announce(player: Player, given: { BattlePass.Given })
+		local notes = RewardNotes.fromPass(given)
+		if #notes > 0 then
+			Net.rewards:fire(player, notes)
+		end
+	end
 
 	local self = {} :: PlayerData
 
@@ -206,18 +249,31 @@ function PlayerDataModule.start(): PlayerData
 		if profile == nil then
 			return nil
 		end
-		local newTitles = PlayerProfile.recordMatch(profile.Data, result)
+		local gains = PlayerProfile.recordMatch(profile.Data, result)
 		publish(player)
 		local saved = profile.Data
 		Log.info(
 			"Data",
 			`{player.Name}: {saved.matchesPlayed} played, {saved.wins} won, {saved.knockOffs} knock-offs, {saved.coins} coins, {saved.xp} XP`
 		)
-		for _, id in newTitles do
+		for _, id in gains.quests do
+			local quest = Quests.find(id)
+			if quest ~= nil then
+				Log.info("Quests", `{player.Name} finished {id}: {quest.coins} coins and {quest.xp} XP`)
+			end
+		end
+		if gains.setDone then
+			Log.info("Quests", `{player.Name} finished every weekly quest: a box ({saved.quests.boxes} to open)`)
+		end
+		if gains.tier > gains.tierBefore then
+			Log.info("Pass", `{player.Name} reached tier {gains.tier} of season {gains.season} ({saved.pass.xp} XP)`)
+		end
+		logRewards(player, gains.passRewards)
+		for _, id in gains.newTitles do
 			local item = Catalogue.item(id)
 			Log.info("Data", `{player.Name} earned the title {if item ~= nil then item.name else id}`)
 		end
-		return PlayerProfile.totals(saved, newTitles)
+		return PlayerProfile.totals(saved, gains)
 	end
 
 	function self.recordParkRound(player: Player, score: number, coins: number): PlayerDataApi.ParkRound?
@@ -297,6 +353,51 @@ function PlayerDataModule.start(): PlayerData
 		return if profile ~= nil then table.clone(profile.Data.locker.equipped) else nil
 	end
 
+	function self.openBox(player: Player): PlayerProfile.BoxResult?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local result = PlayerProfile.openBox(profile.Data, random)
+		local opened = result.opened
+		if opened ~= nil then
+			publish(player)
+			-- Saved straight away, so what was in the box is never lost if the server stops before the next save.
+			profile:Save()
+			local item = Catalogue.item(opened.item)
+			local name = if item ~= nil then `{item.name} ({item.rarity})` else opened.item
+			local had = if opened.coins > 0 then `, already had it: {opened.coins} coins` else ""
+			Log.info("Boxes", `{player.Name} opened a box: {name}{had} ({result.boxes} left)`)
+		end
+		return result
+	end
+
+	function self.markPassSeen(player: Player): boolean
+		local profile = profiles[player]
+		if profile == nil or not PlayerProfile.markPassSeen(profile.Data) then
+			return false
+		end
+		publish(player)
+		return true
+	end
+
+	function self.unlockPremium(player: Player): { BattlePass.Given }?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local given = PlayerProfile.unlockPremium(profile.Data, PlayerProfile.momentOf(os.time()))
+		if given == nil then
+			return nil
+		end
+		publish(player)
+		profile:Save()
+		Log.info("Pass", `{player.Name} has the premium pass of season {profile.Data.pass.season}`)
+		logRewards(player, given)
+		announce(player, given)
+		return given
+	end
+
 	function self.onLeaving(hook: (player: Player) -> ())
 		table.insert(leavingHooks, hook)
 	end
@@ -329,6 +430,69 @@ function PlayerDataModule.start(): PlayerData
 			publish(player)
 		end
 		return granted
+	end)
+	-- Studio only: gives a player XP for this season's Battle Pass (as a match would, without quests), to test its
+	-- tiers and rewards. Returns their tier after it, or nil if their data is not loaded or this season has no pass.
+	DevHooks.add("PassXp", function(player: Player, xp: number): number?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local saved = profile.Data
+		local now = PlayerProfile.momentOf(os.time())
+		PlayerProfile.refresh(saved, now)
+		local season = Seasons.get(now.season)
+		if season == nil then
+			return nil
+		end
+		local before = BattlePass.tierOf(saved.pass.xp)
+		saved.xp += math.max(0, math.floor(xp))
+		BattlePass.addXp(saved.pass, xp)
+		local given = BattlePass.giveDue(saved.pass, season, saved)
+		publish(player)
+		logRewards(player, given)
+		local tier = BattlePass.tierOf(saved.pass.xp)
+		local notes = RewardNotes.fromPass(given)
+		if tier > before then
+			table.insert(notes, 1, RewardNotes.tierReached(tier))
+		end
+		if #notes > 0 then
+			Net.rewards:fire(player, notes)
+		end
+		return tier
+	end)
+	-- Studio only: as if the player bought this season's premium pass (stage 10 sells it). Returns how many rewards it
+	-- gave, or nil if they already had it.
+	DevHooks.add("Premium", function(player: Player): number?
+		local given = self.unlockPremium(player)
+		return if given ~= nil then #given else nil
+	end)
+	-- Studio only: gives a player boxes, as finishing the weekly quests does. Returns how many they have.
+	DevHooks.add("Box", function(player: Player, count: number): number?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		profile.Data.quests.boxes += math.max(0, math.floor(count))
+		publish(player)
+		return profile.Data.quests.boxes
+	end)
+	-- Studio only: sets how far a player is with a quest (its id), to test the quests without playing every match.
+	-- Returns whether there is such a quest. The quest is done at its next match if this reaches its goal.
+	DevHooks.add("QuestProgress", function(player: Player, id: string, progress: number): boolean?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local quest = Quests.find(id)
+		if quest == nil then
+			return false
+		end
+		local saved = profile.Data
+		PlayerProfile.refresh(saved, PlayerProfile.momentOf(os.time()))
+		saved.quests.progress[id] = math.clamp(math.floor(progress), 0, quest.goal)
+		publish(player)
+		return true
 	end)
 
 	return self

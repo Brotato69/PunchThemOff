@@ -1,16 +1,21 @@
 --!strict
 
--- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches and Punch Park pay, the
--- coins spent in the shop, a new player's first steps (the onboarding funnel), every fighter's match (in it, took part,
--- still there at the end), how long fights last, punches thrown and missed, knock-offs, players leaving a match early,
--- and how many matches players play in a row. It only listens, and never changes the game.
+-- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches, quests, the Battle Pass,
+-- boxes and Punch Park pay, the coins spent in the shop, a new player's first steps (the onboarding funnel), every
+-- fighter's match (in it, took part, still there at the end), the Battle Pass tiers players reach (a funnel per season),
+-- how long fights last, punches thrown and missed, knock-offs, players leaving a match early, how many matches players
+-- play in a row, weekly quest sets finished and what boxes hold. It only listens, and never changes the game.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
+local Boxes = require(ReplicatedStorage.Shared.Game.Boxes)
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
 local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
+local Quests = require(ReplicatedStorage.Shared.Game.Quests)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
@@ -33,6 +38,8 @@ export type GameAnalytics = MatchListener.Listener & {
 	parkPaid: (player: Player, coins: number, balance: number) -> (),
 	-- A player bought an item (its id) in the coin shop; `balance` is their coins after it.
 	bought: (player: Player, itemId: string, price: number, balance: number) -> (),
+	-- A player opened a box; `balance` is their coins after it.
+	boxOpened: (player: Player, opened: Boxes.Opened, balance: number) -> (),
 	stop: () -> (),
 }
 
@@ -48,6 +55,42 @@ local COIN_SOURCES: { { kinds: { Payout.LineKind }, sku: string, kind: Enum.Anal
 	{ kinds = { "FirstOfDay" }, sku = "FirstMatchOfDay", kind = Enum.AnalyticsEconomyTransactionType.TimedReward },
 	{ kinds = { "Friend" }, sku = "FriendBonus", kind = Enum.AnalyticsEconomyTransactionType.Gameplay },
 }
+
+-- What the analytics call the coins a Battle Pass reward gave.
+local function passSku(reward: BattlePass.Given): string
+	if reward.item ~= nil then
+		return "PassDuplicate"
+	end
+	return if reward.track == "Premium" then "PassPremium" else "PassFree"
+end
+
+-- The coins Battle Pass rewards gave together.
+local function passCoins(given: { BattlePass.Given }): number
+	local coins = 0
+	for _, reward in given do
+		coins += reward.coins
+	end
+	return coins
+end
+
+-- Tells the analytics about the coins of Battle Pass rewards, one after another, from the balance before them. Returns
+-- the balance after them.
+local function logPassCoins(player: Player, given: { BattlePass.Given }, balance: number): number
+	for _, reward in given do
+		if reward.coins > 0 then
+			balance += reward.coins
+			Analytics.earned(
+				player,
+				"Coins",
+				reward.coins,
+				balance,
+				Enum.AnalyticsEconomyTransactionType.Gameplay,
+				passSku(reward)
+			)
+		end
+	end
+	return balance
+end
 
 local GameAnalytics = {}
 
@@ -165,8 +208,10 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 	local function paid(player: Player, report: PayoutService.Report)
 		local userId = player.UserId
 		local payout = report.payout
-		-- Each part of the coins on its own, each with the balance right after it, as if paid one after another.
-		local balance = report.totals.coins - payout.coins
+		local gains = report.totals.gains
+		-- Each part of the coins on its own, each with the balance right after it, as if paid one after another: the
+		-- match, then its quests, then the Battle Pass rewards.
+		local balance = report.totals.coins - payout.coins - gains.questCoins - passCoins(gains.passRewards)
 		for _, source in COIN_SOURCES do
 			local amount = 0
 			for _, line in payout.lines do
@@ -179,14 +224,37 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 				Analytics.earned(player, "Coins", amount, balance, source.kind, source.sku)
 			end
 		end
-		Analytics.earned(
-			player,
-			"XP",
-			payout.xp,
-			report.totals.xp,
-			Enum.AnalyticsEconomyTransactionType.Gameplay,
-			"MatchPayout"
-		)
+		for _, id in gains.quests do
+			local quest = Quests.find(id)
+			if quest ~= nil then
+				balance += quest.coins
+				Analytics.earned(
+					player,
+					"Coins",
+					quest.coins,
+					balance,
+					Enum.AnalyticsEconomyTransactionType.Gameplay,
+					id
+				)
+			end
+		end
+		logPassCoins(player, gains.passRewards, balance)
+
+		local xp = report.totals.xp - gains.questXp
+		Analytics.earned(player, "XP", payout.xp, xp, Enum.AnalyticsEconomyTransactionType.Gameplay, "MatchPayout")
+		for _, id in gains.quests do
+			local quest = Quests.find(id)
+			if quest ~= nil then
+				xp += quest.xp
+				Analytics.earned(player, "XP", quest.xp, xp, Enum.AnalyticsEconomyTransactionType.Gameplay, id)
+			end
+		end
+		if gains.setDone then
+			Analytics.custom(player, "WeeklyQuestsDone", 1)
+		end
+		for tier = gains.tierBefore + 1, gains.tier do
+			Analytics.passTier(player, gains.season, tier)
+		end
 
 		if report.tookPart then
 			Analytics.matchStep(player, matchId, Analytics.MatchStep.TookPart)
@@ -242,6 +310,21 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 		bought = function(player: Player, itemId: string, price: number, balance: number)
 			Analytics.spent(player, "Coins", price, balance, Enum.AnalyticsEconomyTransactionType.Shop, itemId)
 		end,
+		boxOpened = function(player: Player, opened: Boxes.Opened, balance: number)
+			local item = Catalogue.item(opened.item)
+			local rarity = if item ~= nil then item.rarity else "Unknown"
+			local duplicate = if opened.coins > 0 then "Yes" else "No"
+			Analytics.custom(player, "BoxOpened", 1, { `Rarity - {rarity}`, `Duplicate - {duplicate}` })
+			Analytics.earned(
+				player,
+				"Coins",
+				opened.coins,
+				balance,
+				Enum.AnalyticsEconomyTransactionType.Gameplay,
+				"BoxDuplicate"
+			)
+		end,
+
 		stop = function()
 			trove:Destroy()
 		end,

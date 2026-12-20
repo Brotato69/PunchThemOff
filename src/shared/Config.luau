@@ -249,6 +249,53 @@ export type ShopSettings = {
 	buyLimit: RequestLimit,
 	equipLimit: RequestLimit,
 	seenLimit: RequestLimit,
+	-- An item a player gets again (from a box, or a Battle Pass reward they already have) turns into this share of what
+	-- its rarity costs in the shop, in coins.
+	duplicateShare: number,
+}
+
+-- The Battle Pass (stage 9). Which reward is on which tier is listed per season in Game/Seasons.luau.
+export type PassSettings = {
+	-- The Monday the first season starts on, as a date (UTC). Every season lasts `seasonWeeks` weeks and the next one
+	-- starts right after it, so every season starts and ends on a Monday at 00:00 UTC.
+	firstSeason: { year: number, month: number, day: number },
+	seasonWeeks: number,
+	-- How many tiers the pass has, and how much XP each tier costs. At the last tier, XP stops counting for the pass.
+	tiers: number,
+	tierXp: number,
+	-- The coins a tier gives on the free and on the premium track when it has no item there.
+	freeCoins: number,
+	premiumCoins: number,
+	-- How often a screen may say the player looked at the pass (for the Battle Pass button's dot).
+	seenLimit: RequestLimit,
+}
+
+-- One quest: what counts (matches played, players knocked off or matches won), how many it takes, and what it pays.
+export type Quest = {
+	-- Its name in the saved data. Never change it, or players lose their progress on it.
+	id: string,
+	stat: "played" | "knockOffs" | "wins",
+	goal: number,
+	coins: number,
+	xp: number,
+}
+
+-- The quests (stage 9). Daily quests start again at 00:00 UTC, weekly quests on Monday at 00:00 UTC. Only matches the
+-- player took part in count (walked or punched), and Punch Park never counts. Finishing every weekly quest gives a box.
+export type QuestSettings = {
+	daily: { Quest },
+	weekly: { Quest },
+	-- How often the server looks whether a new day, week or season has started for the players in it, in seconds.
+	refreshSeconds: number,
+}
+
+-- The boxes earned by finishing the weekly quests (stage 9). They are never sold and never come from anything bought.
+-- A box holds one item from the coin shop.
+export type BoxSettings = {
+	-- The chance of each rarity, in percent (they add up to 100). The opening screen shows them.
+	odds: { Common: number, Rare: number, Epic: number, Legendary: number },
+	-- How often a screen may ask to open a box.
+	openLimit: RequestLimit,
 }
 
 -- The weekly wins leaderboard in the lobby: the players who won the most matches this week, in every server. A new
@@ -513,6 +560,39 @@ local shop: ShopSettings = {
 	buyLimit = { burst = 3, perSecond = 0.5 },
 	equipLimit = { burst = 6, perSecond = 2 },
 	seenLimit = { burst = 6, perSecond = 2 },
+	duplicateShare = 0.5,
+}
+
+-- 30 tiers of 350 XP: tier 30 needs 10,500 XP, about 10 hours of play. Season 1 starts on Monday 14 December 2026,
+-- so it runs while the game is being tested; set the real first Monday before the game goes live.
+local pass: PassSettings = {
+	firstSeason = { year = 2026, month = 12, day = 14 },
+	seasonWeeks = 6,
+	tiers = 30,
+	tierXp = 350,
+	freeCoins = 50,
+	premiumCoins = 100,
+	seenLimit = { burst = 3, perSecond = 1 },
+}
+
+-- The design's quests: together about 3,500 XP over a 6-week season, roughly a third of the pass.
+local quests: QuestSettings = {
+	daily = {
+		{ id = "daily_play", stat = "played", goal = 3, coins = 30, xp = 10 },
+		{ id = "daily_ko", stat = "knockOffs", goal = 5, coins = 50, xp = 15 },
+		{ id = "daily_win", stat = "wins", goal = 1, coins = 75, xp = 25 },
+	},
+	weekly = {
+		{ id = "weekly_play", stat = "played", goal = 25, coins = 300, xp = 60 },
+		{ id = "weekly_ko", stat = "knockOffs", goal = 40, coins = 400, xp = 80 },
+		{ id = "weekly_win", stat = "wins", goal = 5, coins = 500, xp = 100 },
+	},
+	refreshSeconds = 30,
+}
+
+local boxes: BoxSettings = {
+	odds = { Common = 60, Rare = 28, Epic = 10, Legendary = 2 },
+	openLimit = { burst = 2, perSecond = 0.5 },
 }
 
 local leaderboard: LeaderboardSettings = {
@@ -594,6 +674,9 @@ return {
 	rewards = rewards,
 	friends = friends,
 	shop = shop,
+	pass = pass,
+	quests = quests,
+	boxes = boxes,
 	leaderboard = leaderboard,
 	idle = idle,
 	data = data,

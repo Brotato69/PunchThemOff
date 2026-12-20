@@ -2,12 +2,13 @@
 
 -- Pays every fighter for a match: coins and XP for what they did (see Payout), counted in their saved data together
 -- with the match itself (played, won, knock-offs), and shown on their screen as a pop-up once they are back in the
--- lobby. Each fighter is paid once: when the match ends, or, for a fighter who leaves the game before that, as they
--- leave. A leaver counts as out at that moment and is paid at the place that gives them. Test fighters are never paid.
+-- lobby. The match also moves their quests and Battle Pass on; what that gives them comes as pop-ups too (see
+-- RewardNotes). Each fighter is paid once: when the match ends, or, for a fighter who leaves the game before that, as
+-- they leave. A leaver counts as out at that moment and is paid at the place that gives them. Test fighters are never
+-- paid.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Log = require(ReplicatedStorage.Shared.Log)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
@@ -15,6 +16,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
+local RewardNotes = require(ReplicatedStorage.Shared.Game.RewardNotes)
 local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
 local Fighters = require(script.Parent.Fighters)
 local MatchListener = require(script.Parent.MatchListener)
@@ -99,8 +101,8 @@ function PayoutService.new(deps: Dependencies): PayoutService
 		paid[userId] = true
 
 		local place, drew = MatchMachine.placeOf(state, userId)
-		local day = Calendar.dayOf(os.time())
-		local bonuses = deps.data.matchBonuses(player, day)
+		local at = PlayerProfile.momentOf(os.time())
+		local bonuses = deps.data.matchBonuses(player, at.day)
 		if place == nil or bonuses == nil then
 			return
 		end
@@ -127,13 +129,18 @@ function PayoutService.new(deps: Dependencies): PayoutService
 			knockOffs = knockOffs,
 			coins = payout.coins,
 			xp = payout.xp,
-			day = day,
+			tookPart = tookPart,
+			at = at,
 		})
 		if totals == nil then
 			return
 		end
 		if stayed then
 			Net.payout:fire(player, payout)
+			local notes = RewardNotes.fromGains(totals.gains, totals.boxes)
+			if #notes > 0 then
+				Net.rewards:fire(player, notes)
+			end
 		end
 		local details = {
 			if drew then `{Payout.ordinal(place)}, draw` else Payout.ordinal(place),

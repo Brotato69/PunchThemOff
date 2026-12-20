@@ -120,16 +120,25 @@ describe("Cosmetics", function()
 
 	it("gives titles at their milestones, once", function()
 		local locker = Cosmetics.newLocker()
-		expect(Cosmetics.unlockTitles(locker, { wins = 9, knockOffs = 24 })).toEqual({})
-		expect(Cosmetics.unlockTitles(locker, { wins = 50, knockOffs = 25 })).toEqual({
+		expect(Cosmetics.unlockTitles(locker, { wins = 9, knockOffs = 24, questSets = 0 })).toEqual({})
+		expect(Cosmetics.unlockTitles(locker, { wins = 50, knockOffs = 25, questSets = 1 })).toEqual({
 			"title_wins10",
 			"title_wins50",
 			"title_ko25",
+			"title_quests1",
 		})
-		expect(Cosmetics.unlockTitles(locker, { wins = 51, knockOffs = 30 })).toEqual({})
+		expect(Cosmetics.unlockTitles(locker, { wins = 51, knockOffs = 30, questSets = 4 })).toEqual({})
 		expect(Cosmetics.isNew(locker, "Title")).toBe(true)
 		expect(Cosmetics.equip(locker, "Title", "title_wins50")).toBe("Equipped")
 		expect(Cosmetics.equip(locker, "Title", "title_wins100")).toBe("NotOwned")
+	end)
+
+	it("never gives a Battle Pass title for a number reached: only the pass gives those", function()
+		local locker = Cosmetics.newLocker()
+		local earned = Cosmetics.unlockTitles(locker, { wins = 9999, knockOffs = 9999, questSets = 9999 })
+		expect(#earned).toBe(12)
+		expect(earned).never.toContain("title_beach")
+		expect(locker.owned.title_beach).toBeNil()
 	end)
 
 	it("grants an earned item once", function()
@@ -196,6 +205,10 @@ describe("Cosmetics", function()
 			"glove_shark",
 			"glove_gold",
 			"glove_galaxy",
+			"glove_coral",
+			"glove_jelly",
+			"glove_tiki",
+			"glove_kraken",
 		})
 		-- Putting something on moves nothing.
 		Cosmetics.equip(locker, "Glove", "glove_lava")

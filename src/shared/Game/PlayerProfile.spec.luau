@@ -2,13 +2,42 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattlePass = require(script.Parent.BattlePass)
 local Cosmetics = require(script.Parent.Cosmetics)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local PlayerProfile = require(script.Parent.PlayerProfile)
+local Quests = require(script.Parent.Quests)
 
 local describe = JestGlobals.describe
 local expect = JestGlobals.expect
 local it = JestGlobals.it
+
+-- A moment on `day` (Calendar.dayOf; 20807 is Sunday 20 December 2026), in its week, and in Battle Pass `season`
+-- (0: no season, so the pass stays out of the way).
+local function at(day: number, season: number?): PlayerProfile.Moment
+	return { day = day, week = (day - 4) // 7, season = season or 0 }
+end
+
+-- A match that paid `coins` and `xp`, on `day`. The player did not take part unless `tookPart` says so, so quests stay
+-- out of the way.
+local function match(
+	won: boolean,
+	knockOffs: number,
+	coins: number,
+	xp: number,
+	day: number,
+	tookPart: boolean?,
+	season: number?
+): PlayerProfile.MatchResult
+	return {
+		won = won,
+		knockOffs = knockOffs,
+		coins = coins,
+		xp = xp,
+		tookPart = tookPart == true,
+		at = at(day, season),
+	}
+end
 
 describe("PlayerProfile", function()
 	it("starts a new player before the tutorial, with nothing counted and every switch on", function()
@@ -27,6 +56,8 @@ describe("PlayerProfile", function()
 			music = true,
 			soundEffects = true,
 			locker = Cosmetics.newLocker(),
+			pass = BattlePass.new(0),
+			quests = Quests.new(0, 0),
 		})
 	end)
 
@@ -49,6 +80,8 @@ describe("PlayerProfile", function()
 			music = true,
 			soundEffects = true,
 			locker = Cosmetics.newLocker(),
+			pass = BattlePass.new(0),
+			quests = Quests.new(0, 0),
 		})
 	end)
 
@@ -99,15 +132,21 @@ describe("PlayerProfile", function()
 
 	it("counts matches, wins, knock-offs and what they paid", function()
 		local data = PlayerProfile.new()
-		PlayerProfile.recordMatch(data, { won = true, knockOffs = 2, coins = 160, xp = 85, day = 20807 })
-		PlayerProfile.recordMatch(data, { won = false, knockOffs = 0, coins = 15.9, xp = -4, day = 20808 })
+		PlayerProfile.recordMatch(data, match(true, 2, 160, 85, 20807))
+		local gains = PlayerProfile.recordMatch(data, match(false, 0, 15.9, -4, 20808))
 		expect(data.matchesPlayed).toBe(2)
 		expect(data.wins).toBe(1)
 		expect(data.knockOffs).toBe(2)
 		expect(data.coins).toBe(175)
 		expect(data.xp).toBe(85)
 		expect(data.lastMatchDay).toBe(20808)
-		expect(PlayerProfile.totals(data)).toEqual({ coins = 175, xp = 85, matchesPlayed = 2, newTitles = {} })
+		expect(PlayerProfile.totals(data, gains)).toEqual({
+			coins = 175,
+			xp = 85,
+			matchesPlayed = 2,
+			boxes = 0,
+			gains = gains,
+		})
 		local view = PlayerProfile.view(data)
 		expect(view.coins).toBe(175)
 		expect(view.xp).toBe(85)
@@ -116,10 +155,8 @@ describe("PlayerProfile", function()
 	it("gives a title when a match takes the player to its milestone, and only once", function()
 		local data = PlayerProfile.new()
 		data.wins = 9
-		expect(PlayerProfile.recordMatch(data, { won = true, knockOffs = 0, coins = 0, xp = 0, day = 1 })).toEqual({
-			"title_wins10",
-		})
-		expect(PlayerProfile.recordMatch(data, { won = true, knockOffs = 0, coins = 0, xp = 0, day = 1 })).toEqual({})
+		expect(PlayerProfile.recordMatch(data, match(true, 0, 0, 0, 1)).newTitles).toEqual({ "title_wins10" })
+		expect(PlayerProfile.recordMatch(data, match(true, 0, 0, 0, 1)).newTitles).toEqual({})
 		expect(data.locker.owned.title_wins10).toBe(true)
 		-- A title is not put on by itself: the player chooses it in the Locker.
 		expect(data.locker.equipped.Title).toBe("")
@@ -135,7 +172,7 @@ describe("PlayerProfile", function()
 	it("pays the first-match bonus once ever, and the first-of-the-day bonus once a day", function()
 		local data = PlayerProfile.new()
 		expect(PlayerProfile.matchBonuses(data, 20807)).toEqual({ firstMatch = true, firstOfDay = true })
-		PlayerProfile.recordMatch(data, { won = false, knockOffs = 0, coins = 80, xp = 5, day = 20807 })
+		PlayerProfile.recordMatch(data, match(false, 0, 80, 5, 20807))
 		expect(PlayerProfile.matchBonuses(data, 20807)).toEqual({ firstMatch = false, firstOfDay = false })
 		-- The next day (after midnight UTC).
 		expect(PlayerProfile.matchBonuses(data, 20808)).toEqual({ firstMatch = false, firstOfDay = true })
@@ -184,6 +221,142 @@ describe("PlayerProfile", function()
 		-- Punch Park never counts toward the match stats.
 		expect(data.matchesPlayed).toBe(0)
 		expect(data.wins).toBe(0)
+	end)
+
+	it("counts a match the player took part in for their quests, which pay their coins and XP at once", function()
+		local data = PlayerProfile.new()
+		local gains = PlayerProfile.recordMatch(data, match(true, 5, 100, 60, 20807, true))
+		-- Knocking off 5 players and winning finish two daily quests; playing 3 matches is 1/3 done.
+		expect(gains.quests).toEqual({ "daily_ko", "daily_win" })
+		expect(gains.questCoins).toBe(125)
+		expect(gains.questXp).toBe(40)
+		expect(gains.setDone).toBe(false)
+		expect(data.coins).toBe(225)
+		expect(data.xp).toBe(100)
+		expect(data.quests.progress.daily_play).toBe(1)
+		expect(data.quests.progress.weekly_ko).toBe(5)
+		-- Done quests pay once: the next match only moves the others on.
+		expect(PlayerProfile.recordMatch(data, match(true, 5, 0, 0, 20807, true)).quests).toEqual({})
+		expect(data.quests.progress.daily_play).toBe(2)
+	end)
+
+	it("counts a match the player did not take part in for no quest", function()
+		local data = PlayerProfile.new()
+		local gains = PlayerProfile.recordMatch(data, match(true, 5, 100, 60, 20807, false))
+		expect(gains.quests).toEqual({})
+		expect(data.quests.progress).toEqual({})
+		-- It still counts as a match played and a win.
+		expect(data.matchesPlayed).toBe(1)
+		expect(data.wins).toBe(1)
+	end)
+
+	it("starts new daily quests every day and new weekly quests every week", function()
+		local data = PlayerProfile.new()
+		PlayerProfile.recordMatch(data, match(false, 2, 0, 0, 20807, true))
+		expect(data.quests.progress.daily_ko).toBe(2)
+		-- Monday: a new day and a new week.
+		PlayerProfile.recordMatch(data, match(false, 1, 0, 0, 20808, true))
+		expect(data.quests.progress.daily_ko).toBe(1)
+		expect(data.quests.progress.weekly_ko).toBe(1)
+		-- Tuesday: a new day in the same week.
+		expect(PlayerProfile.refresh(data, at(20809))).toBe(true)
+		expect(data.quests.progress.daily_ko).toBeNil()
+		expect(data.quests.progress.weekly_ko).toBe(1)
+		expect(PlayerProfile.refresh(data, at(20809))).toBe(false)
+	end)
+
+	it("fills the Battle Pass with the match's and the quests' XP, and gives each tier's reward", function()
+		local data = PlayerProfile.new()
+		data.pass = BattlePass.new(1)
+		data.pass.xp = 340
+		-- 20 XP from the match and 25 from winning (a daily quest): 385 XP is tier 1, whose free reward is 50 coins.
+		local gains = PlayerProfile.recordMatch(data, match(true, 0, 30, 20, 20807, true, 1))
+		expect(data.pass.xp).toBe(385)
+		expect(gains.season).toBe(1)
+		expect(gains.tierBefore).toBe(0)
+		expect(gains.tier).toBe(1)
+		expect(gains.passRewards).toEqual({ { track = "Free", tier = 1, coins = 50 } })
+		expect(data.coins).toBe(30 + 75 + 50)
+	end)
+
+	it("starts the Battle Pass again in a new season, and counts no XP in a season without a pass", function()
+		local data = PlayerProfile.new()
+		data.pass = BattlePass.new(1)
+		data.pass.xp = 4000
+		data.pass.premium = true
+		local gains = PlayerProfile.recordMatch(data, match(false, 0, 10, 10, 20850, false, 2))
+		expect(data.pass).toEqual(BattlePass.new(2))
+		expect(gains.season).toBe(2)
+		expect(gains.tier).toBe(0)
+		expect(gains.passRewards).toEqual({})
+		-- The XP still counts for the player's total.
+		expect(data.xp).toBe(10)
+	end)
+
+	it("gives premium's rewards for every tier reached when it is bought late, and only once", function()
+		local data = PlayerProfile.new()
+		data.pass = BattlePass.new(1)
+		data.pass.xp = 3 * 350
+		-- (The free track's rewards for those tiers were given as they were reached.)
+		data.pass.freeGiven = 3
+		local given: { any } = {
+			{ track = "Premium", tier = 1, item = "glove_shark", coins = 0 },
+			{ track = "Premium", tier = 2, coins = 100 },
+			{ track = "Premium", tier = 3, item = "spring_seaweed", coins = 0 },
+		}
+		expect(PlayerProfile.unlockPremium(data, at(20807, 1))).toEqual(given)
+		expect(data.locker.owned.glove_shark).toBe(true)
+		expect(data.locker.unseen.glove_shark).toBe(true)
+		expect(data.coins).toBe(100)
+		expect(PlayerProfile.unlockPremium(data, at(20807, 1))).toBeNil()
+		-- No premium in a season without a pass.
+		local other = PlayerProfile.new()
+		expect(PlayerProfile.unlockPremium(other, at(20850, 2))).toBeNil()
+		expect(other.pass.premium).toBe(false)
+	end)
+
+	it("opens a box only when the player has one", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.openBox(data, Random.new(1))).toEqual({ coins = 0, boxes = 0 })
+		data.quests.boxes = 2
+		local result = PlayerProfile.openBox(data, Random.new(1))
+		local opened = result.opened :: any
+		expect(opened).never.toBeNil()
+		expect(Cosmetics.owns(data.locker, opened.item)).toBe(true)
+		expect(result.boxes).toBe(1)
+		expect(data.quests.boxes).toBe(1)
+	end)
+
+	it("remembers the tier the player last saw in the Battle Pass", function()
+		local data = PlayerProfile.new()
+		data.pass = BattlePass.new(1)
+		data.pass.xp = 700
+		expect(BattlePass.hasNew(data.pass)).toBe(true)
+		expect(PlayerProfile.markPassSeen(data)).toBe(true)
+		expect(PlayerProfile.markPassSeen(data)).toBe(false)
+		expect(BattlePass.hasNew(data.pass)).toBe(false)
+	end)
+
+	it("gives the quest-set titles by the weekly sets finished", function()
+		local data = PlayerProfile.new()
+		data.quests.sets = 5
+		expect(PlayerProfile.milestones(data)).toEqual({ wins = 0, knockOffs = 0, questSets = 5 })
+		expect(PlayerProfile.unlockTitles(data)).toEqual({ "title_quests1", "title_quests5" })
+	end)
+
+	it("gives the screen a copy of the pass and the quests", function()
+		local data = PlayerProfile.new()
+		data.quests.progress.daily_ko = 2
+		local view = PlayerProfile.view(data)
+		data.quests.progress.daily_ko = 3
+		data.pass.xp = 50
+		expect(view.quests.progress.daily_ko).toBe(2)
+		expect(view.pass.xp).toBe(0)
+	end)
+
+	it("knows the day, the week and the season of a moment", function()
+		-- Sunday 20 December 2026, 12:00 UTC: in the week of Monday 14 December, when season 1 starts.
+		expect(PlayerProfile.momentOf(20807 * 86400 + 43200)).toEqual({ day = 20807, week = 2971, season = 1 })
 	end)
 
 	it("sends each player's view under a name of their own", function()

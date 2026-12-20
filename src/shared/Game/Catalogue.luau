@@ -6,10 +6,11 @@
 --
 -- Where an item comes from:
 --   Default    everyone owns it from the start (one per category, except comic text and titles)
---   Shop       sold for coins in the coin shop (and the pool that boxes draw from, from stage 9)
---   Pass       a Battle Pass reward (stage 9), never sold for coins
+--   Shop       sold for coins in the coin shop, and the pool that boxes draw from
+--   Pass       a Battle Pass reward (which season and tier is listed in Seasons.luau), never sold for coins and never
+--              in boxes
 --   Robux      a Robux-only exclusive (stage 10), never in the coin shop or boxes
---   Milestone  a title earned by reaching a number of wins or knock-offs, never sold
+--   Milestone  a title earned by reaching a number of wins, knock-offs or finished weekly quest sets, never sold
 local Config = require(script.Parent.Parent.Config)
 
 export type Category = "Glove" | "Spring" | "HitEffect" | "Splash" | "ComicText" | "Title"
@@ -66,12 +67,12 @@ export type ComicLook = {
 	outline: Color3,
 }
 
--- A title: the words shown next to the player's name, and the milestone that earns it (a number of wins or
--- knock-offs). Titles from quests and the Battle Pass come with stage 9.
+-- A title: the words shown next to the player's name. A milestone title also has the number that earns it: a number of
+-- wins, of knock-offs, or of weekly quest sets finished. A Battle Pass title has none (its tier earns it).
 export type TitleLook = {
 	text: string,
-	stat: "wins" | "knockOffs",
-	count: number,
+	stat: ("wins" | "knockOffs" | "questSets")?,
+	count: number?,
 }
 
 export type Item = {
@@ -203,6 +204,59 @@ local items: { Item } = {
 			rainbow = true,
 		},
 	},
+	{
+		id = "glove_coral",
+		name = "Coral Reef",
+		category = "Glove",
+		rarity = "Rare",
+		source = "Pass",
+		order = 8,
+		glove = { glove = rgb(255, 112, 120), cuff = rgb(40, 190, 180), material = Enum.Material.SmoothPlastic },
+	},
+	{
+		id = "glove_jelly",
+		name = "Jellyfish",
+		category = "Glove",
+		rarity = "Epic",
+		source = "Pass",
+		order = 9,
+		glove = {
+			glove = rgb(255, 150, 220),
+			cuff = rgb(190, 120, 255),
+			material = Enum.Material.Glass,
+			sparkles = rgb(255, 210, 245),
+		},
+	},
+	{
+		id = "glove_tiki",
+		name = "Tiki Fist",
+		category = "Glove",
+		rarity = "Epic",
+		source = "Pass",
+		order = 10,
+		glove = {
+			glove = rgb(150, 96, 54),
+			cuff = rgb(255, 140, 40),
+			thumb = rgb(80, 190, 80),
+			material = Enum.Material.Wood,
+			sparkles = rgb(255, 200, 90),
+		},
+	},
+	{
+		id = "glove_kraken",
+		name = "Kraken Grip",
+		category = "Glove",
+		rarity = "Legendary",
+		source = "Pass",
+		order = 11,
+		glove = {
+			glove = rgb(40, 230, 210),
+			cuff = rgb(60, 20, 90),
+			thumb = rgb(150, 60, 200),
+			material = Enum.Material.Neon,
+			sparkles = rgb(190, 120, 255),
+		},
+	},
 
 	-- Spring styles
 	{
@@ -249,6 +303,34 @@ local items: { Item } = {
 			material = Enum.Material.Neon,
 			shape = "Zigzag",
 			thickness = 0.24,
+		},
+	},
+	{
+		id = "spring_seaweed",
+		name = "Seaweed Twist",
+		category = "Spring",
+		rarity = "Rare",
+		source = "Pass",
+		order = 4,
+		spring = {
+			colors = { rgb(40, 150, 70), rgb(120, 210, 90) },
+			material = Enum.Material.SmoothPlastic,
+			shape = "Coil",
+			thickness = 0.24,
+		},
+	},
+	{
+		id = "spring_shell",
+		name = "Seashell Swirl",
+		category = "Spring",
+		rarity = "Epic",
+		source = "Pass",
+		order = 5,
+		spring = {
+			colors = { rgb(255, 170, 190), rgb(255, 240, 220) },
+			material = Enum.Material.Glass,
+			shape = "Coil",
+			thickness = 0.3,
 		},
 	},
 
@@ -337,6 +419,39 @@ local items: { Item } = {
 			rainbow = true,
 		},
 	},
+	{
+		id = "hit_sunset",
+		name = "Sunset Smash",
+		category = "HitEffect",
+		rarity = "Rare",
+		source = "Pass",
+		order = 5,
+		hit = {
+			points = 12,
+			edge = rgb(90, 30, 40),
+			fill = rgb(255, 140, 60),
+			core = rgb(255, 230, 120),
+			ring = rgb(255, 170, 190),
+			sparks = rgb(255, 120, 150),
+		},
+	},
+	{
+		id = "hit_starfish",
+		name = "Starfish Slam",
+		category = "HitEffect",
+		rarity = "Epic",
+		source = "Pass",
+		order = 6,
+		hit = {
+			points = 20,
+			edge = rgb(110, 30, 70),
+			fill = rgb(255, 120, 170),
+			core = rgb(255, 236, 110),
+			ring = rgb(255, 214, 150),
+			sparks = rgb(255, 230, 120),
+			glitter = true,
+		},
+	},
 
 	-- Splash effects
 	{
@@ -410,6 +525,35 @@ local items: { Item } = {
 			sparkles = rgb(255, 240, 150),
 		},
 	},
+	{
+		id = "splash_cherry",
+		name = "Cherry Splash",
+		category = "Splash",
+		rarity = "Rare",
+		source = "Pass",
+		order = 5,
+		splash = {
+			drops = rgb(255, 80, 90),
+			dropsFade = rgb(190, 20, 50),
+			spray = rgb(255, 170, 175),
+			foam = rgb(255, 130, 140),
+		},
+	},
+	{
+		id = "splash_pearl",
+		name = "Pearl Splash",
+		category = "Splash",
+		rarity = "Epic",
+		source = "Pass",
+		order = 6,
+		splash = {
+			drops = rgb(240, 225, 255),
+			dropsFade = rgb(190, 160, 235),
+			spray = rgb(250, 245, 255),
+			foam = rgb(225, 210, 250),
+			sparkles = rgb(255, 245, 255),
+		},
+	},
 
 	-- Comic text sets (no free default: the slot starts empty)
 	{
@@ -476,6 +620,36 @@ local items: { Item } = {
 			heavy = "MEGA PUNCH!",
 			color = rgb(190, 80, 255),
 			outline = rgb(40, 10, 60),
+		},
+	},
+	{
+		id = "text_surf",
+		name = "Surf Club",
+		category = "ComicText",
+		rarity = "Rare",
+		source = "Pass",
+		order = 7,
+		comic = {
+			light = "SWOOSH!",
+			medium = "BREAKER!",
+			heavy = "TIDAL WAVE!",
+			color = rgb(40, 210, 230),
+			outline = rgb(10, 40, 70),
+		},
+	},
+	{
+		id = "text_volcano",
+		name = "Volcano",
+		category = "ComicText",
+		rarity = "Rare",
+		source = "Pass",
+		order = 8,
+		comic = {
+			light = "SIZZLE!",
+			medium = "KABOOM!",
+			heavy = "ERUPTION!",
+			color = rgb(255, 110, 30),
+			outline = rgb(60, 15, 10),
 		},
 	},
 
@@ -552,6 +726,70 @@ local items: { Item } = {
 		order = 8,
 		title = { text = "Tsunami", stat = "knockOffs", count = 2000 },
 	},
+	{
+		id = "title_quests1",
+		name = "Go-Getter",
+		category = "Title",
+		rarity = "Common",
+		source = "Milestone",
+		order = 9,
+		title = { text = "Go-Getter", stat = "questSets", count = 1 },
+	},
+	{
+		id = "title_quests5",
+		name = "Busy Bee",
+		category = "Title",
+		rarity = "Rare",
+		source = "Milestone",
+		order = 10,
+		title = { text = "Busy Bee", stat = "questSets", count = 5 },
+	},
+	{
+		id = "title_quests12",
+		name = "Unstoppable",
+		category = "Title",
+		rarity = "Epic",
+		source = "Milestone",
+		order = 11,
+		title = { text = "Unstoppable", stat = "questSets", count = 12 },
+	},
+	{
+		id = "title_quests25",
+		name = "Quest Legend",
+		category = "Title",
+		rarity = "Legendary",
+		source = "Milestone",
+		order = 12,
+		title = { text = "Quest Legend", stat = "questSets", count = 25 },
+	},
+	-- Battle Pass titles (season 1, free track)
+	{
+		id = "title_beach",
+		name = "Beach Brawler",
+		category = "Title",
+		rarity = "Common",
+		source = "Pass",
+		order = 13,
+		title = { text = "Beach Brawler" },
+	},
+	{
+		id = "title_tide",
+		name = "Tide Turner",
+		category = "Title",
+		rarity = "Rare",
+		source = "Pass",
+		order = 14,
+		title = { text = "Tide Turner" },
+	},
+	{
+		id = "title_splashstar",
+		name = "Splashdown Star",
+		category = "Title",
+		rarity = "Epic",
+		source = "Pass",
+		order = 15,
+		title = { text = "Splashdown Star" },
+	},
 }
 
 local byId: { [string]: Item } = {}
@@ -608,6 +846,12 @@ function Catalogue.price(item: Item): number?
 	if item.source ~= "Shop" then
 		return nil
 	end
+	return Config.shop.prices[item.rarity]
+end
+
+-- What an item of its rarity costs in the coin shop, whether or not it is sold there. An item a player gets again (from
+-- a box or the Battle Pass) is paid out as a share of this (Config.shop.duplicateShare).
+function Catalogue.worth(item: Item): number
 	return Config.shop.prices[item.rarity]
 end
 

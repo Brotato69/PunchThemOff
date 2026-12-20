@@ -1,0 +1,90 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(script.Parent.Parent.Config)
+local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
+local PlayerProfile = require(script.Parent.PlayerProfile)
+local RewardNotes = require(script.Parent.RewardNotes)
+
+local describe = JestGlobals.describe
+local expect = JestGlobals.expect
+local it = JestGlobals.it
+
+local function gains(): PlayerProfile.Gains
+	return {
+		quests = {},
+		questCoins = 0,
+		questXp = 0,
+		setDone = false,
+		season = 1,
+		tierBefore = 0,
+		tier = 0,
+		passRewards = {},
+		newTitles = {},
+	}
+end
+
+-- A note's words as "headline / line".
+local function words(note: RewardNotes.Note): string
+	local headline, line = RewardNotes.text(note)
+	return `{headline} / {line}`
+end
+
+describe("RewardNotes", function()
+	it("says nothing for a match that gave nothing on top of its payout", function()
+		expect(RewardNotes.fromGains(gains(), 0)).toEqual({})
+	end)
+
+	it("announces quests, the weekly box, the tier, its rewards and titles, in that order", function()
+		local earned = gains()
+		earned.quests = { "daily_win", "weekly_win" }
+		earned.setDone = true
+		earned.tierBefore = 4
+		earned.tier = 5
+		earned.passRewards = {
+			{ track = "Free", tier = 5, item = "glove_coconut", coins = 0 },
+			{ track = "Premium", tier = 5, item = "spring_shell", coins = 750 },
+			{ track = "Premium", tier = 4, coins = 100 },
+		}
+		earned.newTitles = { "title_quests1" }
+		local said: { string } = {}
+		for _, note in RewardNotes.fromGains(earned, 2) do
+			table.insert(said, words(note))
+		end
+		expect(said).toEqual({
+			"Quest done! / Win a match   +75 coins  +25 XP",
+			"Quest done! / Win 5 matches   +500 coins  +100 XP",
+			"Weekly quests done! / You earned a box: open it in Quests",
+			"Battle Pass tier 5! / Your rewards are in the Locker",
+			"Tier 5 Free: Coconut Crusher / New in your Locker",
+			"Tier 5 Premium: Seashell Swirl / You already had it: +750 coins",
+			"Tier 4 Premium / +100 coins",
+			"New title! / Go-Getter",
+		})
+	end)
+
+	it("words every quest as its row says it", function()
+		local said: { string } = {}
+		for _, list in { Config.quests.daily, Config.quests.weekly } do
+			for _, quest in list do
+				table.insert(said, RewardNotes.questText(quest))
+			end
+		end
+		expect(said).toEqual({
+			"Play 3 matches",
+			"Knock off 5 players",
+			"Win a match",
+			"Play 25 matches",
+			"Knock off 40 players",
+			"Win 5 matches",
+		})
+	end)
+
+	it("writes coins and XP with thousands separators, leaving out what is zero", function()
+		expect(RewardNotes.amounts(1500, 60)).toBe("+1,500 coins  +60 XP")
+		expect(RewardNotes.amounts(0, 15)).toBe("+15 XP")
+		expect(RewardNotes.amounts(30, 0)).toBe("+30 coins")
+		expect(RewardNotes.amounts(0, 0)).toBe("")
+	end)
+end)

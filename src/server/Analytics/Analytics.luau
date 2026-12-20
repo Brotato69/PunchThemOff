@@ -36,6 +36,10 @@ Analytics.MatchStep = {
 local MATCH_FUNNEL = "Match"
 local MATCH_NAMES = { "Match Started", "Took Part", "Match Finished" }
 
+-- The Battle Pass funnel, once for every player in every season: each tier they reach is a step (tier 5 is step 5),
+-- so the dashboard shows how far players get in a season and where they stop.
+local PASS_FUNNEL = "BattlePass"
+
 local IN_STUDIO = RunService:IsStudio()
 local FIELD_KEYS = {
 	Enum.AnalyticsCustomFieldKeys.CustomField01.Name,
@@ -133,6 +137,13 @@ function Analytics.matchStep(player: Player, matchId: string, step: number)
 	end
 	send(`{player.Name} match step {step}: {name}`, function()
 		AnalyticsService:LogFunnelStepEvent(player, MATCH_FUNNEL, matchId, step, name)
+	end)
+end
+
+-- The player reached a tier of a season's Battle Pass.
+function Analytics.passTier(player: Player, season: number, tier: number)
+	send(`{player.Name} Battle Pass season {season} tier {tier}`, function()
+		AnalyticsService:LogFunnelStepEvent(player, PASS_FUNNEL, `Season {season}`, tier, `Tier {tier}`)
 	end)
 end
 

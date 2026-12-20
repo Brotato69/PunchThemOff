@@ -1,7 +1,7 @@
 --!strict
 
 -- The rules for a player's cosmetics (stage 8): what they own, what they wear in each slot, buying in the coin shop,
--- titles earned at milestones, and which items are new to them. It works on the "locker" part of their saved data, so
+-- items earned (from the Battle Pass and boxes), titles earned at milestones, and which items are new to them. It works on the "locker" part of their saved data, so
 -- every rule can be tested. The server applies these rules; a player's screen only asks (see CosmeticsService).
 local Catalogue = require(script.Parent.Catalogue)
 local Config = require(script.Parent.Parent.Config)
@@ -22,10 +22,11 @@ export type Wallet = {
 	locker: Locker,
 }
 
--- The player's numbers that titles are earned by.
+-- The player's numbers that titles are earned by: matches won, players knocked off, and weekly quest sets finished.
 export type Milestones = {
 	wins: number,
 	knockOffs: number,
+	questSets: number,
 }
 
 export type BuyResult = "Bought" | "Owned" | "NotForSale" | "TooPoor"
@@ -117,8 +118,8 @@ function Cosmetics.buy(wallet: Wallet, id: string): BuyResult
 	return "Bought"
 end
 
--- Gives the player an item they earned (a Battle Pass reward or a box, from stage 9), new in their Locker. Returns
--- false if they already had it.
+-- Gives the player an item they earned (a Battle Pass reward or what was in a box), new in their Locker. Returns false
+-- if they already had it (or there is no such item).
 function Cosmetics.grant(locker: Locker, id: string): boolean
 	if Catalogue.item(id) == nil or Cosmetics.owns(locker, id) then
 		return false
@@ -161,7 +162,21 @@ function Cosmetics.markSeen(locker: Locker, category: Catalogue.Category): boole
 	return changed
 end
 
--- Gives the player every title whose milestone they have reached and did not have yet. Returns the new ones.
+-- How far the player is towards a milestone title: their number of wins, knock-offs or weekly quest sets. Nil for a
+-- title that is not earned by a number (a Battle Pass title).
+function Cosmetics.reached(title: Catalogue.TitleLook, numbers: Milestones): number?
+	local stat = title.stat
+	if stat == "wins" then
+		return numbers.wins
+	elseif stat == "knockOffs" then
+		return numbers.knockOffs
+	elseif stat == "questSets" then
+		return numbers.questSets
+	end
+	return nil
+end
+
+-- Gives the player every milestone title whose number they have reached and did not have yet. Returns the new ones.
 function Cosmetics.unlockTitles(locker: Locker, numbers: Milestones): { string }
 	local new: { string } = {}
 	for _, item in Catalogue.inCategory("Title") do
@@ -169,8 +184,9 @@ function Cosmetics.unlockTitles(locker: Locker, numbers: Milestones): { string }
 		if title == nil or item.source ~= "Milestone" or locker.owned[item.id] then
 			continue
 		end
-		local reached = if title.stat == "wins" then numbers.wins else numbers.knockOffs
-		if reached >= title.count then
+		local reached = Cosmetics.reached(title, numbers)
+		local count = title.count
+		if reached ~= nil and count ~= nil and reached >= count then
 			locker.owned[item.id] = true
 			locker.unseen[item.id] = true
 			table.insert(new, item.id)

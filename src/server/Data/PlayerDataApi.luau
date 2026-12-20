@@ -5,6 +5,7 @@
 -- can be tested with a stand-in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
@@ -21,8 +22,9 @@ export type PlayerData = {
 	-- Which bonuses a match played on `day` (Calendar.dayOf) pays the player on top: their first match ever, and their
 	-- first that day. Nil if their data is not loaded.
 	matchBonuses: (player: Player, day: number) -> PlayerProfile.MatchBonuses?,
-	-- Counts a finished match for a player, with what it paid them. Returns what they have after it, or nil if their
-	-- data is not loaded.
+	-- Counts a finished match for a player, with what it paid them: their quests, Battle Pass tiers and titles move on,
+	-- and every reward that earns is given at once (see PlayerProfile.recordMatch). Returns what they have after it, and
+	-- what it earned on top of its payout, or nil if their data is not loaded.
 	recordMatch: (player: Player, result: PlayerProfile.MatchResult) -> PlayerProfile.Totals?,
 	-- Counts a finished round of Punch Park and pays the coins it earned, up to the daily limit. Nil if the player's
 	-- data is not loaded.
@@ -41,6 +43,14 @@ export type PlayerData = {
 	markSeen: (player: Player, category: Catalogue.Category) -> boolean,
 	-- What the player wears in each slot (by category), or nil if their data is not loaded.
 	equipped: (player: Player) -> { [string]: string }?,
+	-- Opens one of the player's boxes (see Boxes). Nil if their data is not loaded.
+	openBox: (player: Player) -> PlayerProfile.BoxResult?,
+	-- The player looked at the Battle Pass, so its button's dot goes away. Returns whether anything changed.
+	markPassSeen: (player: Player) -> boolean,
+	-- The player bought this season's premium pass (stage 10): it is theirs, every premium reward of the tiers they
+	-- reached is given at once, and their screen is told. Returns the rewards given, or nil if they already had it, this
+	-- season has no pass, or their data is not loaded.
+	unlockPremium: (player: Player) -> { BattlePass.Given }?,
 	-- Adds something to do with a player who is leaving the game just before their data is saved and put away (for
 	-- example paying them for the match they leave). It runs while their data can still be changed.
 	onLeaving: (hook: (player: Player) -> ()) -> (),

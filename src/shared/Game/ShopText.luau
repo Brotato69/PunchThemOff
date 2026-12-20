@@ -6,6 +6,7 @@
 local Catalogue = require(script.Parent.Catalogue)
 local Cosmetics = require(script.Parent.Cosmetics)
 local HudText = require(script.Parent.HudText)
+local Seasons = require(script.Parent.Seasons)
 
 local ShopText = {}
 
@@ -75,23 +76,46 @@ function ShopText.buyQuestion(item: Catalogue.Item, price: number): string
 	return `Buy {item.name} for {HudText.number(price)} coins?`
 end
 
--- How a player gets an item they do not own yet, for its card in the Locker. A title shows how far they are.
-function ShopText.howToGet(item: Catalogue.Item, numbers: Cosmetics.Milestones): string
+-- Where a Battle Pass item is: on a tier of the current season's pass (`season`), or in an earlier season's.
+local function passTier(id: string, season: number): string
+	local track, tier = Seasons.find(season, id)
+	if track ~= nil and tier ~= nil then
+		return if track == "Premium" then `Battle Pass tier {tier} (Premium)` else `Battle Pass tier {tier} (free)`
+	end
+	for earlier = season - 1, 1, -1 do
+		if Seasons.find(earlier, id) ~= nil then
+			return "From an earlier Battle Pass season"
+		end
+	end
+	return "From the Battle Pass"
+end
+
+-- How a player gets an item they do not own yet, for its card in the Locker: a Battle Pass item says its tier in the
+-- current season (`season`), and a milestone title shows how far they are.
+function ShopText.howToGet(item: Catalogue.Item, numbers: Cosmetics.Milestones, season: number): string
 	local title = item.title
 	if item.source == "Shop" then
 		return "Sold in the shop"
 	elseif item.source == "Pass" then
-		return "From the Battle Pass"
+		return passTier(item.id, season)
 	elseif item.source == "Robux" then
 		return "Robux exclusive"
 	elseif item.source == "Milestone" and title ~= nil then
-		local count = HudText.number(title.count)
-		local have = if title.stat == "wins" then numbers.wins else numbers.knockOffs
-		local progress = `({HudText.number(math.min(have, title.count))}/{count})`
+		local goal = title.count
+		local have = Cosmetics.reached(title, numbers)
+		if goal == nil or have == nil then
+			return ""
+		end
+		local count = HudText.number(goal)
+		local progress = `({HudText.number(math.min(have, goal))}/{count})`
 		if title.stat == "wins" then
 			return `Win {count} matches {progress}`
+		elseif title.stat == "knockOffs" then
+			return `Knock off {count} players {progress}`
+		elseif goal == 1 then
+			return `Finish every weekly quest in a week {progress}`
 		end
-		return `Knock off {count} players {progress}`
+		return `Finish every weekly quest in {count} weeks {progress}`
 	end
 	return ""
 end

@@ -4,13 +4,14 @@
 -- id: the week it is for and their wins in that week, in one whole number (week × 100000 + wins). The store then sorts
 -- this week's players by their wins, and a new week starts empty without anything being deleted. Plain arithmetic, so
 -- every rule can be tested.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local HudText = require(ReplicatedStorage.Shared.Game.HudText)
+
 local WeeklyWins = {}
 
 -- One more than the most wins a score can hold in a week.
 WeeklyWins.PER_WEEK = 100000
-
-local SECONDS_PER_DAY = 24 * 60 * 60
-local SECONDS_PER_HOUR = 60 * 60
 
 -- A row of the board: a player and their wins this week.
 export type Row = {
@@ -70,16 +71,7 @@ end
 
 -- The line under the board's title: how long until the new week starts (Monday 00:00 UTC).
 function WeeklyWins.resetText(secondsLeft: number): string
-	local left = if secondsLeft == secondsLeft then math.max(0, math.floor(secondsLeft)) else 0
-	local days = left // SECONDS_PER_DAY
-	local hours = (left % SECONDS_PER_DAY) // SECONDS_PER_HOUR
-	local minutes = (left % SECONDS_PER_HOUR) // 60
-	if days > 0 then
-		return `New week in {days}d {hours}h`
-	elseif hours > 0 then
-		return `New week in {hours}h {minutes}m`
-	end
-	return `New week in {math.max(1, minutes)}m`
+	return `New week in {HudText.timeLeft(secondsLeft)}`
 end
 
 return WeeklyWins

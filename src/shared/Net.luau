@@ -8,12 +8,21 @@ local Catalogue = require(script.Parent.Game.Catalogue)
 local Feed = require(script.Parent.Game.Feed)
 local Payout = require(script.Parent.Game.Payout)
 local PlayerProfile = require(script.Parent.Game.PlayerProfile)
+local RewardNotes = require(script.Parent.Game.RewardNotes)
 local Remo = require(ReplicatedStorage.Packages.Remo)
 local t = require(ReplicatedStorage.Packages.t)
 
 -- One update of the game state, as CharmSync sends it: everything at once ("init"), or only what changed ("patch").
 -- (Described here instead of borrowed from CharmSync, so this file does not load that package, which the tests cannot.)
 export type SyncPayload = { type: "init", data: { [string]: any } } | { type: "patch", data: { [string]: any } }
+
+-- What the server answers when a screen asks to open a box: what happened (Opened, NoBox, InMatch, TooFast or
+-- NotReady), the item that was in it ("" if none), and the coins it turned into if the player already had it.
+export type BoxAnswer = {
+	result: string,
+	item: string,
+	coins: number,
+}
 
 type NetMap = {
 	-- Screen -> server: "I am ready, start sending me the game state."
@@ -56,6 +65,13 @@ type NetMap = {
 	equipItem: Remo.AsyncRemote<(Catalogue.Category, string), (string)>,
 	-- Screen -> server: "I looked at this category in the Locker", so nothing in it is new any more.
 	markSeen: Remo.ClientToServer<Catalogue.Category>,
+	-- Server -> one screen: rewards the player just got on top of a match's payout (quests, the weekly box, Battle Pass
+	-- tiers and their rewards, titles), for the pop-ups in the lobby. They are already the player's.
+	rewards: Remo.ServerToClient<{ RewardNotes.Note }>,
+	-- Screen -> server: "open one of my boxes". The server draws what is in it (see Boxes).
+	openBox: Remo.AsyncRemote<(), (BoxAnswer)>,
+	-- Screen -> server: "I looked at the Battle Pass", so its button's dot goes away.
+	passSeen: Remo.ClientToServer<>,
 }
 
 -- The longest item id a screen may send. Every id in the catalogue is far shorter.
@@ -108,6 +124,16 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	buyItem = Remo.remote(isItemId).returns(t.string),
 	equipItem = Remo.remote(isCategory, isItemId).returns(t.string),
 	markSeen = Remo.remote(isCategory),
+	rewards = Remo.remote(t.array(t.interface({
+		kind = t.literal("Quest", "QuestSet", "Tier", "PassItem", "PassCoins", "Title"),
+		id = t.string,
+		count = t.number,
+		coins = t.number,
+		xp = t.number,
+		premium = t.boolean,
+	}))),
+	openBox = Remo.remote().returns(t.interface({ result = t.string, item = t.string, coins = t.number })),
+	passSeen = Remo.remote(),
 })
 
 return Net

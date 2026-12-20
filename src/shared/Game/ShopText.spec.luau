@@ -48,13 +48,23 @@ describe("ShopText", function()
 	end)
 
 	it("tells how to get an item, and how far the player is with a title", function()
-		local numbers = { wins = 3, knockOffs = 700 }
-		expect(ShopText.howToGet(item("glove_ocean"), numbers)).toBe("Sold in the shop")
-		expect(ShopText.howToGet(item("glove_lava"), numbers)).toBe("From the Battle Pass")
-		expect(ShopText.howToGet(item("glove_galaxy"), numbers)).toBe("Robux exclusive")
-		expect(ShopText.howToGet(item("title_wins10"), numbers)).toBe("Win 10 matches (3/10)")
-		expect(ShopText.howToGet(item("title_ko2000"), numbers)).toBe("Knock off 2,000 players (700/2,000)")
-		expect(ShopText.howToGet(item("title_ko500"), numbers)).toBe("Knock off 500 players (500/500)")
-		expect(ShopText.howToGet(item("glove_classic"), numbers)).toBe("")
+		local numbers = { wins = 3, knockOffs = 700, questSets = 2 }
+		local function howToGet(id: string, season: number?): string
+			return ShopText.howToGet(item(id), numbers, season or 1)
+		end
+		expect(howToGet("glove_ocean")).toBe("Sold in the shop")
+		expect(howToGet("glove_galaxy")).toBe("Robux exclusive")
+		expect(howToGet("title_wins10")).toBe("Win 10 matches (3/10)")
+		expect(howToGet("title_ko2000")).toBe("Knock off 2,000 players (700/2,000)")
+		expect(howToGet("title_ko500")).toBe("Knock off 500 players (500/500)")
+		expect(howToGet("title_quests1")).toBe("Finish every weekly quest in a week (1/1)")
+		expect(howToGet("title_quests5")).toBe("Finish every weekly quest in 5 weeks (2/5)")
+		expect(howToGet("glove_classic")).toBe("")
+		-- A Battle Pass item says where it is in this season's pass.
+		expect(howToGet("glove_lava")).toBe("Battle Pass tier 15 (Premium)")
+		expect(howToGet("glove_coconut")).toBe("Battle Pass tier 5 (free)")
+		expect(howToGet("title_beach")).toBe("Battle Pass tier 8 (free)")
+		expect(howToGet("glove_lava", 2)).toBe("From an earlier Battle Pass season")
+		expect(howToGet("glove_lava", 0)).toBe("From the Battle Pass")
 	end)
 end)
