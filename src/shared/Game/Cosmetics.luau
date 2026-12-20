@@ -221,6 +221,30 @@ function Cosmetics.featured(week: number, count: number): { Catalogue.Item }
 	return picked
 end
 
+-- The name of the player attribute that says what they wear in a slot.
+function Cosmetics.attribute(category: Catalogue.Category): string
+	return ATTRIBUTES[category]
+end
+
+-- What a player wears in a slot, as the attributes on them say (see CosmeticsService). A body that is not a player's
+-- (a test fighter, the training dummy), or a player whose data has not loaded yet, wears the free default.
+function Cosmetics.wornBy(player: Instance?, category: Catalogue.Category): string
+	local value = if player ~= nil then player:GetAttribute(ATTRIBUTES[category]) else nil
+	return if typeof(value) == "string" then value else Catalogue.default(category)
+end
+
+-- The word a comic text set shows for a hit, by the damage the victim has after it (Config.effects): with 33% a punch,
+-- the light word for the 1st punch, the medium one for the 2nd and the heavy one from the 3rd.
+function Cosmetics.comicWord(look: Catalogue.ComicLook, damageAfter: number): string
+	local effects = Config.effects
+	if damageAfter >= effects.comicHeavyFrom then
+		return look.heavy
+	elseif damageAfter >= effects.comicMediumFrom then
+		return look.medium
+	end
+	return look.light
+end
+
 -- Whether buying this asks "Sure?" first.
 function Cosmetics.needsConfirm(price: number): boolean
 	return price >= Config.shop.confirmFromPrice

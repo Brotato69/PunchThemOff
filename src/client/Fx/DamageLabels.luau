@@ -2,12 +2,15 @@
 
 -- Shows every fighter's damage percentage over their head, in the comic headline letters: it turns from white to
 -- yellow, orange and red as the punches add up (see DamageTag), and pops bigger for a moment each time it goes up.
+-- Above it stands the title the player wears, in its rarity's colour, so everyone sees it in a match.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local DamageTag = require(ReplicatedStorage.Shared.Game.DamageTag)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
@@ -22,9 +25,31 @@ local DamageLabels = {}
 -- When the damage goes up, the number starts this much bigger and shrinks back in this many seconds.
 local POP_SCALE = 1.6
 local POP_SECONDS = 0.35
+-- The label's size in studs: the damage, and the title line above it.
+local DAMAGE_SIZE = Vector2.new(4, 1.4)
+local TITLE_SIZE = Vector2.new(6, 0.75)
+-- How high the middle of the damage stands above the head's middle, in studs.
+local DAMAGE_HEIGHT = 2.6
 
--- One label over `head`, showing the damage kept under `id`.
-local function label(store: MatchStore.MatchStore, id: string, head: BasePart): BillboardGui
+-- The title a player wears (nil for none, or a body that is not a player's), following every change.
+local function titleOf(owner: Player?): () -> Catalogue.Item?
+	local worn = Vide.source(Cosmetics.wornBy(owner, "Title"))
+	if owner ~= nil then
+		local changed = owner:GetAttributeChangedSignal(Cosmetics.attribute("Title")):Connect(function()
+			worn(Cosmetics.wornBy(owner, "Title"))
+		end)
+		Vide.cleanup(function()
+			changed:Disconnect()
+		end)
+	end
+	return Vide.derive(function(): Catalogue.Item?
+		local item = Catalogue.item(worn())
+		return if item ~= nil and item.title ~= nil then item else nil
+	end)
+end
+
+-- One label over `head`, showing the damage kept under `id`, and the title of the player `owner` (if it is a player's).
+local function label(store: MatchStore.MatchStore, id: string, head: BasePart, owner: Player?): BillboardGui
 	local damages = VideCharm.useAtom(store.damages)
 	local damage = Vide.derive(function(): number
 		return math.floor(damages()[id] or 0)
@@ -41,17 +66,45 @@ local function label(store: MatchStore.MatchStore, id: string, head: BasePart): 
 		end
 		shown = now
 	end)
+	local title = titleOf(owner)
+	local width = math.max(DAMAGE_SIZE.X, TITLE_SIZE.X)
+	local height = DAMAGE_SIZE.Y + TITLE_SIZE.Y
 	return create("BillboardGui")({
 		Name = "DamageLabel",
 		Adornee = head,
 		AlwaysOnTop = false,
-		Size = UDim2.fromScale(4, 1.4),
-		StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0),
+		Size = UDim2.fromScale(width, height),
+		-- Placed so the damage stays where it always was, with the title line on top.
+		StudsOffsetWorldSpace = Vector3.new(0, DAMAGE_HEIGHT - DAMAGE_SIZE.Y / 2 + height / 2, 0),
 		LightInfluence = 0,
 		MaxDistance = 150,
 		ResetOnSpawn = false,
 		create("TextLabel")({
-			Size = UDim2.fromScale(1, 1),
+			Name = "Title",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			Size = UDim2.fromScale(TITLE_SIZE.X / width, TITLE_SIZE.Y / height),
+			BackgroundTransparency = 1,
+			Visible = function(): boolean
+				return title() ~= nil
+			end,
+			Text = function(): string
+				local item = title()
+				return if item ~= nil and item.title ~= nil then item.title.text else ""
+			end,
+			TextColor3 = function(): Color3
+				local item = title()
+				return if item ~= nil then Catalogue.rarityColor(item.rarity) else Style.WHITE
+			end,
+			TextScaled = true,
+			FontFace = Style.FONT,
+			create("UIStroke")({ Color = Style.OUTLINE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }),
+		}),
+		create("TextLabel")({
+			Name = "Damage",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(0.5, 1),
+			Size = UDim2.fromScale(DAMAGE_SIZE.X / width, DAMAGE_SIZE.Y / height),
 			BackgroundTransparency = 1,
 			Text = function(): string
 				return `{damage()}%`
@@ -81,7 +134,7 @@ function DamageLabels.start(store: MatchStore.MatchStore)
 		end
 	end
 
-	local function show(body: Model, id: string)
+	local function show(body: Model, id: string, owner: Player?)
 		hide(body)
 		task.spawn(function()
 			local found: Instance? = body:WaitForChild("Head", 10)
@@ -90,7 +143,7 @@ function DamageLabels.start(store: MatchStore.MatchStore)
 			end
 			local head: BasePart = found
 			shown[body] = Vide.mount(function()
-				return label(store, id, head)
+				return label(store, id, head, owner)
 			end, playerGui)
 			body.AncestryChanged:Connect(function()
 				if not body:IsDescendantOf(game) then
@@ -103,10 +156,10 @@ function DamageLabels.start(store: MatchStore.MatchStore)
 	local function watchPlayer(player: Player)
 		local id = tostring(player.UserId)
 		player.CharacterAdded:Connect(function(character: Model)
-			show(character, id)
+			show(character, id, player)
 		end)
 		if player.Character ~= nil then
-			show(player.Character, id)
+			show(player.Character, id, player)
 		end
 	end
 

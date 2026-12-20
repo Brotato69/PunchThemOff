@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalogue = require(script.Parent.Catalogue)
 local Cosmetics = require(script.Parent.Cosmetics)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 
@@ -182,5 +183,28 @@ describe("Cosmetics", function()
 		expect(Cosmetics.needsConfirm(600)).toBe(false)
 		expect(Cosmetics.needsConfirm(1500)).toBe(true)
 		expect(Cosmetics.needsConfirm(4000)).toBe(true)
+	end)
+
+	it("reads what a player wears from the attributes on them, and the default for anyone else", function()
+		local player = Instance.new("Folder")
+		expect(Cosmetics.wornBy(player, "Glove")).toBe("glove_classic")
+		expect(Cosmetics.wornBy(player, "ComicText")).toBe("")
+		player:SetAttribute(Cosmetics.attribute("Glove"), "glove_lava")
+		player:SetAttribute(Cosmetics.attribute("ComicText"), "text_bonk")
+		expect(Cosmetics.wornBy(player, "Glove")).toBe("glove_lava")
+		expect(Cosmetics.wornBy(player, "ComicText")).toBe("text_bonk")
+		-- A test fighter or the training dummy has no player.
+		expect(Cosmetics.wornBy(nil, "Splash")).toBe("splash_classic")
+		player:Destroy()
+	end)
+
+	it("shows a comic text set's light, medium and heavy word for the 1st, 2nd and 3rd punch", function()
+		local look = Catalogue.comicLook("text_classic")
+		assert(look ~= nil, "text_classic is a comic text set")
+		expect(Cosmetics.comicWord(look, 0)).toBe("POW!")
+		expect(Cosmetics.comicWord(look, 33)).toBe("POW!")
+		expect(Cosmetics.comicWord(look, 66)).toBe("BAM!")
+		expect(Cosmetics.comicWord(look, 99)).toBe("WHAM!")
+		expect(Cosmetics.comicWord(look, 140)).toBe("WHAM!")
 	end)
 end)

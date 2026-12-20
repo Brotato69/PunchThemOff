@@ -5,15 +5,18 @@
 -- hit. A bigger hit gets a bigger burst and a louder thud (see ImpactRules). The player who was hit feels it on their
 -- camera, and the one who punched feels a little of it (CameraShake).
 --
--- The burst has no word yet: in the design the comic text ("POW!") is a cosmetic whose slot starts empty, so it comes
--- with the comic text sets of stage 8 (the locker and shop). `burst` can already draw one.
+-- The burst and the ring are drawn in the hit effect the puncher wears, and the word on the burst comes from their
+-- comic text set: its light, medium or heavy word by the damage after the hit. That slot starts empty, so a puncher
+-- without a set shows no word (see Catalogue).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local ImpactRules = require(ReplicatedStorage.Shared.Game.ImpactRules)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
@@ -23,11 +26,6 @@ local CameraShake = require(script.Parent.CameraShake)
 
 local HitEffects = {}
 
-local BURST_FILL = Color3.fromRGB(255, 214, 40)
-local BURST_CORE = Color3.fromRGB(255, 140, 30)
-local WORD_COLOR = Color3.fromRGB(235, 40, 40)
-local RING_COLOR = Color3.fromRGB(255, 244, 214)
-local SPARK_COLOR = Color3.fromRGB(255, 226, 120)
 local RING_TEXTURE = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 -- The sparks: how many, how fast they fly and how long they last (for a hit of size 1.0).
@@ -35,6 +33,19 @@ local SPARKS = 8
 local SPARK_SPEED = NumberRange.new(18, 28)
 local SPARK_SECONDS = NumberRange.new(0.2, 0.35)
 local SPARK_STUDS = 0.9
+-- The extra glitter of the flashier hit effects: how many pieces, how fast they fly and how long they last.
+local GLITTER = 14
+local GLITTER_SPEED = NumberRange.new(6, 14)
+local GLITTER_SECONDS = NumberRange.new(0.5, 0.9)
+local GLITTER_STUDS = 0.55
+-- The colours a rainbow hit effect runs through.
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 70)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 50)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 230, 100)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 160, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+})
 -- The burst is drawn tilted by up to this many degrees either way, and the word by a little less, so no two look alike.
 local BURST_TILT = 20
 local WORD_TILT = 12
@@ -53,9 +64,17 @@ local function square(size: number, rotation: number, color: Color3, zIndex: num
 	return frame
 end
 
--- The comic burst: an eight-pointed star (two squares, one turned) with a dark edge and an orange middle, and the word
--- on top if there is one. It pops up, stays a moment and shrinks away.
-local function burst(place: Attachment, scale: number, word: string?, random: Random)
+-- The comic burst: a star made of turned squares (two for eight points, more for more) with an edge, a fill and a
+-- middle in the hit effect's colours, and the comic word on top if there is one. It pops up, stays a moment and shrinks
+-- away.
+local function burst(
+	place: Attachment,
+	scale: number,
+	look: Catalogue.HitLook,
+	word: string?,
+	comic: Catalogue.ComicLook?,
+	random: Random
+)
 	local settings = Config.effects
 	local studs = settings.burstStuds * scale
 	local gui = Instance.new("BillboardGui")
@@ -77,13 +96,18 @@ local function burst(place: Attachment, scale: number, word: string?, random: Ra
 	local pop = Instance.new("UIScale")
 	pop.Scale = 0.2
 	pop.Parent = star
-	for _, rotation in { 0, 45 } do
-		square(0.72, rotation, Style.OUTLINE, 1).Parent = star
-		square(0.62, rotation, BURST_FILL, 2).Parent = star
-		square(0.34, rotation + 22.5, BURST_CORE, 3).Parent = star
+	local squares = math.max(2, math.floor(look.points / 4))
+	local step = 90 / squares
+	for index = 0, squares - 1 do
+		local rotation = index * step
+		-- A rainbow star has a different colour on every square.
+		local fill = if look.rainbow then Color3.fromHSV(index / squares, 0.75, 1) else look.fill
+		square(0.72, rotation, look.edge, 1).Parent = star
+		square(0.62, rotation, fill, 2).Parent = star
+		square(0.34, rotation + step / 2, look.core, 3).Parent = star
 	end
 
-	if word ~= nil then
+	if word ~= nil and comic ~= nil then
 		local label = Instance.new("TextLabel")
 		label.Name = "Word"
 		label.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -93,11 +117,11 @@ local function burst(place: Attachment, scale: number, word: string?, random: Ra
 		label.BackgroundTransparency = 1
 		label.FontFace = Style.COMIC
 		label.Text = string.upper(word)
-		label.TextColor3 = WORD_COLOR
+		label.TextColor3 = comic.color
 		label.TextScaled = true
 		label.ZIndex = 4
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = Style.OUTLINE
+		stroke.Color = comic.outline
 		stroke.Thickness = 3
 		stroke.Parent = label
 		label.Parent = star
@@ -120,13 +144,15 @@ local function burst(place: Attachment, scale: number, word: string?, random: Ra
 	end)
 end
 
--- The ring that spreads out from the hit (always facing the camera), and the sparks that fly off it.
-local function ring(place: Attachment, scale: number)
+-- The ring that spreads out from the hit (always facing the camera), the sparks that fly off it, and the glitter of the
+-- flashier hit effects.
+local function ring(place: Attachment, scale: number, look: Catalogue.HitLook)
 	local settings = Config.effects
+	local sparkColors = if look.rainbow then RAINBOW else ColorSequence.new(look.sparks)
 	local wave = Instance.new("ParticleEmitter")
 	wave.Name = "HitRing"
 	wave.Texture = RING_TEXTURE
-	wave.Color = ColorSequence.new(RING_COLOR)
+	wave.Color = ColorSequence.new(look.ring)
 	wave.LightEmission = 0.6
 	wave.Rate = 0
 	wave.Speed = NumberRange.new(0)
@@ -146,7 +172,7 @@ local function ring(place: Attachment, scale: number)
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Name = "HitSparks"
 	sparks.Texture = SPARK_TEXTURE
-	sparks.Color = ColorSequence.new(SPARK_COLOR)
+	sparks.Color = sparkColors
 	sparks.LightEmission = 1
 	sparks.Rate = 0
 	sparks.Speed = NumberRange.new(SPARK_SPEED.Min * scale, SPARK_SPEED.Max * scale)
@@ -159,6 +185,27 @@ local function ring(place: Attachment, scale: number)
 	})
 	sparks.Parent = place
 	sparks:Emit(SPARKS)
+
+	if look.glitter then
+		local glitter = Instance.new("ParticleEmitter")
+		glitter.Name = "HitGlitter"
+		glitter.Texture = SPARK_TEXTURE
+		glitter.Color = sparkColors
+		glitter.LightEmission = 1
+		glitter.Rate = 0
+		glitter.Speed = NumberRange.new(GLITTER_SPEED.Min * scale, GLITTER_SPEED.Max * scale)
+		glitter.SpreadAngle = Vector2.new(180, 180)
+		glitter.Drag = 2
+		glitter.Acceleration = Vector3.new(0, -12, 0)
+		glitter.Lifetime = GLITTER_SECONDS
+		glitter.RotSpeed = NumberRange.new(-180, 180)
+		glitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, GLITTER_STUDS * scale),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		glitter.Parent = place
+		glitter:Emit(GLITTER)
+	end
 end
 
 -- The body that was hit flashes white for a moment.
@@ -199,16 +246,23 @@ function HitEffects.start(shakeOn: () -> boolean)
 		local scale = ImpactRules.drawScale(size)
 		local point = impactPoint(attacker, position)
 
+		-- Drawn in what the puncher wears (a test fighter wears the defaults).
+		local puncher = Players:GetPlayerByUserId(attacker)
+		local look = Catalogue.hitLook(Cosmetics.wornBy(puncher, "HitEffect"))
+		local comic = Catalogue.comicLook(Cosmetics.wornBy(puncher, "ComicText"))
+		local word = if comic ~= nil then Cosmetics.comicWord(comic, damageAfter) else nil
+
 		local place = Instance.new("Attachment")
 		place.Name = "HitEffect"
 		place.Parent = Workspace.Terrain
 		place.WorldPosition = point
-		burst(place, scale, nil, random)
-		ring(place, scale)
+		burst(place, scale, look, word, comic, random)
+		ring(place, scale, look)
 		local lasts = math.max(
 			effects.burstInSeconds + effects.burstHoldSeconds + effects.burstOutSeconds,
 			effects.ringSeconds,
-			SPARK_SECONDS.Max
+			SPARK_SECONDS.Max,
+			if look.glitter then GLITTER_SECONDS.Max else 0
 		)
 		task.delay(lasts + 0.1, function()
 			place:Destroy()

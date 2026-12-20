@@ -1,10 +1,11 @@
 --!strict
 
 -- A big splash when someone lands in the water: drops flying up, a burst of spray, a patch of foam spreading on the
--- surface, and the splash sound. Every screen watches every body (players and dummies) and splashes the moment its
--- feet go below the water's surface, using the same rule the server uses to put a player out (WaterRules), so the
--- splash comes when the fall counts. A body bobbing at the surface splashes at most once in a while
--- (Config.effects.splashCooldown). Only the look happens here: the server alone decides who is out.
+-- surface, and the splash sound, in the splash effect of the player who fell in (dummies and test fighters have the
+-- default one). Every screen watches every body (players and dummies) and splashes the moment its feet go below the
+-- water's surface, using the same rule the server uses to put a player out (WaterRules), so the splash comes when the
+-- fall counts. A body bobbing at the surface splashes at most once in a while (Config.effects.splashCooldown). Only
+-- the look happens here: the server alone decides who is out.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +13,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local WaterRules = require(ReplicatedStorage.Shared.Game.WaterRules)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
@@ -20,9 +23,7 @@ local Sfx = require(script.Parent.Parent.Audio.Sfx)
 local Splashes = {}
 
 local DROP_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
-local WATER_WHITE = Color3.fromRGB(235, 248, 255)
-local WATER_BLUE = Color3.fromRGB(150, 210, 245)
-local FOAM_COLOR = Color3.fromRGB(240, 250, 255)
+local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 -- The spray: how many puffs, how fast they rise and how wide they grow.
 local SPRAY_PUFFS = 8
 local SPRAY_SPEED = NumberRange.new(2, 6)
@@ -32,6 +33,10 @@ local DROP_STUDS = 1.1
 -- How see-through the foam is when it appears (it fades to nothing), and how thick it is.
 local FOAM_START_TRANSPARENCY = 0.15
 local FOAM_THICKNESS = 0.2
+-- The sparkles of the flashier splash effects: how many, how fast they rise and how big they start.
+local SPARKLES = 24
+local SPARKLE_SPEED = NumberRange.new(4, 12)
+local SPARKLE_STUDS = 0.9
 
 local function emitter(place: Attachment, name: string): ParticleEmitter
 	local made = Instance.new("ParticleEmitter")
@@ -43,8 +48,8 @@ local function emitter(place: Attachment, name: string): ParticleEmitter
 	return made
 end
 
--- The splash at a point on the water's surface.
-local function splash(at: Vector3)
+-- The splash at a point on the water's surface, in this splash effect.
+local function splash(at: Vector3, look: Catalogue.SplashLook)
 	local settings = Config.effects
 	local place = Instance.new("Attachment")
 	place.Name = "Splash"
@@ -53,7 +58,7 @@ local function splash(at: Vector3)
 
 	-- Drops thrown up and out, falling back down.
 	local drops = emitter(place, "Drops")
-	drops.Color = ColorSequence.new(WATER_WHITE, WATER_BLUE)
+	drops.Color = ColorSequence.new(look.drops, look.dropsFade)
 	local upSpeed = math.sqrt(2 * Workspace.Gravity * settings.splashHeight)
 	drops.Speed = NumberRange.new(upSpeed * 0.6, upSpeed)
 	drops.SpreadAngle = Vector2.new(25, 25)
@@ -71,9 +76,9 @@ local function splash(at: Vector3)
 	})
 	drops:Emit(settings.splashDrops)
 
-	-- A burst of white spray at the surface.
+	-- A burst of spray at the surface.
 	local spray = emitter(place, "Spray")
-	spray.Color = ColorSequence.new(WATER_WHITE)
+	spray.Color = ColorSequence.new(look.spray)
 	spray.Speed = SPRAY_SPEED
 	spray.SpreadAngle = Vector2.new(80, 80)
 	spray.EmissionDirection = Enum.NormalId.Top
@@ -88,6 +93,25 @@ local function splash(at: Vector3)
 	})
 	spray:Emit(SPRAY_PUFFS)
 
+	if look.sparkles ~= nil then
+		local sparkles = emitter(place, "Sparkles")
+		sparkles.Texture = SPARKLE_TEXTURE
+		sparkles.Color = ColorSequence.new(look.sparkles)
+		sparkles.LightEmission = 1
+		sparkles.LightInfluence = 0
+		sparkles.Speed = SPARKLE_SPEED
+		sparkles.SpreadAngle = Vector2.new(40, 40)
+		sparkles.EmissionDirection = Enum.NormalId.Top
+		sparkles.Acceleration = Vector3.new(0, -Workspace.Gravity * 0.25, 0)
+		sparkles.Lifetime = NumberRange.new(settings.splashSeconds * 0.5, settings.splashSeconds)
+		sparkles.RotSpeed = NumberRange.new(-120, 120)
+		sparkles.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, SPARKLE_STUDS),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkles:Emit(SPARKLES)
+	end
+
 	-- Foam spreading out on the surface (a flat disc lying on the water).
 	local foam = Instance.new("Part")
 	foam.Name = "SplashFoam"
@@ -98,7 +122,7 @@ local function splash(at: Vector3)
 	foam.CanTouch = false
 	foam.CastShadow = false
 	foam.Material = Enum.Material.SmoothPlastic
-	foam.Color = FOAM_COLOR
+	foam.Color = look.foam
 	foam.Transparency = FOAM_START_TRANSPARENCY
 	foam.Size = Vector3.new(FOAM_THICKNESS, 2, 2)
 	-- A cylinder lies on its side, so it is turned to lie flat on the water.
@@ -168,7 +192,8 @@ function Splashes.start()
 				local last = lastSplash[body]
 				if last == nil or now - last >= Config.effects.splashCooldown then
 					lastSplash[body] = now
-					splash(Vector3.new(root.X, waterTop, root.Z))
+					local look = Catalogue.splashLook(Cosmetics.wornBy(Players:GetPlayerFromCharacter(body), "Splash"))
+					splash(Vector3.new(root.X, waterTop, root.Z), look)
 				end
 			end
 		end
