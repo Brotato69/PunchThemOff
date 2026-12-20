@@ -3,6 +3,8 @@
 -- A player's saved data, and the rules for changing it (as in Bombastic). Plain tables and numbers, so every rule can
 -- be tested. The server (PlayerData) loads and saves it with ProfileStore; the player's own screen gets a copy of what
 -- it may show (`view`).
+local Cosmetics = require(script.Parent.Cosmetics)
+
 local PlayerProfile = {}
 
 export type Data = {
@@ -28,6 +30,8 @@ export type Data = {
 	screenShake: boolean,
 	music: boolean,
 	soundEffects: boolean,
+	-- The cosmetics they own and wear, and which of them are new to them (stage 8, see Cosmetics).
+	locker: Cosmetics.Locker,
 }
 
 -- What the player's own screen sees of their data.
@@ -42,6 +46,7 @@ export type View = {
 	screenShake: boolean,
 	music: boolean,
 	soundEffects: boolean,
+	locker: Cosmetics.Locker,
 }
 
 -- The switches in the settings window, as the screen names them when it asks the server to remember one.
@@ -63,11 +68,12 @@ export type MatchBonuses = {
 	firstOfDay: boolean,
 }
 
--- What a player has after a match was counted.
+-- What a player has after a match was counted, and the titles it earned them.
 export type Totals = {
 	coins: number,
 	xp: number,
 	matchesPlayed: number,
+	newTitles: { string },
 }
 
 local COUNTERS = {
@@ -97,6 +103,7 @@ function PlayerProfile.new(): Data
 		screenShake = true,
 		music = true,
 		soundEffects = true,
+		locker = Cosmetics.newLocker(),
 	}
 end
 
@@ -113,6 +120,22 @@ function PlayerProfile.repair(data: Data)
 		local count = raw[key]
 		raw[key] = if count ~= count or count == math.huge or count < 0 then 0 else math.floor(count)
 	end
+	data.locker = Cosmetics.repair(raw.locker)
+end
+
+-- Gives the player every title whose milestone they have reached (when the data loads, in case a milestone was
+-- lowered since they last played). Returns the new ones.
+function PlayerProfile.unlockTitles(data: Data): { string }
+	return Cosmetics.unlockTitles(data.locker, data)
+end
+
+-- A copy of the locker for the screen: the server changes its own in place, and the copy shows what changed.
+local function copyLocker(locker: Cosmetics.Locker): Cosmetics.Locker
+	return {
+		owned = table.clone(locker.owned),
+		equipped = table.clone(locker.equipped),
+		unseen = table.clone(locker.unseen),
+	}
 end
 
 function PlayerProfile.view(data: Data): View
@@ -127,6 +150,7 @@ function PlayerProfile.view(data: Data): View
 		screenShake = data.screenShake,
 		music = data.music,
 		soundEffects = data.soundEffects,
+		locker = copyLocker(data.locker),
 	}
 end
 
@@ -151,8 +175,8 @@ function PlayerProfile.matchBonuses(data: Data, day: number): MatchBonuses
 	}
 end
 
--- Counts a finished match, with what it paid.
-function PlayerProfile.recordMatch(data: Data, result: MatchResult)
+-- Counts a finished match, with what it paid. Returns the titles it earned (their wins and knock-offs went up).
+function PlayerProfile.recordMatch(data: Data, result: MatchResult): { string }
 	data.matchesPlayed += 1
 	if result.won then
 		data.wins += 1
@@ -161,11 +185,12 @@ function PlayerProfile.recordMatch(data: Data, result: MatchResult)
 	data.coins += whole(result.coins)
 	data.xp += whole(result.xp)
 	data.lastMatchDay = whole(result.day)
+	return PlayerProfile.unlockTitles(data)
 end
 
--- What the player has now, after a match was counted.
-function PlayerProfile.totals(data: Data): Totals
-	return { coins = data.coins, xp = data.xp, matchesPlayed = data.matchesPlayed }
+-- What the player has now, after a match was counted, with the titles it earned them.
+function PlayerProfile.totals(data: Data, newTitles: { string }?): Totals
+	return { coins = data.coins, xp = data.xp, matchesPlayed = data.matchesPlayed, newTitles = newTitles or {} }
 end
 
 -- Pays the coins a round of Punch Park earned on `day`, up to `perDay` coins a day. Returns the coins paid, and whether

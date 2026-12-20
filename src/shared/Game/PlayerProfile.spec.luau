@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Cosmetics = require(script.Parent.Cosmetics)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local PlayerProfile = require(script.Parent.PlayerProfile)
 
@@ -25,6 +26,7 @@ describe("PlayerProfile", function()
 			screenShake = true,
 			music = true,
 			soundEffects = true,
+			locker = Cosmetics.newLocker(),
 		})
 	end)
 
@@ -46,7 +48,22 @@ describe("PlayerProfile", function()
 			screenShake = true,
 			music = true,
 			soundEffects = true,
+			locker = Cosmetics.newLocker(),
 		})
+	end)
+
+	it("keeps the cosmetics a player owns and wears when the data is repaired", function()
+		local data = PlayerProfile.new()
+		data.coins = 200
+		expect(Cosmetics.buy(data, "glove_ocean")).toBe("Bought")
+		expect(Cosmetics.equip(data.locker, "Glove", "glove_ocean")).toBe("Equipped")
+		PlayerProfile.repair(data)
+		expect(data.locker.owned.glove_ocean).toBe(true)
+		expect(data.locker.equipped.Glove).toBe("glove_ocean")
+		-- The screen gets a copy: changing the data afterwards does not change a view it already has.
+		local view = PlayerProfile.view(data)
+		data.locker.equipped.Glove = "glove_classic"
+		expect(view.locker.equipped.Glove).toBe("glove_ocean")
 	end)
 
 	it("keeps switches a player turned off when the data is repaired", function()
@@ -90,10 +107,29 @@ describe("PlayerProfile", function()
 		expect(data.coins).toBe(175)
 		expect(data.xp).toBe(85)
 		expect(data.lastMatchDay).toBe(20808)
-		expect(PlayerProfile.totals(data)).toEqual({ coins = 175, xp = 85, matchesPlayed = 2 })
+		expect(PlayerProfile.totals(data)).toEqual({ coins = 175, xp = 85, matchesPlayed = 2, newTitles = {} })
 		local view = PlayerProfile.view(data)
 		expect(view.coins).toBe(175)
 		expect(view.xp).toBe(85)
+	end)
+
+	it("gives a title when a match takes the player to its milestone, and only once", function()
+		local data = PlayerProfile.new()
+		data.wins = 9
+		expect(PlayerProfile.recordMatch(data, { won = true, knockOffs = 0, coins = 0, xp = 0, day = 1 })).toEqual({
+			"title_wins10",
+		})
+		expect(PlayerProfile.recordMatch(data, { won = true, knockOffs = 0, coins = 0, xp = 0, day = 1 })).toEqual({})
+		expect(data.locker.owned.title_wins10).toBe(true)
+		-- A title is not put on by itself: the player chooses it in the Locker.
+		expect(data.locker.equipped.Title).toBe("")
+	end)
+
+	it("gives titles whose milestone was already reached when the data loads", function()
+		local data = PlayerProfile.new()
+		data.knockOffs = 120
+		expect(PlayerProfile.unlockTitles(data)).toEqual({ "title_ko25", "title_ko100" })
+		expect(PlayerProfile.unlockTitles(data)).toEqual({})
 	end)
 
 	it("pays the first-match bonus once ever, and the first-of-the-day bonus once a day", function()

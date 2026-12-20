@@ -231,6 +231,26 @@ export type FriendSettings = {
 	checkRetrySeconds: number,
 }
 
+-- How many requests a player's screen may send in a quick burst, and how many a second over a longer time.
+export type RequestLimit = {
+	burst: number,
+	perSecond: number,
+}
+
+-- The coin shop and the Locker (stage 8). The items themselves are listed in Game/Catalogue.luau.
+export type ShopSettings = {
+	-- What an item costs in the coin shop, by its rarity.
+	prices: { Common: number, Rare: number, Epic: number, Legendary: number },
+	-- How many shop items the featured row shows. It changes every Monday at 00:00 UTC.
+	featuredCount: number,
+	-- Buying something that costs at least this many coins asks "Sure?" first, so a slip of the finger cannot spend a lot.
+	confirmFromPrice: number,
+	-- How often a screen may ask to buy, to equip, and to mark new items as seen.
+	buyLimit: RequestLimit,
+	equipLimit: RequestLimit,
+	seenLimit: RequestLimit,
+}
+
 -- The weekly wins leaderboard in the lobby: the players who won the most matches this week, in every server. A new
 -- week starts on Monday at 00:00 UTC.
 export type LeaderboardSettings = {
@@ -310,6 +330,10 @@ export type EffectSettings = {
 	splashSeconds: number,
 	-- A body that bobs at the surface splashes at most once in this many seconds.
 	splashCooldown: number,
+	-- A comic text set has a word for a light, a medium and a heavy hit: the hit is medium from this much damage (after
+	-- the hit, in %) and heavy from this much. With 33% a punch, that is the 1st, 2nd and 3rd punch.
+	comicMediumFrom: number,
+	comicHeavyFrom: number,
 }
 
 -- The lines on the screen.
@@ -482,6 +506,15 @@ local friends: FriendSettings = {
 	checkRetrySeconds = 2,
 }
 
+local shop: ShopSettings = {
+	prices = { Common = 200, Rare = 600, Epic = 1500, Legendary = 4000 },
+	featuredCount = 3,
+	confirmFromPrice = 1500,
+	buyLimit = { burst = 3, perSecond = 0.5 },
+	equipLimit = { burst = 6, perSecond = 2 },
+	seenLimit = { burst = 6, perSecond = 2 },
+}
+
 local leaderboard: LeaderboardSettings = {
 	storeName = "WeeklyWins_v1",
 	rows = 10,
@@ -530,6 +563,8 @@ local effects: EffectSettings = {
 	splashDrops = 40,
 	splashSeconds = 1.2,
 	splashCooldown = 2,
+	comicMediumFrom = 50,
+	comicHeavyFrom = 85,
 }
 
 local hud: HudSettings = {
@@ -558,6 +593,7 @@ return {
 	park = park,
 	rewards = rewards,
 	friends = friends,
+	shop = shop,
 	leaderboard = leaderboard,
 	idle = idle,
 	data = data,

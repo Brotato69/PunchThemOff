@@ -72,9 +72,9 @@ local function fieldsOf(fields: { string }?): { [string]: string }?
 	return named
 end
 
--- The player earned coins or XP. `balance` is what they have after it, and `sku` says what for.
-function Analytics.earned(
+local function economy(
 	player: Player,
+	flow: Enum.AnalyticsEconomyFlowType,
 	currency: Currency,
 	amount: number,
 	balance: number,
@@ -84,17 +84,34 @@ function Analytics.earned(
 	if amount <= 0 then
 		return
 	end
-	send(`{player.Name} earned {amount} {currency} ({kind.Name}, {sku}), now {balance}`, function()
-		AnalyticsService:LogEconomyEvent(
-			player,
-			Enum.AnalyticsEconomyFlowType.Source,
-			currency,
-			amount,
-			balance,
-			kind.Name,
-			sku
-		)
+	local verb = if flow == Enum.AnalyticsEconomyFlowType.Source then "earned" else "spent"
+	send(`{player.Name} {verb} {amount} {currency} ({kind.Name}, {sku}), now {balance}`, function()
+		AnalyticsService:LogEconomyEvent(player, flow, currency, amount, balance, kind.Name, sku)
 	end)
+end
+
+-- The player earned coins or XP. `balance` is what they have after it, and `sku` says what for.
+function Analytics.earned(
+	player: Player,
+	currency: Currency,
+	amount: number,
+	balance: number,
+	kind: Enum.AnalyticsEconomyTransactionType,
+	sku: string
+)
+	economy(player, Enum.AnalyticsEconomyFlowType.Source, currency, amount, balance, kind, sku)
+end
+
+-- The player spent coins. `balance` is what they have after it, and `sku` says on what (an item's id).
+function Analytics.spent(
+	player: Player,
+	currency: Currency,
+	amount: number,
+	balance: number,
+	kind: Enum.AnalyticsEconomyTransactionType,
+	sku: string
+)
+	economy(player, Enum.AnalyticsEconomyFlowType.Sink, currency, amount, balance, kind, sku)
 end
 
 -- The player reached a step of the onboarding funnel (see `Analytics.Onboarding`).

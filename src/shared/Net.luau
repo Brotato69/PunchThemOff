@@ -4,6 +4,7 @@
 -- Remo creates the remotes and checks what arrives against the validators given to `remote(...)`.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalogue = require(script.Parent.Game.Catalogue)
 local Feed = require(script.Parent.Game.Feed)
 local Payout = require(script.Parent.Game.Payout)
 local PlayerProfile = require(script.Parent.Game.PlayerProfile)
@@ -47,7 +48,24 @@ type NetMap = {
 	afkNotice: Remo.ServerToClient<>,
 	-- Server -> one screen: your saved data could not be loaded, and you are about to be sent out of the game.
 	dataFailed: Remo.ServerToClient<>,
+	-- Screen -> server: "buy this item (its id) in the coin shop". The answer says what happened: Bought, Owned,
+	-- NotForSale, TooPoor, InMatch, TooFast or NotReady.
+	buyItem: Remo.AsyncRemote<(string), (string)>,
+	-- Screen -> server: "wear this item in this slot" ("" empties the comic text or title slot). The answer: Equipped,
+	-- NotOwned, WrongSlot, InMatch, TooFast or NotReady.
+	equipItem: Remo.AsyncRemote<(Catalogue.Category, string), (string)>,
+	-- Screen -> server: "I looked at this category in the Locker", so nothing in it is new any more.
+	markSeen: Remo.ClientToServer<Catalogue.Category>,
 }
+
+-- The longest item id a screen may send. Every id in the catalogue is far shorter.
+local MAX_ITEM_ID_LENGTH = 40
+
+-- An item id as a screen may send it: a short string ("" for an empty slot).
+local function isItemId(value: unknown): boolean
+	return typeof(value) == "string" and #value <= MAX_ITEM_ID_LENGTH
+end
+local isCategory = t.valueOf(Catalogue.CATEGORIES)
 
 local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	ready = Remo.remote(),
@@ -87,6 +105,9 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	})),
 	afkNotice = Remo.remote(),
 	dataFailed = Remo.remote(),
+	buyItem = Remo.remote(isItemId).returns(t.string),
+	equipItem = Remo.remote(isCategory, isItemId).returns(t.string),
+	markSeen = Remo.remote(isCategory),
 })
 
 return Net

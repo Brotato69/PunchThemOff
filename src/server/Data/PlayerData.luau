@@ -11,14 +11,17 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Charm = require(ReplicatedStorage.Packages.Charm)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
+local DevHooks = require(script.Parent.Parent.DevHooks)
 local PlayerDataApi = require(script.Parent.PlayerDataApi)
 local ProfileLoader = require(script.Parent.ProfileLoader)
 
@@ -95,6 +98,8 @@ function PlayerDataModule.start(): PlayerData
 				-- Tying the save to the player's id lets Roblox find and delete it if the player asks for that.
 				loaded:AddUserId(player.UserId)
 				PlayerProfile.repair(loaded.Data)
+				-- (A title whose milestone was lowered since the player last played is theirs now.)
+				PlayerProfile.unlockTitles(loaded.Data)
 			end,
 			release = function(loaded: Profile)
 				loaded:EndSession()
@@ -201,14 +206,18 @@ function PlayerDataModule.start(): PlayerData
 		if profile == nil then
 			return nil
 		end
-		PlayerProfile.recordMatch(profile.Data, result)
+		local newTitles = PlayerProfile.recordMatch(profile.Data, result)
 		publish(player)
 		local saved = profile.Data
 		Log.info(
 			"Data",
 			`{player.Name}: {saved.matchesPlayed} played, {saved.wins} won, {saved.knockOffs} knock-offs, {saved.coins} coins, {saved.xp} XP`
 		)
-		return PlayerProfile.totals(saved)
+		for _, id in newTitles do
+			local item = Catalogue.item(id)
+			Log.info("Data", `{player.Name} earned the title {if item ~= nil then item.name else id}`)
+		end
+		return PlayerProfile.totals(saved, newTitles)
 	end
 
 	function self.recordParkRound(player: Player, score: number, coins: number): PlayerDataApi.ParkRound?
@@ -242,6 +251,52 @@ function PlayerDataModule.start(): PlayerData
 		return true
 	end
 
+	function self.buy(player: Player, id: string): PlayerDataApi.Purchase?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local saved = profile.Data
+		local before = saved.coins
+		local result: Cosmetics.BuyResult = Cosmetics.buy(saved, id)
+		if result == "Bought" then
+			publish(player)
+			-- Saved straight away, so coins spent are never lost if the server stops before the next save.
+			profile:Save()
+		end
+		local purchase: PlayerDataApi.Purchase =
+			{ result = result, price = before - saved.coins, balance = saved.coins }
+		return purchase
+	end
+
+	function self.equip(player: Player, category: Catalogue.Category, id: string): Cosmetics.EquipResult?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local locker = profile.Data.locker
+		local before = locker.equipped[category]
+		local result: Cosmetics.EquipResult = Cosmetics.equip(locker, category, id)
+		if result == "Equipped" and locker.equipped[category] ~= before then
+			publish(player)
+		end
+		return result
+	end
+
+	function self.markSeen(player: Player, category: Catalogue.Category): boolean
+		local profile = profiles[player]
+		if profile == nil or not Cosmetics.markSeen(profile.Data.locker, category) then
+			return false
+		end
+		publish(player)
+		return true
+	end
+
+	function self.equipped(player: Player): { [string]: string }?
+		local profile = profiles[player]
+		return if profile ~= nil then table.clone(profile.Data.locker.equipped) else nil
+	end
+
 	function self.onLeaving(hook: (player: Player) -> ())
 		table.insert(leavingHooks, hook)
 	end
@@ -252,6 +307,29 @@ function PlayerDataModule.start(): PlayerData
 			profile:EndSession()
 		end
 	end
+
+	-- Studio only: gives a player coins, or an item (as a Battle Pass reward will), to test the shop and the Locker.
+	-- Returns the player's coins, or whether they got the item; nil if their data is not loaded.
+	DevHooks.add("Coins", function(player: Player, coins: number): number?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		profile.Data.coins += math.max(0, math.floor(coins))
+		publish(player)
+		return profile.Data.coins
+	end)
+	DevHooks.add("Grant", function(player: Player, id: string): boolean?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local granted = Cosmetics.grant(profile.Data.locker, id)
+		if granted then
+			publish(player)
+		end
+		return granted
+	end)
 
 	return self
 end

@@ -7,7 +7,8 @@
 -- (which falls away section by section from 25 s), and that player's name shows before everyone goes back to the
 -- lobby, where each fighter sees what the match paid them in coins and XP. New players punch the training dummy in the
 -- lobby as their tutorial, anyone waiting can play Punch Park there, and a board shows who won the most matches this
--- week. In Studio, test fighters join every match, so a match can be played alone.
+-- week. Coins buy cosmetics in the shop, and players choose what they wear in the Locker; everyone sees it. In Studio,
+-- test fighters join every match, so a match can be played alone.
 local Players = game:GetService("Players")
 
 -- Roblox must not give anyone a character by itself: the lobby does, once a player has really arrived (see Spawner).
@@ -49,6 +50,7 @@ local MatchListener = require(script.Parent.Match.MatchListener)
 local MatchService = require(script.Parent.Match.MatchService)
 local PayoutService = require(script.Parent.Match.PayoutService)
 local PunchService = require(script.Parent.Match.PunchService)
+local CosmeticsService = require(script.Parent.Shop.CosmeticsService)
 local FriendBonusService = require(script.Parent.Social.FriendBonusService)
 local Sync = require(script.Parent.Sync)
 
@@ -283,6 +285,16 @@ sync.provide(function(player: Player): { [string]: () -> any }?
 	return if getter ~= nil then { [AfkSwitch.key(player.UserId)] = getter } else nil
 end)
 
+-- The coin shop and the Locker: the server checks every purchase and every change of cosmetics, and puts what each
+-- player wears on them for every screen to see.
+CosmeticsService.start({
+	data = data,
+	inMatch = function(userId: number): boolean
+		return match.isAlive(userId)
+	end,
+	onBought = analytics.bought,
+})
+
 TrainingDummy.start(arena.waterTop, function()
 	knockdowns.resetDamage(TrainingDummy.bodyId)
 end)
@@ -327,4 +339,4 @@ spawner = Spawner.start({
 	end,
 })
 
-Log.info("Main", "Punch Them Off server started (stage 7: data and payouts)")
+Log.info("Main", "Punch Them Off server started (stage 8: locker and shop)")

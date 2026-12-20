@@ -9,6 +9,8 @@
 --   game.ServerStorage.DevHooks.Punch:Invoke(testFighterBody)
 --   game.ServerStorage.DevHooks.Damage:Invoke(body, 66)
 --   game.ServerStorage.DevHooks.Tune:Invoke("knockback", "side", 12)
+--   game.ServerStorage.DevHooks.Coins:Invoke(player, 5000)
+--   game.ServerStorage.DevHooks.Grant:Invoke(player, "glove_lava")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 

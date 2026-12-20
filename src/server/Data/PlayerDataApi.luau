@@ -5,6 +5,8 @@
 -- can be tested with a stand-in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 
 export type PlayerData = {
@@ -30,10 +32,26 @@ export type PlayerData = {
 	-- Turns one of the player's switches from the settings window on or off. Returns whether it changed (false if it
 	-- was already so, or their data is not loaded).
 	setSetting: (player: Player, setting: PlayerProfile.Setting, on: boolean) -> boolean,
+	-- Buys an item in the coin shop for the player (see Cosmetics.buy). Nil if their data is not loaded.
+	buy: (player: Player, id: string) -> Purchase?,
+	-- Puts an item the player owns in its slot, or empties the comic text or title slot with "" (see Cosmetics.equip).
+	-- Nil if their data is not loaded.
+	equip: (player: Player, category: Catalogue.Category, id: string) -> Cosmetics.EquipResult?,
+	-- The player looked at a category in the Locker, so nothing in it is new any more. Returns whether anything changed.
+	markSeen: (player: Player, category: Catalogue.Category) -> boolean,
+	-- What the player wears in each slot (by category), or nil if their data is not loaded.
+	equipped: (player: Player) -> { [string]: string }?,
 	-- Adds something to do with a player who is leaving the game just before their data is saved and put away (for
 	-- example paying them for the match they leave). It runs while their data can still be changed.
 	onLeaving: (hook: (player: Player) -> ()) -> (),
 	stop: () -> (),
+}
+
+-- What buying an item did: the answer, the coins it cost (0 unless it was bought), and the player's coins after it.
+export type Purchase = {
+	result: Cosmetics.BuyResult,
+	price: number,
+	balance: number,
 }
 
 -- What a finished round of Punch Park did to a player's data.

@@ -1,9 +1,9 @@
 --!strict
 
--- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches and Punch Park pay, a new
--- player's first steps (the onboarding funnel), every fighter's match (in it, took part, still there at the end), how
--- long fights last, punches thrown and missed, knock-offs, players leaving a match early, and how many matches players
--- play in a row. It only listens, and never changes the game.
+-- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches and Punch Park pay, the
+-- coins spent in the shop, a new player's first steps (the onboarding funnel), every fighter's match (in it, took part,
+-- still there at the end), how long fights last, punches thrown and missed, knock-offs, players leaving a match early,
+-- and how many matches players play in a row. It only listens, and never changes the game.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +31,8 @@ export type GameAnalytics = MatchListener.Listener & {
 	paid: (player: Player, report: PayoutService.Report) -> (),
 	-- A round of Punch Park paid coins; `balance` is the player's coins after it.
 	parkPaid: (player: Player, coins: number, balance: number) -> (),
+	-- A player bought an item (its id) in the coin shop; `balance` is their coins after it.
+	bought: (player: Player, itemId: string, price: number, balance: number) -> (),
 	stop: () -> (),
 }
 
@@ -236,6 +238,9 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 				Enum.AnalyticsEconomyTransactionType.Gameplay,
 				"PunchPark"
 			)
+		end,
+		bought = function(player: Player, itemId: string, price: number, balance: number)
+			Analytics.spent(player, "Coins", price, balance, Enum.AnalyticsEconomyTransactionType.Shop, itemId)
 		end,
 		stop = function()
 			trove:Destroy()
