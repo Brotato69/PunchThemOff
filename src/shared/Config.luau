@@ -241,7 +241,7 @@ export type RequestLimit = {
 export type ShopSettings = {
 	-- What an item costs in the coin shop, by its rarity.
 	prices: { Common: number, Rare: number, Epic: number, Legendary: number },
-	-- How many shop items the featured row shows. It changes every Monday at 00:00 UTC.
+	-- How many shop items the shop's "This week" tab features. They change every Monday at 00:00 UTC.
 	featuredCount: number,
 	-- Buying something that costs at least this many coins asks "Sure?" first, so a slip of the finger cannot spend a lot.
 	confirmFromPrice: number,

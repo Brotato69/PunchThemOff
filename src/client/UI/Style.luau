@@ -25,6 +25,7 @@ Style.GOLD = Color3.fromRGB(255, 196, 40)
 Style.YELLOW = Color3.fromRGB(255, 226, 70)
 Style.COIN_MIDDLE = Color3.fromRGB(235, 160, 20)
 Style.XP = Color3.fromRGB(120, 200, 255)
+Style.PURPLE = Color3.fromRGB(150, 84, 230)
 
 -- The cartoon shading: full colour at the top, a little darker at the bottom. It works on any background colour. Only
 -- for frames: on a text label or a button it would shade the letters too.
@@ -107,6 +108,31 @@ function Style.coin(size: number, props: { [any]: any }): Instance
 			BackgroundColor3 = Style.COIN_MIDDLE,
 			BorderSizePixel = 0,
 			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
+		})
+	)
+	return create("Frame")(props)
+end
+
+-- The small red dot with a "!" on a button that has something new or affordable behind it (as Bombastic's shop
+-- alerts). Put it in a Style.button's props and set its `Visible`; it sits on the button's top right corner.
+function Style.dot(props: { [any]: any }): Instance
+	props.Name = props.Name or "Dot"
+	props.AnchorPoint = Vector2.new(0.5, 0.5)
+	-- (A Style.button keeps its contents 8 pixels from its sides and 4 from its top.)
+	props.Position = props.Position or UDim2.new(1, 6, 0, -2)
+	props.Size = UDim2.fromOffset(22, 22)
+	props.BackgroundColor3 = Style.RED
+	props.BorderSizePixel = 0
+	table.insert(props, create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }))
+	table.insert(props, create("UIStroke")({ Color = Style.OUTLINE, Thickness = 2 }))
+	table.insert(
+		props,
+		Style.text({
+			Position = UDim2.fromOffset(2, 2),
+			Size = UDim2.new(1, -4, 1, -4),
+			Comic = true,
+			StrokeThickness = 1.5,
+			Text = "!",
 		})
 	)
 	return create("Frame")(props)

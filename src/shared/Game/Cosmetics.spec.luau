@@ -156,6 +156,52 @@ describe("Cosmetics", function()
 		expect(Cosmetics.canAffordSomething(mine)).toBe(true)
 	end)
 
+	it("knows which of the shop's tabs has something the player can afford", function()
+		local mine = wallet(200)
+		expect(Cosmetics.canAffordSomething(mine, "Glove")).toBe(true)
+		expect(Cosmetics.canAffordSomething(mine, "Title")).toBe(false)
+		expect(Cosmetics.buy(mine, "glove_ocean")).toBe("Bought")
+		-- The only Common glove is owned, and the next costs 600; a Common spring costs 200.
+		mine.coins = 599
+		expect(Cosmetics.canAffordSomething(mine, "Glove")).toBe(false)
+		expect(Cosmetics.canAffordSomething(mine, "Spring")).toBe(true)
+	end)
+
+	it("knows when anything in the Locker is new", function()
+		local mine = wallet(200)
+		expect(Cosmetics.anyNew(mine.locker)).toBe(false)
+		expect(Cosmetics.buy(mine, "glove_ocean")).toBe("Bought")
+		expect(Cosmetics.anyNew(mine.locker)).toBe(true)
+		Cosmetics.markSeen(mine.locker, "Glove")
+		expect(Cosmetics.anyNew(mine.locker)).toBe(false)
+		-- An item that is no longer in the catalogue is never shown, so it is never new.
+		mine.locker.unseen.old_item = true
+		expect(Cosmetics.anyNew(mine.locker)).toBe(false)
+	end)
+
+	it("lists what the player owns first in the Locker, each part in the catalogue's order", function()
+		local locker = Cosmetics.newLocker()
+		Cosmetics.grant(locker, "glove_lava")
+		Cosmetics.grant(locker, "glove_ocean")
+		local order: { string } = {}
+		for _, item in Cosmetics.lockerOrder(locker, "Glove") do
+			table.insert(order, item.id)
+		end
+		expect(order).toEqual({
+			"glove_classic",
+			"glove_ocean",
+			"glove_lava",
+			"glove_lime",
+			"glove_coconut",
+			"glove_shark",
+			"glove_gold",
+			"glove_galaxy",
+		})
+		-- Putting something on moves nothing.
+		Cosmetics.equip(locker, "Glove", "glove_lava")
+		expect(Cosmetics.lockerOrder(locker, "Glove")[3].id).toBe("glove_lava")
+	end)
+
 	it("picks the same featured items all week, only from the shop", function()
 		local first = Cosmetics.featured(2972, 3)
 		expect(#first).toBe(3)

@@ -3,16 +3,19 @@
 -- What the player sees on screen in the lobby and during a match, in the comic-book style: the banner at the top (the
 -- countdown, how many players are ready, and how a knocked-off player went out), the "players left" badge during a
 -- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the coin counter
--- (with the friend bonus under it) at the top left, the AFK and Settings buttons on the left, the tutorial prompt, the
--- payout pop-up after a match, the spectating bar with the Back to lobby button, and the messages about AFK and lost
--- data. It only shows the state it is given and never changes the game: its buttons ask the server.
+-- (with the friend bonus under it) at the top left, the Locker, Shop, AFK and Settings buttons on the left (Locker and
+-- Shop with a dot when something is new or affordable) and their windows, the tutorial prompt, the payout pop-up after
+-- a match, the spectating bar with the Back to lobby button, and the messages about AFK and lost data. It only shows
+-- the state it is given and never changes the game: its buttons ask the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local Feed = require(ReplicatedStorage.Shared.Game.Feed)
 local FriendBonus = require(ReplicatedStorage.Shared.Game.FriendBonus)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
@@ -27,8 +30,10 @@ local Settings = require(script.Parent.Parent.Settings)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
 local KillFeed = require(script.Parent.KillFeed)
+local LockerWindow = require(script.Parent.LockerWindow)
 local PayoutPopup = require(script.Parent.PayoutPopup)
 local SettingsWindow = require(script.Parent.SettingsWindow)
+local ShopWindow = require(script.Parent.ShopWindow)
 local Style = require(script.Parent.Style)
 
 local create = Vide.create
@@ -216,7 +221,28 @@ function Hud.mount(
 			end)
 		end))
 
-		local settingsParts = SettingsWindow(settings)
+		-- The menus (Settings, Shop and Locker): one window is open at a time ("" for none).
+		local menu = source("")
+		local function toggle(name: string)
+			menu(if menu() == name then "" else name)
+		end
+		local settingsParts = SettingsWindow(settings, menu)
+		-- The Shop and the Locker open only in the lobby (also while a match runs without the player), once their data
+		-- is there. Their windows close when the player's match starts.
+		local canShop = derive(function(): boolean
+			local now = role()
+			return profile() ~= nil and (now == Role.Lobby or now == Role.Sidelined)
+		end)
+		Vide.effect(function()
+			if not canShop() then
+				local open = Vide.untrack(menu)
+				if open == "Shop" or open == "Locker" then
+					menu("")
+				end
+			end
+		end)
+		-- The shop's open tab: "Picks" (this week's picks) or a category.
+		local shopTab = source(ShopWindow.PICKS)
 
 		-- The coins counter, and whether a friend is in the server (the friend bonus).
 		local coins = derive(function(): number?
@@ -247,8 +273,8 @@ function Hud.mount(
 			return coins() ~= nil and role() ~= Role.Fighting
 		end)
 
-		-- How tall the screen is, following the camera (a phone can be turned, a window resized).
-		local screenHeight = source(0)
+		-- How big the screen is, following the camera (a phone can be turned, a window resized).
+		local screenSize = source(Vector2.zero)
 		local sizeWatch: RBXScriptConnection? = nil
 		local function followCamera()
 			if sizeWatch ~= nil then
@@ -256,9 +282,9 @@ function Hud.mount(
 			end
 			local camera = Workspace.CurrentCamera
 			if camera ~= nil then
-				screenHeight(camera.ViewportSize.Y)
+				screenSize(camera.ViewportSize)
 				sizeWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-					screenHeight(camera.ViewportSize.Y)
+					screenSize(camera.ViewportSize)
 				end)
 			end
 		end
@@ -271,13 +297,21 @@ function Hud.mount(
 			end
 		end)
 		local scale = derive(function(): number
-			return UiScale.forHeight(screenHeight())
+			return UiScale.forHeight(screenSize().Y)
+		end)
+		-- The HUD's drawing area (the screen below Roblox's top bar) in the HUD's own units, for the menu windows.
+		local canvas = source(Vector2.zero)
+		local area = derive(function(): Vector2
+			return canvas() / scale()
 		end)
 
 		return create("ScreenGui")({
 			Name = "Hud",
 			ResetOnSpawn = false,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			Vide.changed("AbsoluteSize", function(size: Vector2)
+				canvas(size)
+			end),
 
 			-- Everything is drawn at the size that suits the screen (see UiScale). The frame is made bigger by as much as the
 			-- scale shrinks it, so after scaling it covers exactly the whole screen.
@@ -433,8 +467,70 @@ function Hud.mount(
 					end,
 				}),
 
+				-- The Locker and the Shop, above the AFK switch.
+				button({
+					Name = "LockerButton",
+					Position = UDim2.new(0, 12, 0.5, -131),
+					Size = UDim2.fromOffset(104, 46),
+					BackgroundColor3 = Style.PURPLE,
+					Text = "Locker",
+					Visible = canShop,
+					Activated = function()
+						toggle("Locker")
+					end,
+					Style.dot({
+						Visible = function(): boolean
+							local view = profile()
+							return view ~= nil and Cosmetics.anyNew(view.locker)
+						end,
+					}),
+				}),
+				button({
+					Name = "ShopButton",
+					Position = UDim2.new(0, 12, 0.5, -77),
+					Size = UDim2.fromOffset(104, 46),
+					BackgroundColor3 = Style.GREEN,
+					Text = "Shop",
+					Visible = canShop,
+					Activated = function()
+						shopTab(ShopWindow.PICKS)
+						toggle("Shop")
+					end,
+					Style.dot({
+						Visible = function(): boolean
+							local view = profile()
+							return view ~= nil and Cosmetics.canAffordSomething(view)
+						end,
+					}),
+				}),
+
 				settingsParts.button,
 				settingsParts.window,
+				ShopWindow.new({
+					profile = profile,
+					visible = function(): boolean
+						return menu() == "Shop" and canShop()
+					end,
+					tab = shopTab,
+					area = area,
+					onClose = function()
+						menu("")
+					end,
+				}),
+				LockerWindow({
+					profile = profile,
+					visible = function(): boolean
+						return menu() == "Locker" and canShop()
+					end,
+					area = area,
+					onClose = function()
+						menu("")
+					end,
+					openShop = function(category: Catalogue.Category)
+						shopTab(category)
+						menu("Shop")
+					end,
+				}),
 
 				-- The tutorial prompt.
 				panel({

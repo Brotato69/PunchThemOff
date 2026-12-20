@@ -2,7 +2,8 @@
 
 -- The settings: a button on the left of the screen opens a window with three switches (screen shake, music and sound
 -- effects), each green "ON" or grey "OFF". A switch works at once and the server saves it for next time. The button
--- only shows once the player's saved switches have arrived, so a switch never shows the wrong way round.
+-- only shows once the player's saved switches have arrived, so a switch never shows the wrong way round. Like the Shop
+-- and the Locker, it is one of the HUD's menus, of which one is open at a time.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
@@ -58,9 +59,11 @@ export type Parts = {
 	window: Instance,
 }
 
--- The button and the window, to put on the screen.
-local function SettingsWindow(settings: Settings.Settings): Parts
-	local open = Vide.source(false)
+-- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none).
+local function SettingsWindow(settings: Settings.Settings, menu: Vide.Source<string>): Parts
+	local function open(): boolean
+		return menu() == "Settings"
+	end
 	local ready = VideCharm.useAtom(settings.ready)
 	local screenShake = VideCharm.useAtom(settings.screenShake)
 	local music = VideCharm.useAtom(settings.music)
@@ -75,7 +78,7 @@ local function SettingsWindow(settings: Settings.Settings): Parts
 		Text = "Settings",
 		Visible = ready,
 		Activated = function()
-			open(not open())
+			menu(if open() then "" else "Settings")
 		end,
 	})
 
@@ -117,7 +120,7 @@ local function SettingsWindow(settings: Settings.Settings): Parts
 			BackgroundColor3 = Style.RED,
 			Text = "Close",
 			Activated = function()
-				open(false)
+				menu("")
 			end,
 		}),
 	})

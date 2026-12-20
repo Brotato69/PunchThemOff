@@ -33,4 +33,26 @@ describe("UiScale", function()
 		expect(UiScale.forHeight(0)).toBe(1)
 		expect(UiScale.forHeight(0 / 0)).toBe(1)
 	end)
+
+	it("gives a menu window its largest size on a big enough screen, below the banner", function()
+		-- A 1080p screen: the HUD is drawn at 1.2, so it has 1600 x 900 of its own units.
+		local size, middle = UiScale.window(Vector2.new(1600, 900), Vector2.new(760, 560))
+		expect(size).toEqual(Vector2.new(760, 560))
+		expect(middle).toBe(80 + 405)
+	end)
+
+	it("lets a menu window go over the banner on a short screen, clear of the buttons on the left", function()
+		-- A small phone held sideways, 667 x 375 pixels, at the smallest scale of 0.7.
+		local area = Vector2.new(667, 375) / 0.7
+		local size, middle = UiScale.window(area, Vector2.new(760, 560))
+		expect(size.X).toBeCloseTo(area.X - 260, 5)
+		expect(size.Y).toBeCloseTo(area.Y - 20, 5)
+		expect(middle - size.Y / 2).toBeCloseTo(10, 5)
+	end)
+
+	it("never gives a menu window a size below nothing", function()
+		-- Narrower than the buttons on both sides, and shorter than the room kept above and below.
+		local size = UiScale.window(Vector2.new(100, 15), Vector2.new(760, 560))
+		expect(size).toEqual(Vector2.new(0, 0))
+	end)
 end)

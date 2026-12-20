@@ -48,8 +48,8 @@ type NetMap = {
 	afkNotice: Remo.ServerToClient<>,
 	-- Server -> one screen: your saved data could not be loaded, and you are about to be sent out of the game.
 	dataFailed: Remo.ServerToClient<>,
-	-- Screen -> server: "buy this item (its id) in the coin shop". The answer says what happened: Bought, Owned,
-	-- NotForSale, TooPoor, InMatch, TooFast or NotReady.
+	-- Screen -> server: "buy this item (its id) in the coin shop". The answer says what happened: Bought (and now worn),
+	-- Owned, NotForSale, TooPoor, InMatch, TooFast or NotReady.
 	buyItem: Remo.AsyncRemote<(string), (string)>,
 	-- Screen -> server: "wear this item in this slot" ("" empties the comic text or title slot). The answer: Equipped,
 	-- NotOwned, WrongSlot, InMatch, TooFast or NotReady.

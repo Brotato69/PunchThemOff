@@ -21,7 +21,7 @@ local ImpactRules = require(ReplicatedStorage.Shared.Game.ImpactRules)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
-local Style = require(script.Parent.Parent.UI.Style)
+local BurstArt = require(script.Parent.Parent.UI.BurstArt)
 local CameraShake = require(script.Parent.CameraShake)
 
 local HitEffects = {}
@@ -49,24 +49,13 @@ local RAINBOW = ColorSequence.new({
 -- The burst is drawn tilted by up to this many degrees either way, and the word by a little less, so no two look alike.
 local BURST_TILT = 20
 local WORD_TILT = 12
+-- How thick the word's outline is, in pixels.
+local WORD_OUTLINE = 3
 -- A burst further away than this is not drawn.
 local BURST_MAX_DISTANCE = 250
 
-local function square(size: number, rotation: number, color: Color3, zIndex: number): Frame
-	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromScale(size, size)
-	frame.Rotation = rotation
-	frame.BackgroundColor3 = color
-	frame.BorderSizePixel = 0
-	frame.ZIndex = zIndex
-	return frame
-end
-
--- The comic burst: a star made of turned squares (two for eight points, more for more) with an edge, a fill and a
--- middle in the hit effect's colours, and the comic word on top if there is one. It pops up, stays a moment and shrinks
--- away.
+-- The comic burst: the hit effect's star (see BurstArt), and the comic word on top if there is one. It pops up, stays a
+-- moment and shrinks away.
 local function burst(
 	place: Attachment,
 	scale: number,
@@ -86,44 +75,15 @@ local function burst(
 	gui.MaxDistance = BURST_MAX_DISTANCE
 	gui.ResetOnSpawn = false
 
-	local star = Instance.new("Frame")
-	star.Name = "Star"
-	star.AnchorPoint = Vector2.new(0.5, 0.5)
-	star.Position = UDim2.fromScale(0.5, 0.5)
-	star.Size = UDim2.fromScale(1, 1)
-	star.BackgroundTransparency = 1
+	local star = BurstArt.star(look)
 	star.Rotation = random:NextNumber(-BURST_TILT, BURST_TILT)
 	local pop = Instance.new("UIScale")
 	pop.Scale = 0.2
 	pop.Parent = star
-	local squares = math.max(2, math.floor(look.points / 4))
-	local step = 90 / squares
-	for index = 0, squares - 1 do
-		local rotation = index * step
-		-- A rainbow star has a different colour on every square.
-		local fill = if look.rainbow then Color3.fromHSV(index / squares, 0.75, 1) else look.fill
-		square(0.72, rotation, look.edge, 1).Parent = star
-		square(0.62, rotation, fill, 2).Parent = star
-		square(0.34, rotation + step / 2, look.core, 3).Parent = star
-	end
 
 	if word ~= nil and comic ~= nil then
-		local label = Instance.new("TextLabel")
-		label.Name = "Word"
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(0.5, 0.5)
-		label.Size = UDim2.fromScale(1.15, 0.42)
+		local label = BurstArt.word(word, comic, WORD_OUTLINE)
 		label.Rotation = random:NextNumber(-WORD_TILT, WORD_TILT) - star.Rotation
-		label.BackgroundTransparency = 1
-		label.FontFace = Style.COMIC
-		label.Text = string.upper(word)
-		label.TextColor3 = comic.color
-		label.TextScaled = true
-		label.ZIndex = 4
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = comic.outline
-		stroke.Thickness = 3
-		stroke.Parent = label
 		label.Parent = star
 	end
 	star.Parent = gui

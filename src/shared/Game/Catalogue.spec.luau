@@ -107,6 +107,20 @@ describe("Catalogue", function()
 		expect(orders).toEqual({ 0, 1, 2, 3, 4, 5, 6, 7 })
 	end)
 
+	it("lists what the coin shop sells in a category, in its order", function()
+		local gloves: { string } = {}
+		for _, item in Catalogue.forSale("Glove") do
+			table.insert(gloves, item.id)
+		end
+		expect(gloves).toEqual({ "glove_ocean", "glove_lime", "glove_gold" })
+		expect(#Catalogue.forSale("Title")).toBe(0)
+		local sold = 0
+		for _, category: Catalogue.Category in Catalogue.CATEGORIES do
+			sold += #Catalogue.forSale(category)
+		end
+		expect(sold).toBe(12)
+	end)
+
 	it("falls back to the default look for an empty slot or an item that is gone", function()
 		expect(Catalogue.gloveLook("no_such_glove")).toBe(Catalogue.gloveLook("glove_classic"))
 		expect(Catalogue.springLook("")).toBe(Catalogue.springLook("spring_steel"))

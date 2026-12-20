@@ -2,7 +2,8 @@
 
 -- The coin shop and the Locker on the server (stage 8). A player's screen can only ask: to buy an item, to wear one,
 -- or to say it looked at a category in the Locker. Every request is checked here against the player's saved data (see
--- Cosmetics), because a screen can ask for anything, including things it has no right to.
+-- Cosmetics), because a screen can ask for anything, including things it has no right to. A bought item is put on
+-- straight away (as in Bombastic), so the player sees what they bought.
 --
 -- What each player wears is put on them as attributes (Cosmetics.ATTRIBUTES), so every screen draws their glove,
 -- spring, hit effect, splash, comic text and title. Nothing can be bought or changed while the player is in a match
@@ -62,6 +63,19 @@ function CosmeticsService.start(deps: Deps): () -> ()
 		end
 	end
 
+	-- Puts an item on the player (or empties a slot with ""). Returns the answer for their screen.
+	local function wear(player: Player, category: Catalogue.Category, id: string): string
+		local result = deps.data.equip(player, category, id)
+		if result == nil then
+			return NOT_READY
+		end
+		if result == "Equipped" and player:GetAttribute(Cosmetics.ATTRIBUTES[category]) ~= id then
+			dress(player)
+			Log.info("Locker", `{player.Name} wears {nameOf(id)} ({category})`)
+		end
+		return result
+	end
+
 	local function arrived(player: Player)
 		if deps.data.waitUntilLoaded(player) then
 			dress(player)
@@ -89,9 +103,11 @@ function CosmeticsService.start(deps: Deps): () -> ()
 		if purchase == nil then
 			return NOT_READY
 		end
-		if purchase.result == "Bought" then
+		local item = Catalogue.item(id)
+		if purchase.result == "Bought" and item ~= nil then
 			Log.info("Shop", `{player.Name} bought {nameOf(id)} for {purchase.price} coins ({purchase.balance} left)`)
 			deps.onBought(player, id, purchase.price, purchase.balance)
+			wear(player, item.category, id)
 		end
 		return purchase.result
 	end)
@@ -103,15 +119,7 @@ function CosmeticsService.start(deps: Deps): () -> ()
 		if deps.inMatch(player.UserId) then
 			return IN_MATCH
 		end
-		local result = deps.data.equip(player, category, id)
-		if result == nil then
-			return NOT_READY
-		end
-		if result == "Equipped" and player:GetAttribute(Cosmetics.ATTRIBUTES[category]) ~= id then
-			dress(player)
-			Log.info("Locker", `{player.Name} wears {nameOf(id)} ({category})`)
-		end
-		return result
+		return wear(player, category, id)
 	end)
 
 	trove:Add(Net.markSeen:connect(function(player: Player, category: Catalogue.Category)

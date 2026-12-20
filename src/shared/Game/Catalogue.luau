@@ -611,6 +611,17 @@ function Catalogue.price(item: Item): number?
 	return Config.shop.prices[item.rarity]
 end
 
+-- The items of a category that the coin shop sells, in their order.
+function Catalogue.forSale(category: Category): { Item }
+	local list: { Item } = {}
+	for _, item in Catalogue.inCategory(category) do
+		if Catalogue.price(item) ~= nil then
+			table.insert(list, item)
+		end
+	end
+	return list
+end
+
 -- The colour a rarity is shown in.
 function Catalogue.rarityColor(rarity: Rarity): Color3
 	return RARITY_COLORS[rarity]

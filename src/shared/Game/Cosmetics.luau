@@ -190,19 +190,45 @@ function Cosmetics.isNew(locker: Locker, category: Catalogue.Category): boolean
 	return false
 end
 
--- Whether the coin shop has something the player does not own yet and has the coins for (the Shop button's dot).
-function Cosmetics.canAffordSomething(wallet: Wallet): boolean
-	for _, item in Catalogue.all() do
-		local price = Catalogue.price(item)
-		if price ~= nil and wallet.coins >= price and not Cosmetics.owns(wallet.locker, item.id) then
+-- Whether anything in the Locker is new to the player (the Locker button's dot).
+function Cosmetics.anyNew(locker: Locker): boolean
+	for _, category: Catalogue.Category in Catalogue.CATEGORIES do
+		if Cosmetics.isNew(locker, category) then
 			return true
 		end
 	end
 	return false
 end
 
--- The coin shop's featured row for a week (Calendar.weekOf): `count` items sold for coins, picked the same way in every
--- server, so every player sees the same row all week.
+-- Whether the coin shop has something the player does not own yet and has the coins for (the Shop button's dot), or
+-- has such a thing in one category when one is given (the dots on the shop's tabs).
+function Cosmetics.canAffordSomething(wallet: Wallet, category: Catalogue.Category?): boolean
+	for _, item in Catalogue.all() do
+		local price = Catalogue.price(item)
+		local inCategory = category == nil or item.category == category
+		if price ~= nil and inCategory and wallet.coins >= price and not Cosmetics.owns(wallet.locker, item.id) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The items of a category in the order the Locker lists them: what the player owns first, then the rest, each in the
+-- catalogue's order, so nothing moves when they put something on.
+function Cosmetics.lockerOrder(locker: Locker, category: Catalogue.Category): { Catalogue.Item }
+	local owned: { Catalogue.Item } = {}
+	local locked: { Catalogue.Item } = {}
+	for _, item in Catalogue.inCategory(category) do
+		table.insert(if Cosmetics.owns(locker, item.id) then owned else locked, item)
+	end
+	for _, item in locked do
+		table.insert(owned, item)
+	end
+	return owned
+end
+
+-- The coin shop's featured items for a week (Calendar.weekOf), shown on its "This week" tab: `count` items sold for
+-- coins, picked the same way in every server, so every player sees the same ones all week.
 function Cosmetics.featured(week: number, count: number): { Catalogue.Item }
 	local pool: { Catalogue.Item } = {}
 	for _, item in Catalogue.all() do
