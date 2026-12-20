@@ -20,4 +20,9 @@ function Calendar.weekOf(unixTime: number): number
 	return math.floor((Calendar.dayOf(unixTime) - FIRST_MONDAY) / DAYS_PER_WEEK)
 end
 
+-- The moment a week starts: its Monday at 00:00 UTC.
+function Calendar.weekStartsAt(week: number): number
+	return (week * DAYS_PER_WEEK + FIRST_MONDAY) * SECONDS_PER_DAY
+end
+
 return Calendar

@@ -3,7 +3,8 @@
 -- Notices fighters who do nothing at all in a match (adapted from Bombastic). A fighter who walks or punches during the
 -- fight took part, even if they never hit anyone, and the match pays them for it. One who does neither in a whole match
 -- was idle, and one who is idle in `Config.idle.matchesToAfk` matches in a row is switched to AFK, so they sit out the
--- next ones. Being thrown by a punch is not walking.
+-- next ones. Being thrown by a punch is not walking, and only moving along the ground counts: falling with a tile or
+-- jumping on the spot is not walking either.
 --
 -- It only works on plain numbers and positions (nothing from the world), so every rule can be tested.
 local Config = require(script.Parent.Parent.Config)
@@ -65,7 +66,7 @@ function IdleWatch.new(settings: Config.IdleSettings): IdleWatch
 		local anchor: Vector3? = anchors[userId]
 		if anchor == nil then
 			anchors[userId] = position
-		elseif (position - anchor).Magnitude >= settings.moveStuds then
+		elseif Vector3.new(position.X - anchor.X, 0, position.Z - anchor.Z).Magnitude >= settings.moveStuds then
 			didSomething[userId] = true
 		end
 	end

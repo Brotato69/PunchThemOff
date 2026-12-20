@@ -17,6 +17,7 @@ local SETTINGS: Config.LobbySettings = {
 	dummyOffset = Vector3.new(-10, 0, -4),
 	miniGameOffset = Vector3.new(15, 0, 0),
 	miniGameSize = Vector2.new(20, 30),
+	leaderboardOffset = Vector3.new(-24, 0, -6),
 	respawnSeconds = 2,
 	dummyRespawnSeconds = 2,
 }

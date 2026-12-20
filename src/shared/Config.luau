@@ -162,6 +162,8 @@ export type LobbySettings = {
 	-- Where Punch Park (the lobby mini-game) is, from the middle of the floor, and its size.
 	miniGameOffset: Vector3,
 	miniGameSize: Vector2,
+	-- Where the weekly wins leaderboard stands, from the middle of the floor. It faces the spawn.
+	leaderboardOffset: Vector3,
 	-- A player in the lobby who dies (or resets) comes back after this many seconds.
 	respawnSeconds: number,
 	-- The training dummy comes back this many seconds after it fell in the water.
@@ -227,6 +229,18 @@ export type RewardSettings = {
 export type FriendSettings = {
 	checkAttempts: number,
 	checkRetrySeconds: number,
+}
+
+-- The weekly wins leaderboard in the lobby: the players who won the most matches this week, in every server. A new
+-- week starts on Monday at 00:00 UTC.
+export type LeaderboardSettings = {
+	-- The ordered data store that keeps every player's wins this week (see WeeklyWins). In Studio the wins are kept in
+	-- memory instead, so testing never puts anything on the live board.
+	storeName: string,
+	-- How many players the board shows.
+	rows: number,
+	-- How often the board is read again, in seconds (and right after every win in this server).
+	refreshSeconds: number,
 }
 
 -- Players who do nothing in a match are switched to AFK, so they cannot keep matches going without playing.
@@ -424,6 +438,7 @@ local lobby: LobbySettings = {
 	dummyOffset = Vector3.new(-14, 0, -2),
 	miniGameOffset = Vector3.new(16, 0, 0),
 	miniGameSize = Vector2.new(24, 32),
+	leaderboardOffset = Vector3.new(-27, 0, 2),
 	respawnSeconds = 2,
 	dummyRespawnSeconds = 2,
 }
@@ -465,6 +480,12 @@ local rewards: RewardSettings = {
 local friends: FriendSettings = {
 	checkAttempts = 3,
 	checkRetrySeconds = 2,
+}
+
+local leaderboard: LeaderboardSettings = {
+	storeName = "WeeklyWins_v1",
+	rows = 10,
+	refreshSeconds = 60,
 }
 
 local idle: IdleSettings = {
@@ -537,6 +558,7 @@ return {
 	park = park,
 	rewards = rewards,
 	friends = friends,
+	leaderboard = leaderboard,
 	idle = idle,
 	data = data,
 	impact = impact,

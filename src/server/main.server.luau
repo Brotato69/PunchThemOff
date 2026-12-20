@@ -6,8 +6,8 @@
 -- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform
 -- (which falls away section by section from 25 s), and that player's name shows before everyone goes back to the
 -- lobby, where each fighter sees what the match paid them in coins and XP. New players punch the training dummy in the
--- lobby as their tutorial, and anyone waiting can play Punch Park there. In Studio, test fighters join every match, so a
--- match can be played alone.
+-- lobby as their tutorial, anyone waiting can play Punch Park there, and a board shows who won the most matches this
+-- week. In Studio, test fighters join every match, so a match can be played alone.
 local Players = game:GetService("Players")
 
 -- Roblox must not give anyone a character by itself: the lobby does, once a player has really arrived (see Spawner).
@@ -34,6 +34,7 @@ local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
 local Lobby = require(script.Parent.Lobby.Lobby)
 local PunchPark = require(script.Parent.Lobby.PunchPark)
 local Spawner = require(script.Parent.Lobby.Spawner)
+local WinsBoard = require(script.Parent.Lobby.WinsBoard)
 local AfkService = require(script.Parent.Match.AfkService)
 local BackToLobby = require(script.Parent.Match.BackToLobby)
 local CharacterControl = require(script.Parent.Match.CharacterControl)
@@ -125,6 +126,9 @@ local payouts = PayoutService.new({
 	report = analytics.paid,
 })
 data.onLeaving(payouts.leaving)
+
+-- The weekly wins leaderboard in the lobby.
+local winsBoard = WinsBoard.start({ isTestFighter = fighters.isTestFighter })
 
 -- Who may punch: anyone standing, except fighters locked for the 3-2-1.
 local function canPunch(player: Player): boolean
@@ -240,6 +244,7 @@ match = MatchService.start(store, {
 	idle,
 	payouts,
 	analytics,
+	winsBoard,
 	-- Every screen's knock-off feed.
 	FeedService.new(fighters.nameOf),
 }, fighters, afk.isAfk, Config.match)

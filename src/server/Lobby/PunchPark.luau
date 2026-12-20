@@ -22,6 +22,7 @@ local Trove = require(ReplicatedStorage.Packages.Trove)
 local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
 local MatchListener = require(script.Parent.Parent.Match.MatchListener)
 local Punches = require(script.Parent.Parent.Match.Punches)
+local Signboard = require(script.Parent.Signboard)
 
 export type Options = {
 	-- Records a finished round and pays the coins it earned (up to the daily limit). Nil when the player's data is not
@@ -60,6 +61,7 @@ local LANE = Color3.fromRGB(255, 255, 255)
 local FONT = Font.fromEnum(Enum.Font.FredokaOne)
 -- How often the board is brought up to date, in seconds (also right after every round).
 local BOARD_SECONDS = 5
+local BOARD_SIZE = Vector2.new(9, 7)
 -- How high the middle of a target (and the start button) is above the floor: the height where every body counts as
 -- being punched (see PunchRules.standardMiddle).
 local HIT_HEIGHT = Config.glove.standardMiddle
@@ -157,48 +159,6 @@ local function buildStartButton(floor: Vector3): Model
 	return model
 end
 
--- The score board, facing the park. Returns it and the text lines to fill in.
-local function buildBoard(floor: Vector3, lineCount: number): (Model, { TextLabel })
-	local model = Instance.new("Model")
-	model.Name = "Board"
-	local facing = CFrame.lookAt(floor, floor + Vector3.new(-1, 0, 0))
-	local sign = piece("Sign", Vector3.new(9, 7, 0.4), facing * CFrame.new(0, 5.5, 0), DARK)
-	sign.Parent = model
-	model.PrimaryPart = sign
-	piece("LeftPost", Vector3.new(0.5, 2, 0.5), facing * CFrame.new(-3.5, 1, 0), WOOD).Parent = model
-	piece("RightPost", Vector3.new(0.5, 2, 0.5), facing * CFrame.new(3.5, 1, 0), WOOD).Parent = model
-
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Parent = gui
-	local function line(order: number, text: string, height: number, color: Color3): TextLabel
-		local label = Instance.new("TextLabel")
-		label.LayoutOrder = order
-		label.Size = UDim2.fromScale(0.9, height)
-		label.BackgroundTransparency = 1
-		label.Text = text
-		label.TextScaled = true
-		label.TextColor3 = color
-		label.FontFace = FONT
-		label.Parent = gui
-		return label
-	end
-	line(1, "PUNCH PARK", 0.2, GOLD)
-	line(2, `Hit the targets in {Config.park.roundSeconds} seconds!`, 0.1, WHITE)
-	local lines: { TextLabel } = {}
-	for index = 1, lineCount do
-		table.insert(lines, line(2 + index, "", 0.7 / lineCount, WHITE))
-	end
-	gui.Parent = sign
-	return model, lines
-end
-
 function PunchPark.start(options: Options): PunchPark
 	local settings = Config.park
 	local trove = Trove.new()
@@ -220,8 +180,19 @@ function PunchPark.start(options: Options): PunchPark
 	local startButton = buildStartButton(startFloor)
 	startButton.Parent = model
 	local startMiddle = startFloor + Vector3.new(0, HIT_HEIGHT, 0)
-	local board, boardLines = buildBoard(ParkRules.spot(Config.lobby, settings.board), settings.boardSize)
-	board.Parent = model
+	local board = Signboard.build({
+		name = "Board",
+		floor = ParkRules.spot(Config.lobby, settings.board),
+		facing = Vector3.new(-1, 0, 0),
+		size = BOARD_SIZE,
+		title = "PUNCH PARK",
+		subtitle = `Hit the targets in {settings.roundSeconds} seconds!`,
+		titleHeight = 1.4,
+		subtitleHeight = 0.7,
+		lineCount = settings.boardSize,
+	})
+	board.model.Parent = model
+	local boardLines = board.lines
 	model.Parent = Workspace
 
 	local rounds: { [Player]: Round } = {}
