@@ -1,6 +1,6 @@
 --!strict
 
--- Tests giving the exclusive cosmetics to the players who own their game passes.
+-- Tests giving the exclusive cosmetics to the players who bought their game passes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -79,5 +79,17 @@ describe("GamePasses", function()
 		expect(GamePasses.bought(deps, player, "hit_rainbow")).toBe(true)
 		expect(worn).toEqual({ "glove_galaxy" })
 		expect(owned.hit_rainbow).toBe(true)
+	end)
+
+	it("gives a pass's cosmetic only once Roblox confirms it was bought, never for a free trial", function()
+		-- Bought: Roblox says the Rainbow Blast's pass (12) is owned.
+		expect(GamePasses.finished(deps, player, 12, true)).toBe("hit_rainbow")
+		-- A free trial of the Galaxy Glove's pass (11): the prompt says "purchased", but Roblox says it is not owned.
+		expect(GamePasses.finished(deps, player, 11, true)).toBe(nil)
+		-- Closed without buying, and a pass that is not the game's: Roblox is not even asked.
+		asked = {}
+		expect(GamePasses.finished(deps, player, 12, false)).toBe(nil)
+		expect(GamePasses.finished(deps, player, 99, true)).toBe(nil)
+		expect(asked).toEqual({})
 	end)
 end)

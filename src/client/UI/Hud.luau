@@ -3,7 +3,8 @@
 -- What the player sees on screen in the lobby and during a match, in the comic-book style: the banner at the top (the
 -- countdown, how many players are ready, and how a knocked-off player went out), the "players left" badge during a
 -- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the coin counter
--- (with the friend bonus under it) at the top left, the column of buttons on the left (Locker, Shop, Battle Pass,
+-- at the top left (with a "+" that opens the shop's Robux tab, the coin boost's time left beside it and the friend bonus
+-- under it), the column of buttons on the left (Locker, Shop, Battle Pass,
 -- Quests, AFK and Settings; a dot shows when something is new, affordable or waiting to be opened) and their windows,
 -- the tutorial prompt, the payout pop-up and the reward pop-ups after a match, the spectating bar with the Back to lobby
 -- button, and the messages about AFK and lost data. It only shows the state it is given and never changes the game: its
@@ -15,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
+local BoostRules = require(ReplicatedStorage.Shared.Game.BoostRules)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
@@ -33,8 +35,10 @@ local Settings = require(script.Parent.Parent.Settings)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
 local BattlePassWindow = require(script.Parent.BattlePassWindow)
+local Clock = require(script.Parent.Clock)
 local KillFeed = require(script.Parent.KillFeed)
 local LockerWindow = require(script.Parent.LockerWindow)
+local OfferArt = require(script.Parent.OfferArt)
 local PayoutPopup = require(script.Parent.PayoutPopup)
 local QuestsWindow = require(script.Parent.QuestsWindow)
 local RewardToasts = require(script.Parent.RewardToasts)
@@ -60,7 +64,10 @@ local CENTER_POP_SECONDS = 0.3
 local BANNER_TOP = 6
 local BANNER_HEIGHT = 66
 local BADGE_GAP = 8
--- The coin counter pops up a little when coins come in.
+-- The coin counter's width (the friend bonus under it is as wide), and the coin boost's badge beside it. The counter
+-- pops up a little when coins come in.
+local COUNTER_WIDTH = 196
+local BOOST_BADGE_WIDTH = 132
 local COIN_POP_SCALE = 1.25
 local COIN_POP_SECONDS = 0.3
 -- The buttons on the left stand in a column, in this order, in the middle of the screen's height but never higher than
@@ -312,8 +319,14 @@ function Hud.mount(
 			local view = profile()
 			return view ~= nil and view.quests.boxes > 0
 		end)
-		-- The shop's open tab: "Picks" (this week's picks) or a category.
+		-- The shop's open tab: "Picks" (this week's picks), "Robux" or a category.
 		local shopTab = source(ShopWindow.PICKS)
+		local function openShop(tab: string)
+			if canShop() then
+				shopTab(tab)
+				menu("Shop")
+			end
+		end
 
 		-- The coins counter, and whether a friend is in the server (the friend bonus).
 		local coins = derive(function(): number?
@@ -342,6 +355,18 @@ function Hud.mount(
 		-- The counter stays out of the way during the player's own fight.
 		local showCoins = derive(function(): boolean
 			return coins() ~= nil and role() ~= Role.Fighting
+		end)
+		-- How long the player's coin boost still runs, counted on the server's clock while its badge shows.
+		local boostEndsAt = derive(function(): number
+			local view = profile()
+			return if view ~= nil then view.boostEndsAt else 0
+		end)
+		local boostClock = Clock.ticking(function(): boolean
+			return showCoins() and boostEndsAt() > 0
+		end)
+		local boostLeft = derive(function(): number
+			local ends = boostEndsAt()
+			return if ends > 0 then math.max(0, ends - boostClock()) else 0
 		end)
 
 		-- The reward pop-ups show in the lobby when no window is open and nothing big is in the middle of the screen.
@@ -443,11 +468,11 @@ function Hud.mount(
 
 				KillFeed(),
 
-				-- The coin counter, at the top left.
+				-- The coin counter, at the top left, with a "+" that opens the shop's Robux tab (only where the shop opens).
 				panel({
 					Name = "Coins",
 					Position = UDim2.fromOffset(12, 6),
-					Size = UDim2.fromOffset(160, 44),
+					Size = UDim2.fromOffset(COUNTER_WIDTH, 44),
 					Radius = 22,
 					Visible = showCoins,
 					coinPop,
@@ -459,11 +484,58 @@ function Hud.mount(
 					text({
 						Name = "Amount",
 						Position = UDim2.fromOffset(46, 6),
-						Size = UDim2.new(1, -58, 1, -12),
+						Size = UDim2.new(1, -94, 1, -12),
 						TextXAlignment = Enum.TextXAlignment.Left,
 						Comic = true,
 						Text = function(): string
 							return HudText.number(coins() or 0)
+						end,
+					}),
+					Style.plus(34, {
+						Name = "GetCoins",
+						AnchorPoint = Vector2.new(1, 0.5),
+						Position = UDim2.new(1, -5, 0.5, 0),
+						Visible = canShop,
+						Activated = function()
+							openShop(ShopWindow.ROBUX)
+						end,
+					}),
+				}),
+
+				-- The coin boost, beside the coin counter while it runs: its badge and the time left. Pressing it opens the
+				-- shop's Robux tab.
+				panel({
+					Name = "Boost",
+					Position = UDim2.fromOffset(12 + COUNTER_WIDTH + 8, 6),
+					Size = UDim2.fromOffset(BOOST_BADGE_WIDTH, 44),
+					BackgroundColor3 = Style.ORANGE:Lerp(Style.PANEL, 0.45),
+					Radius = 22,
+					Visible = function(): boolean
+						return showCoins() and boostLeft() > 0
+					end,
+					create("Frame")({
+						Name = "Badge",
+						Position = UDim2.fromOffset(4, 3),
+						Size = UDim2.fromOffset(38, 38),
+						BackgroundTransparency = 1,
+						OfferArt.boost(38),
+					}),
+					text({
+						Name = "TimeLeft",
+						Position = UDim2.fromOffset(48, 8),
+						Size = UDim2.new(1, -58, 1, -16),
+						Comic = true,
+						Text = function(): string
+							return BoostRules.timeLeft(boostLeft())
+						end,
+					}),
+					create("TextButton")({
+						Name = "Open",
+						Size = UDim2.fromScale(1, 1),
+						BackgroundTransparency = 1,
+						Text = "",
+						Activated = function()
+							openShop(ShopWindow.ROBUX)
 						end,
 					}),
 				}),
@@ -472,7 +544,7 @@ function Hud.mount(
 				panel({
 					Name = "FriendBonus",
 					Position = UDim2.fromOffset(12, 56),
-					Size = UDim2.fromOffset(160, 30),
+					Size = UDim2.fromOffset(COUNTER_WIDTH, 30),
 					BackgroundColor3 = Style.GREEN,
 					Radius = 15,
 					EdgeThickness = 2,
@@ -594,9 +666,9 @@ function Hud.mount(
 					onClose = function()
 						menu("")
 					end,
-					openShop = function(category: Catalogue.Category)
-						shopTab(category)
-						menu("Shop")
+					-- A Robux exclusive is on the Robux tab, anything else sold in the shop on its category's tab.
+					openShop = function(item: Catalogue.Item)
+						openShop(if item.source == "Robux" then ShopWindow.ROBUX else item.category)
 					end,
 				}),
 				BattlePassWindow({

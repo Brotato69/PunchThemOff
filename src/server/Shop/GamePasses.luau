@@ -1,9 +1,10 @@
 --!strict
 
--- Gives players the Robux-only cosmetics whose game passes they own (stage 10, adapted from Bombastic's PetPass): when
--- they buy one, and every time they join, so a pass bought on the Roblox website, in another server, or before their
--- data could be saved is never lost. A game pass is bought once and Roblox remembers who owns it. A cosmetic the player
--- just bought is put on at once (as in the coin shop), unless they are in a match.
+-- Gives players the Robux-only cosmetics whose game passes they bought (stage 10, adapted from Bombastic's PetPass):
+-- when they buy one, and every time they join, so a pass bought on the Roblox website, in another server, or before
+-- their data could be saved is never lost. A game pass is bought once and Roblox remembers who bought it. The cosmetic
+-- is the player's for good, so only a real purchase gives it, never one of Roblox's free trials (a trial lasts one
+-- visit). A cosmetic the player just bought is put on at once (as in the coin shop), unless they are in a match.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +25,7 @@ export type Deps = {
 	wear: (player: Player, category: Catalogue.Category, id: string) -> (),
 	-- Whether the player is in the running match and still standing (nothing is put on them then).
 	inMatch: (userId: number) -> boolean,
-	-- Asks Roblox whether the player owns a game pass (a test gives a stand-in). Roblox's answer by default.
+	-- Asks Roblox whether the player bought a game pass (a test gives a stand-in). Roblox's answer by default.
 	owns: ((player: Player, passId: number) -> boolean)?,
 	-- The offers and their ids (Config.robux unless a test gives its own).
 	settings: Config.RobuxSettings?,
@@ -32,21 +33,22 @@ export type Deps = {
 
 local GamePasses = {}
 
--- Asks Roblox whether the player owns the game pass `passId`. Roblox can be slow or fail for a moment, so it is asked
--- a few times; if it still cannot be found out, the answer is false and their next visit asks again.
+-- Asks Roblox whether the player bought the game pass `passId`. A free trial does not count (Roblox's "Owned", not
+-- "Active"). Roblox can be slow or fail for a moment, so it is asked a few times; if it still cannot be found out, the
+-- answer is false and their next visit asks again.
 function GamePasses.owns(player: Player, passId: number): boolean
-	local tries = Config.robux.passTries
+	local tries = Config.robux.askTries
 	local problem: any = nil
 	for try = 1, tries do
-		local ok, owned = pcall(function(): boolean
-			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+		local ok, ownership = pcall(function(): { [string]: any }
+			return MarketplaceService:GetPassOwnershipAsync(player, passId)
 		end)
 		if ok then
-			return owned == true
+			return type(ownership) == "table" and ownership.Owned == true
 		end
-		problem = owned
+		problem = ownership
 		if try < tries then
-			task.wait(Config.robux.passRetrySeconds)
+			task.wait(Config.robux.askRetrySeconds)
 			if player.Parent ~= Players then
 				return false
 			end
@@ -82,7 +84,22 @@ function GamePasses.bought(deps: Deps, player: Player, item: string): boolean
 	return new
 end
 
--- Starts giving exclusive cosmetics to the players who own their game passes. Returns a function that stops it.
+-- Roblox closed a game pass's purchase prompt (`wasPurchased` also says true when the player started a free trial).
+-- Returns the exclusive cosmetic to give for good, once Roblox confirms the pass was bought, or nil.
+function GamePasses.finished(deps: Deps, player: Player, passId: number, wasPurchased: boolean): string?
+	local item = if wasPurchased then Offers.exclusiveForPass(passId, deps.settings) else nil
+	if item == nil then
+		return nil
+	end
+	local owns: (Player, number) -> boolean = deps.owns or GamePasses.owns
+	if not owns(player, passId) then
+		Log.info("Shop", `{player.Name} has the game pass of {item} without buying it (a free trial): not given`)
+		return nil
+	end
+	return item
+end
+
+-- Starts giving exclusive cosmetics to the players who bought their game passes. Returns a function that stops it.
 function GamePasses.start(deps: Deps): () -> ()
 	local trove = Trove.new()
 
@@ -115,13 +132,13 @@ function GamePasses.start(deps: Deps): () -> ()
 		return new
 	end
 
-	-- The player just bought a game pass. This comes from Roblox itself, not from the player's screen, so it can be
-	-- trusted (Roblox's own answer to "does this player own it" says the same from now on).
+	-- A game pass's purchase prompt closed. This comes from Roblox itself, on the server, not from the player's screen;
+	-- the purchase is still checked with Roblox, because starting a free trial says "purchased" too.
 	trove:Connect(
 		MarketplaceService.PromptGamePassPurchaseFinished,
 		function(player: Player, passId: number, wasPurchased: boolean)
-			local item = if wasPurchased then Offers.exclusiveForPass(passId, deps.settings) else nil
-			if item ~= nil then
+			local item = GamePasses.finished(deps, player, passId, wasPurchased)
+			if item ~= nil and player.Parent == Players then
 				boughtNow(player, item)
 			end
 		end

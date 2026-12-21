@@ -15,9 +15,6 @@ local create = Vide.create
 
 local OfferArt = {}
 
--- Roblox draws this character as the Robux sign.
-OfferArt.ROBUX = "\u{E002}"
-
 -- Where the coins of a pile sit, as shares of the picture, back to front: one coin for the smallest bundle, up to five
 -- for the biggest.
 local PILES: { { Vector2 } } = {

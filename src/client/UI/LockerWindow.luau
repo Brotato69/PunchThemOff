@@ -4,8 +4,9 @@
 -- and title). On the left a live preview of their glove punching with their hit effect and comic word, and their
 -- profile with their stats; on the right the six slots, and every item for the chosen slot: what they own first (press
 -- it to equip it), then what they do not own yet, dimmed with a padlock and how to get it (press it to try it on in the
--- preview; an item sold in the shop has a Shop button that opens the shop on its tab). The comic text and title slots
--- can be emptied with "None". Items they have not looked at yet say NEW until they open their slot.
+-- preview; an item sold in the shop, for coins or Robux, has a Shop button that opens the shop on its tab). The comic
+-- text and title slots can be emptied with "None". Items they have not looked at yet say NEW until they open their
+-- slot.
 --
 -- The server decides every change (see CosmeticsService). A change shows at once in the lobby, and nothing can change
 -- during a match: the Locker closes when the player's match starts.
@@ -51,8 +52,8 @@ export type Props = {
 	-- The size of the screen in the HUD's units (see UiScale.window).
 	area: () -> Vector2,
 	onClose: () -> (),
-	-- Opens the coin shop on a category's tab.
-	openShop: (category: Catalogue.Category) -> (),
+	-- Opens the shop on the tab that sells this item.
+	openShop: (item: Catalogue.Item) -> (),
 }
 
 -- The slot of a "None" card, from its key.
@@ -243,7 +244,8 @@ local function LockerWindow(props: Props): Instance
 				elseif owned() then
 					return kind == "Equip"
 				end
-				return kind == (if item ~= nil and item.source == "Shop" then "Shop" else "Hint")
+				local sold = item ~= nil and (item.source == "Shop" or item.source == "Robux")
+				return kind == (if sold then "Shop" else "Hint")
 			end
 		end
 		return ItemCard.new({
@@ -305,7 +307,9 @@ local function LockerWindow(props: Props): Instance
 					Text = "Shop",
 					Visible = footerVisible("Shop"),
 					Activated = function()
-						props.openShop(category)
+						if item ~= nil then
+							props.openShop(item)
+						end
 					end,
 				}),
 				Style.text({

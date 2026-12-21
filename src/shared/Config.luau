@@ -339,10 +339,10 @@ export type RobuxSettings = {
 	receiptsKept: number,
 	-- How often a running boost's time is counted down (and the player told when it runs out), in seconds.
 	boostTickSeconds: number,
-	-- How often the server asks Roblox whether a player owns a game pass before giving up until their next visit, and
-	-- how long it waits between tries, in seconds.
-	passTries: number,
-	passRetrySeconds: number,
+	-- How many times the game asks Roblox something (whether a player owns a game pass, or an offer's price for the shop)
+	-- before giving up (until the player's next visit), and how long it waits between tries, in seconds.
+	askTries: number,
+	askRetrySeconds: number,
 }
 
 -- The weekly wins leaderboard in the lobby: the players who won the most matches this week, in every server. A new
@@ -663,8 +663,8 @@ local robux: RobuxSettings = {
 	premium = { robux = 399, products = { 0 }, insteadCoins = 5000 },
 	receiptsKept = 50,
 	boostTickSeconds = 5,
-	passTries = 3,
-	passRetrySeconds = 3,
+	askTries = 3,
+	askRetrySeconds = 3,
 }
 
 local leaderboard: LeaderboardSettings = {

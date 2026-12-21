@@ -135,4 +135,17 @@ describe("Offers", function()
 		expect(exclusive and exclusive.passId).toBe(3002)
 		expect(Offers.exclusive("glove_ocean", settings)).toBe(nil)
 	end)
+
+	it("reads an offer's price from what Roblox says about it", function()
+		expect(Offers.priceFrom({ PriceInRobux = 99, IsForSale = true })).toBe(99)
+		-- A developer product's answer has no IsForSale; the price the player pays is PriceInRobux, after a discount.
+		expect(Offers.priceFrom({ PriceInRobux = 80, UserBasePriceInRobux = 99 })).toBe(80)
+		expect(Offers.priceFrom({ PriceInRobux = 499, IsForSale = false })).toBe("Soon")
+		-- A game pass that is off sale has no price.
+		expect(Offers.priceFrom({ IsForSale = true })).toBe("Soon")
+		expect(Offers.priceFrom({ PriceInRobux = 0 / 0 })).toBe("Soon")
+		expect(Offers.priceFrom({ PriceInRobux = 0 })).toBe("Soon")
+		expect(Offers.priceFrom(nil)).toBe("Unknown")
+		expect(Offers.priceFrom("nonsense")).toBe("Unknown")
+	end)
 end)

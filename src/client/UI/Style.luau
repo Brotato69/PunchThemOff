@@ -199,4 +199,37 @@ function Style.button(props: { [any]: any }): Instance
 	return create("TextButton")(props)
 end
 
+-- A small green button with a "+", `size` pixels across, on a coin counter: it opens the shop's Robux tab. Set where it
+-- goes and what it does (`Activated`) with the props.
+function Style.plus(size: number, props: { [any]: any }): Instance
+	props.Name = props.Name or "Plus"
+	props.Size = UDim2.fromOffset(size, size)
+	props.BackgroundColor3 = Style.GREEN
+	props.BorderSizePixel = 0
+	props.AutoButtonColor = true
+	props.Text = ""
+	table.insert(props, Style.corner(math.floor(size / 3)))
+	table.insert(props, Style.edge(math.max(2, size / 14)))
+	-- The sign is two bars (a letter's "+" comes out too small): first its dark outline, then the white bars over it.
+	local outline = math.max(2, size / 12)
+	for layer, look in { { color = Style.OUTLINE, grow = 2 * outline }, { color = Style.WHITE, grow = 0 } } do
+		for _, share in { Vector2.new(0.6, 0.2), Vector2.new(0.2, 0.6) } do
+			table.insert(
+				props,
+				create("Frame")({
+					Name = "Sign",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.new(share.X, look.grow, share.Y, look.grow),
+					BackgroundColor3 = look.color,
+					BorderSizePixel = 0,
+					ZIndex = layer,
+					Style.corner(2),
+				})
+			)
+		end
+	end
+	return create("TextButton")(props)
+end
+
 return Style

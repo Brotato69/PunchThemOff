@@ -1,15 +1,17 @@
 --!strict
 
--- The coin shop (stage 8): every cosmetic sold for coins, a tab per category, and first the "This week" tab with this
--- week's picks (the same three in every server all week, new ones on Monday at 00:00 UTC, with no countdown). A card
--- shows the item's picture, rarity and name, and a green Buy button with its price (grey while the player is short of
--- coins); what they own says Equip or Equipped. Buying an Epic or Legendary item asks "Sure?" first, and a player who
--- is short of coins is told so at once, without asking the server (as in Bombastic). A tab with something the player
--- can afford has a dot, like the Shop button.
+-- The shop (stage 8): every cosmetic sold for coins, a tab per category, and first the "This week" tab with this week's
+-- picks (the same three in every server all week, new ones on Monday at 00:00 UTC, with no countdown). A card shows
+-- the item's picture, rarity and name, and a green Buy button with its price (grey while the player is short of coins);
+-- what they own says Equip or Equipped. Buying an Epic or Legendary item asks "Sure?" first, and a player who is short
+-- of coins is told so at once, without asking the server (as in Bombastic). A tab with something the player can afford
+-- has a dot, like the Shop button. The last tab sells coins, the coin boost and the exclusives for Robux (stage 10, see
+-- RobuxPage); the "+" on the coin counter opens it.
 --
--- The server decides every purchase (see CosmeticsService) and puts a bought item on at once; the window only asks and
--- shows the answer. The shop closes when the player's match starts.
+-- The server decides every purchase (see CosmeticsService, Receipts and GamePasses) and puts a bought item on at once;
+-- the window only asks and shows the answer. The shop closes when the player's match starts.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 
 local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
@@ -24,6 +26,7 @@ local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
 local ItemArt = require(script.Parent.ItemArt)
 local ItemCard = require(script.Parent.ItemCard)
 local MenuWindow = require(script.Parent.MenuWindow)
+local RobuxPage = require(script.Parent.RobuxPage)
 local Style = require(script.Parent.Style)
 
 local create = Vide.create
@@ -36,18 +39,23 @@ local derive = Vide.derive
 local LARGEST = Vector2.new(780, 560)
 local TAB_HEIGHT = 40
 local TAB_TEXT = 20
+local TAB_GAP = 8
+-- Room a tab needs besides its name (the button's padding and a little air), in pixels. Each tab is as wide as its
+-- name needs, in proportion, so long names do not come out smaller than short ones.
+local TAB_ROOM = 28
 local GAP = 10
 local CARD_GAP = 10
 
 local ShopWindow = {}
 
--- The name of the "This week" tab; the other tabs are named after their category.
+-- The names of the "This week" tab and of the Robux tab; the other tabs are named after their category.
 ShopWindow.PICKS = "Picks"
+ShopWindow.ROBUX = "Robux"
 
 export type Props = {
 	profile: () -> PlayerProfile.View?,
 	visible: () -> boolean,
-	-- The tab that shows: PICKS or a category. The Locker can open the shop on a category's tab.
+	-- The tab that shows: PICKS, ROBUX or a category. The Locker can open the shop on a category's tab.
 	tab: Vide.Source<string>,
 	-- The size of the screen in the HUD's units (see UiScale.window).
 	area: () -> Vector2,
@@ -70,13 +78,14 @@ function ShopWindow.new(props: Props): Instance
 	local asking = source(nil :: Catalogue.Item?)
 	local busy = false
 
-	-- "This week", then a tab for each category with something for sale (titles never are).
+	-- "This week", then a tab for each category with something for sale (titles never are), and the Robux tab.
 	local tabs: { string } = { ShopWindow.PICKS }
 	for _, category: Catalogue.Category in Catalogue.CATEGORIES do
 		if #Catalogue.forSale(category) > 0 then
 			table.insert(tabs, category)
 		end
 	end
+	table.insert(tabs, ShopWindow.ROBUX)
 
 	local function coins(): number
 		local view = props.profile()
@@ -185,9 +194,12 @@ function ShopWindow.new(props: Props): Instance
 	-- The cards of the open tab: this week's picks (worked out again each time the shop opens), or what is for sale in
 	-- the tab's category.
 	local cards = derive(function(): { string }
-		local category: Catalogue.Category? = categoryOf(props.tab())
+		local tab = props.tab()
+		local category: Catalogue.Category? = categoryOf(tab)
 		local list: { string } = {}
-		if category == nil then
+		if tab == ShopWindow.ROBUX then
+			return list
+		elseif category == nil then
 			props.visible()
 			local week = Calendar.weekOf(Workspace:GetServerTimeNow())
 			for _, item in Cosmetics.featured(week, Config.shop.featuredCount) do
@@ -201,18 +213,37 @@ function ShopWindow.new(props: Props): Instance
 		return list
 	end)
 
+	-- Each tab's name, and its share of the row: as much as its name needs.
+	local names: { string } = {}
+	local shares: { number } = {}
+	local allShares = 0
+	for index, tab in tabs do
+		local category: Catalogue.Category? = categoryOf(tab)
+		local name = if category ~= nil
+			then ShopText.categoryName(category)
+			elseif tab == ShopWindow.ROBUX then "Robux"
+			else "This week"
+		names[index] = name
+		local width = TextService:GetTextSize(name, TAB_TEXT, Enum.Font.FredokaOne, Vector2.new(1000, 100)).X
+		shares[index] = width + TAB_ROOM
+		allShares += shares[index]
+	end
+
 	local tabButtons: { Instance } = {}
 	for order, tab in tabs do
 		local category: Catalogue.Category? = categoryOf(tab)
+		local share = shares[order] / allShares
 		table.insert(
 			tabButtons,
 			Style.button({
 				Name = tab,
 				LayoutOrder = order,
-				Size = UDim2.new(1 / #tabs, -8 * (#tabs - 1) / #tabs, 1, 0),
+				Size = UDim2.new(share, -TAB_GAP * (#tabs - 1) * share, 1, 0),
 				BackgroundColor3 = function(): Color3
 					if props.tab() ~= tab then
 						return Style.GREY
+					elseif tab == ShopWindow.ROBUX then
+						return Style.GREEN
 					end
 					return if category == nil then Style.GOLD else Style.ORANGE
 				end,
@@ -225,7 +256,7 @@ function ShopWindow.new(props: Props): Instance
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
 					Size = UDim2.new(1, 0, 0, TAB_TEXT),
-					Text = if category ~= nil then ShopText.categoryName(category) else "This week",
+					Text = names[order],
 				}),
 				Style.dot({
 					Visible = function(): boolean
@@ -336,12 +367,12 @@ function ShopWindow.new(props: Props): Instance
 		onClose = props.onClose,
 		message = message,
 		extras = {
-			-- The player's coins, in the title's row.
+			-- The player's coins, in the title's row, with a "+" that opens the Robux tab.
 			Style.panel({
 				Name = "Coins",
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -72, 0, 12),
-				Size = UDim2.fromOffset(150, 38),
+				Size = UDim2.fromOffset(184, 38),
 				Radius = 19,
 				Style.coin(26, {
 					Name = "Coin",
@@ -351,11 +382,19 @@ function ShopWindow.new(props: Props): Instance
 				Style.text({
 					Name = "Amount",
 					Position = UDim2.fromOffset(40, 5),
-					Size = UDim2.new(1, -50, 1, -10),
+					Size = UDim2.new(1, -82, 1, -10),
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Comic = true,
 					Text = function(): string
 						return HudText.number(coins())
+					end,
+				}),
+				Style.plus(30, {
+					Name = "GetCoins",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -4, 0.5, 0),
+					Activated = function()
+						props.tab(ShopWindow.ROBUX)
 					end,
 				}),
 			}),
@@ -369,7 +408,7 @@ function ShopWindow.new(props: Props): Instance
 				create("UIListLayout")({
 					FillDirection = Enum.FillDirection.Horizontal,
 					SortOrder = Enum.SortOrder.LayoutOrder,
-					Padding = UDim.new(0, 8),
+					Padding = UDim.new(0, TAB_GAP),
 				}),
 				tabButtons,
 			}),
@@ -377,6 +416,9 @@ function ShopWindow.new(props: Props): Instance
 				Name = "Items",
 				Position = UDim2.fromOffset(0, TAB_HEIGHT + GAP),
 				Size = UDim2.new(1, 0, 1, -TAB_HEIGHT - GAP),
+				Visible = function(): boolean
+					return props.tab() ~= ShopWindow.ROBUX
+				end,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				ScrollBarThickness = 6,
@@ -395,6 +437,15 @@ function ShopWindow.new(props: Props): Instance
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 				Vide.values(cards, card),
+			}),
+			RobuxPage({
+				profile = props.profile,
+				visible = function(): boolean
+					return props.visible() and props.tab() == ShopWindow.ROBUX
+				end,
+				top = TAB_HEIGHT + GAP,
+				say = say,
+				equip = equip,
 			}),
 		},
 	})

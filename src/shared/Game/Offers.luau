@@ -17,11 +17,32 @@ export type Product = {
 	premiumSeason: number,
 }
 
+-- A developer product (a coin bundle, the boost or a season's premium pass) or a game pass (an exclusive).
+export type Kind = "Product" | "Pass"
+
+-- What the shop knows about an offer's price: the Robux Roblox asks of this player (after any discount they get),
+-- "Soon" while it cannot be bought (its id is 0, or it is off sale on Roblox), "Asking" while Roblox is being asked,
+-- or "Unknown" when Roblox could not say.
+export type Price = number | "Soon" | "Asking" | "Unknown"
+
 local Offers = {}
 
 -- Whether an offer can be bought: its developer product or game pass is made on Roblox (its id is not 0).
 function Offers.forSale(id: number): boolean
 	return id == id and id > 0 and id ~= math.huge
+end
+
+-- An offer's price from what Roblox says about it (the table MarketplaceService:GetProductInfoAsync returns): the
+-- Robux the player pays, or "Soon" when it is not for sale (a game pass off sale has no price).
+function Offers.priceFrom(info: any): Price
+	if type(info) ~= "table" then
+		return "Unknown"
+	end
+	local robux = info.PriceInRobux
+	if info.IsForSale == false or type(robux) ~= "number" or robux ~= robux or robux <= 0 then
+		return "Soon"
+	end
+	return robux
 end
 
 -- What the developer product `productId` gives, or nil if it is not one of the game's.

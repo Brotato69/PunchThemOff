@@ -5,9 +5,12 @@
 -- given the moment its tier is reached, so there is nothing to claim: a given reward shows bright with a tick, one still
 -- to come is dimmed, and the premium track shows a padlock until the player owns the season's premium pass. Pressing a
 -- reward says what it is and what it takes. The window opens on the player's tier, and opening it clears the Battle Pass
--- button's dot. Between seasons (or before the first) it says when the next one comes.
+-- button's dot. Between seasons (or before the first) it says when the next one comes. The Get Premium button shows
+-- the season's premium pass's price and opens Roblox's purchase prompt (stage 10), or says it is coming soon while the
+-- season has no developer product yet.
 --
--- The server gives every reward (see BattlePass and PlayerData); the window only shows the player's data.
+-- The server gives every reward and pays for the premium pass (see BattlePass, PlayerData and Receipts); the window
+-- only shows the player's data.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -15,12 +18,16 @@ local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
+local Offers = require(ReplicatedStorage.Shared.Game.Offers)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local ProgressText = require(ReplicatedStorage.Shared.Game.ProgressText)
 local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
+local ShopText = require(ReplicatedStorage.Shared.Game.ShopText)
 local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ProgressActions = require(script.Parent.Parent.Progress.ProgressActions)
+local Prices = require(script.Parent.Parent.Shop.Prices)
+local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
 local Clock = require(script.Parent.Clock)
 local ItemArt = require(script.Parent.ItemArt)
 local ItemCard = require(script.Parent.ItemCard)
@@ -28,6 +35,7 @@ local MenuWindow = require(script.Parent.MenuWindow)
 local Style = require(script.Parent.Style)
 
 local create = Vide.create
+local source = Vide.source
 local derive = Vide.derive
 
 -- The window's largest size; the height of the row at the top (the season, the tier and the XP bar); the width of the
@@ -52,8 +60,6 @@ export type Props = {
 	-- The size of the screen in the HUD's units (see UiScale.window).
 	area: () -> Vector2,
 	onClose: () -> (),
-	-- Asks to buy this season's premium pass, or nil while it cannot be bought yet.
-	buyPremium: (() -> ())?,
 }
 
 type Reward = {
@@ -76,6 +82,19 @@ local function BattlePassWindow(props: Props): Instance
 		local number = season()
 		return if view ~= nil then BattlePass.current(view.pass, number) else BattlePass.new(number)
 	end)
+	-- The season's premium pass for Robux. Roblox is asked for its price once the window has been opened.
+	local opened = source(false)
+	Vide.effect(function()
+		if props.visible() then
+			opened(true)
+		end
+	end)
+	local premiumProduct = derive(function(): number
+		return Offers.premiumProduct(season())
+	end)
+	local function premiumPrice(): Offers.Price
+		return if opened() then Prices.of("Product", premiumProduct()) else "Asking"
+	end
 	local tier = derive(function(): number
 		return BattlePass.tierOf(pass().xp)
 	end)
@@ -363,22 +382,21 @@ local function BattlePassWindow(props: Props): Instance
 		onClose = props.onClose,
 		message = message,
 		extras = {
-			-- The premium pass, in the title's row: a button to get it, or that the player has it.
+			-- The premium pass, in the title's row: a button to get it (with its price), or that the player has it.
 			Style.button({
 				Name = "GetPremium",
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -72, 0, 12),
-				Size = UDim2.fromOffset(190, 38),
+				Size = UDim2.fromOffset(240, 38),
 				BackgroundColor3 = Style.GOLD,
-				Text = "Get Premium",
+				Text = function(): string
+					return ShopText.premiumButton(premiumPrice())
+				end,
 				Visible = function(): boolean
 					return hasPass() and not pass().premium
 				end,
 				Activated = function()
-					local buy = props.buyPremium
-					if buy ~= nil then
-						buy()
-					else
+					if premiumPrice() == "Soon" or not ShopActions.buyWithRobux("Product", premiumProduct()) then
 						say("The premium pass is coming soon")
 					end
 				end,
