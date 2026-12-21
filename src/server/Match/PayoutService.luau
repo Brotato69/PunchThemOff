@@ -122,6 +122,7 @@ function PayoutService.new(deps: Dependencies): PayoutService
 			firstMatch = bonuses.firstMatch,
 			firstOfDay = bonuses.firstOfDay,
 			friend = deps.hasFriend(player),
+			boost = deps.data.boostFactor(player),
 		}, Config.rewards)
 
 		local totals = deps.data.recordMatch(player, {

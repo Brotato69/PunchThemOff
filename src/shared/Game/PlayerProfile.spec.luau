@@ -3,8 +3,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattlePass = require(script.Parent.BattlePass)
+local Config = require(script.Parent.Parent.Config)
 local Cosmetics = require(script.Parent.Cosmetics)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
+local Offers = require(script.Parent.Offers)
 local PlayerProfile = require(script.Parent.PlayerProfile)
 local Quests = require(script.Parent.Quests)
 
@@ -58,6 +60,8 @@ describe("PlayerProfile", function()
 			locker = Cosmetics.newLocker(),
 			pass = BattlePass.new(0),
 			quests = Quests.new(0, 0),
+			boostSeconds = 0,
+			receipts = {},
 		})
 	end)
 
@@ -82,6 +86,8 @@ describe("PlayerProfile", function()
 			locker = Cosmetics.newLocker(),
 			pass = BattlePass.new(0),
 			quests = Quests.new(0, 0),
+			boostSeconds = 0,
+			receipts = {},
 		})
 	end)
 
@@ -94,7 +100,7 @@ describe("PlayerProfile", function()
 		expect(data.locker.owned.glove_ocean).toBe(true)
 		expect(data.locker.equipped.Glove).toBe("glove_ocean")
 		-- The screen gets a copy: changing the data afterwards does not change a view it already has.
-		local view = PlayerProfile.view(data)
+		local view = PlayerProfile.view(data, 0)
 		data.locker.equipped.Glove = "glove_classic"
 		expect(view.locker.equipped.Glove).toBe("glove_ocean")
 	end)
@@ -116,7 +122,7 @@ describe("PlayerProfile", function()
 		expect(data.music).toBe(false)
 		expect(data.soundEffects).toBe(false)
 		expect(PlayerProfile.setSetting(data, "Music", true)).toBe(true)
-		local view = PlayerProfile.view(data)
+		local view = PlayerProfile.view(data, 0)
 		expect(view.screenShake).toBe(false)
 		expect(view.music).toBe(true)
 		expect(view.soundEffects).toBe(false)
@@ -147,7 +153,7 @@ describe("PlayerProfile", function()
 			boxes = 0,
 			gains = gains,
 		})
-		local view = PlayerProfile.view(data)
+		local view = PlayerProfile.view(data, 0)
 		expect(view.coins).toBe(175)
 		expect(view.xp).toBe(85)
 	end)
@@ -347,7 +353,7 @@ describe("PlayerProfile", function()
 	it("gives the screen a copy of the pass and the quests", function()
 		local data = PlayerProfile.new()
 		data.quests.progress.daily_ko = 2
-		local view = PlayerProfile.view(data)
+		local view = PlayerProfile.view(data, 0)
 		data.quests.progress.daily_ko = 3
 		data.pass.xp = 50
 		expect(view.quests.progress.daily_ko).toBe(2)
@@ -357,6 +363,113 @@ describe("PlayerProfile", function()
 	it("knows the day, the week and the season of a moment", function()
 		-- Sunday 20 December 2026, 12:00 UTC: in the week of Monday 14 December, when season 1 starts.
 		expect(PlayerProfile.momentOf(20807 * 86400 + 43200)).toEqual({ day = 20807, week = 2971, season = 1 })
+	end)
+
+	it("pays a coin bundle once, however often Roblox reports the purchase", function()
+		local data = PlayerProfile.new()
+		data.coins = 20
+		local bundle: Offers.Product = { id = "coins_1000", coins = 1000, boostSeconds = 0, premiumSeason = 0 }
+		local paid = PlayerProfile.payReceipt(data, "purchase-1", bundle, at(20807, 1), Config.robux)
+		expect(paid and paid.coins).toBe(1000)
+		expect(paid and paid.balance).toBe(1020)
+		expect(data.coins).toBe(1020)
+		expect(PlayerProfile.hasReceipt(data, "purchase-1")).toBe(true)
+		expect(PlayerProfile.payReceipt(data, "purchase-1", bundle, at(20807, 1), Config.robux)).toBeNil()
+		expect(data.coins).toBe(1020)
+		-- A boost adds coins only through matches: buying one gives no coins and no XP.
+		expect(data.xp).toBe(0)
+	end)
+
+	it("remembers only the latest purchases", function()
+		local data = PlayerProfile.new()
+		local bundle: Offers.Product = { id = "coins_1000", coins = 1000, boostSeconds = 0, premiumSeason = 0 }
+		local settings = table.clone(Config.robux)
+		settings.receiptsKept = 3
+		for number = 1, 5 do
+			PlayerProfile.payReceipt(data, `purchase-{number}`, bundle, at(20807, 1), settings)
+		end
+		expect(data.receipts).toEqual({ "purchase-3", "purchase-4", "purchase-5" })
+		expect(data.coins).toBe(5000)
+	end)
+
+	it("adds an hour of 2x coins for every boost bought, and runs it down while the player is in the game", function()
+		local data = PlayerProfile.new()
+		local boost: Offers.Product = { id = "boost", coins = 0, boostSeconds = 3600, premiumSeason = 0 }
+		expect(PlayerProfile.boostFactor(data)).toBe(1)
+		PlayerProfile.payReceipt(data, "a", boost, at(20807, 1), Config.robux)
+		local paid = PlayerProfile.payReceipt(data, "b", boost, at(20807, 1), Config.robux)
+		expect(paid and paid.boostSeconds).toBe(3600)
+		expect(paid and paid.coins).toBe(0)
+		expect(data.boostSeconds).toBe(7200)
+		expect(PlayerProfile.boostFactor(data)).toBe(2)
+		-- The screen sees when it runs out, in server time.
+		expect(PlayerProfile.view(data, 1000).boostEndsAt).toBe(8200)
+		expect(PlayerProfile.tickBoost(data, 7000)).toBe(false)
+		expect(PlayerProfile.tickBoost(data, 300)).toBe(true)
+		expect(data.boostSeconds).toBe(0)
+		expect(PlayerProfile.boostFactor(data)).toBe(1)
+		expect(PlayerProfile.tickBoost(data, 5)).toBe(false)
+		expect(PlayerProfile.view(data, 1000).boostEndsAt).toBe(0)
+	end)
+
+	it("unlocks the premium pass of the season it was bought for, with every premium reward reached", function()
+		local data = PlayerProfile.new()
+		data.pass = BattlePass.new(1)
+		data.pass.xp = 2 * 350
+		data.pass.freeGiven = 2
+		local premium: Offers.Product = { id = "premium_1", coins = 0, boostSeconds = 0, premiumSeason = 1 }
+		local paid = PlayerProfile.payReceipt(data, "p1", premium, at(20807, 1), Config.robux)
+		expect(paid and paid.premium).toBe(true)
+		expect(paid and paid.premiumInstead).toBe(false)
+		expect(paid and #paid.premiumRewards).toBe(2)
+		expect(data.pass.premium).toBe(true)
+		-- (Tier 2's premium reward is coins.)
+		expect(paid and paid.coins).toBe(0)
+		expect(paid and paid.balance).toBe(Config.pass.premiumCoins)
+		expect(data.locker.owned.glove_shark).toBe(true)
+	end)
+
+	it("pays coins instead for a premium pass that cannot be unlocked, so no purchase is lost", function()
+		local premium: Offers.Product = { id = "premium_1", coins = 0, boostSeconds = 0, premiumSeason = 1 }
+		-- Bought twice: the second purchase pays coins.
+		local data = PlayerProfile.new()
+		data.pass = BattlePass.new(1)
+		PlayerProfile.payReceipt(data, "p1", premium, at(20807, 1), Config.robux)
+		local twice = PlayerProfile.payReceipt(data, "p2", premium, at(20807, 1), Config.robux)
+		expect(twice and twice.premium).toBe(false)
+		expect(twice and twice.premiumInstead).toBe(true)
+		expect(twice and twice.hadPremium).toBe(true)
+		expect(twice and twice.coins).toBe(Config.robux.premium.insteadCoins)
+		-- Bought for season 1 but only counted in season 2 (a purchase Roblox reports late): coins too.
+		local late = PlayerProfile.new()
+		local paid = PlayerProfile.payReceipt(late, "p3", premium, at(20850, 2), Config.robux)
+		expect(paid and paid.premiumInstead).toBe(true)
+		expect(paid and paid.hadPremium).toBe(false)
+		expect(late.coins).toBe(Config.robux.premium.insteadCoins)
+		expect(late.pass.premium).toBe(false)
+	end)
+
+	it("gives an exclusive whose game pass the player owns, once", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.grantExclusive(data, "glove_galaxy")).toBe(true)
+		expect(data.locker.owned.glove_galaxy).toBe(true)
+		expect(data.locker.unseen.glove_galaxy).toBe(true)
+		expect(PlayerProfile.grantExclusive(data, "glove_galaxy")).toBe(false)
+		-- Only Robux-only items are given this way.
+		expect(PlayerProfile.grantExclusive(data, "glove_ocean")).toBe(false)
+		expect(data.locker.owned.glove_ocean).toBeNil()
+	end)
+
+	it("repairs boost time and purchases that went wrong", function()
+		local data = PlayerProfile.new() :: any
+		data.boostSeconds = 0 / 0
+		data.receipts = { "a", 5, "b" } :: { any }
+		PlayerProfile.repair(data)
+		expect(data.boostSeconds).toBe(0)
+		expect(data.receipts).toEqual({ "a", "b" })
+		data.boostSeconds = 90.5
+		PlayerProfile.repair(data)
+		expect(data.boostSeconds).toBe(90.5)
 	end)
 
 	it("sends each player's view under a name of their own", function()

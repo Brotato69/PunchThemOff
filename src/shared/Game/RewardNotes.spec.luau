@@ -117,4 +117,48 @@ describe("RewardNotes", function()
 		expect(RewardNotes.amounts(30, 0)).toBe("+30 coins")
 		expect(RewardNotes.amounts(0, 0)).toBe("")
 	end)
+
+	it("announces what a Robux purchase gave", function()
+		local function paid(
+			product: { id: string, coins: number, boostSeconds: number, premiumSeason: number }
+		): PlayerProfile.Paid
+			return {
+				product = product,
+				coins = product.coins,
+				boostSeconds = product.boostSeconds,
+				premium = false,
+				premiumRewards = {},
+				premiumInstead = false,
+				hadPremium = false,
+				balance = 0,
+			}
+		end
+		local coins =
+			RewardNotes.fromPaid(paid({ id = "coins_3000", coins = 3000, boostSeconds = 0, premiumSeason = 0 }))
+		expect(#coins).toBe(1)
+		expect(words(coins[1])).toBe("Thank you! / +3,000 coins")
+		local boost = RewardNotes.fromPaid(paid({ id = "boost", coins = 0, boostSeconds = 3600, premiumSeason = 0 }))
+		expect(#boost).toBe(1)
+		expect(words(boost[1])).toBe("2x coins! / +1 hour of 2x coins from matches")
+
+		local premium = paid({ id = "premium_1", coins = 0, boostSeconds = 0, premiumSeason = 1 })
+		premium.premium = true
+		premium.premiumRewards = { { track = "Premium", tier = 1, item = "glove_shark", coins = 0 } }
+		local unlocked = RewardNotes.fromPaid(premium)
+		expect(#unlocked).toBe(2)
+		expect(words(unlocked[1])).toBe("Premium pass unlocked! / Every premium reward you reached is yours")
+		expect(words(unlocked[2])).toBe("Tier 1 Premium: Shark Bite / New in your Locker")
+
+		local instead = paid({ id = "premium_1", coins = 0, boostSeconds = 0, premiumSeason = 1 })
+		instead.premiumInstead = true
+		instead.hadPremium = true
+		instead.coins = 5000
+		expect(words(RewardNotes.fromPaid(instead)[1])).toBe("Premium pass / You already had it, so: +5,000 coins")
+		instead.hadPremium = false
+		expect(words(RewardNotes.fromPaid(instead)[1])).toBe("Premium pass / That season is over, so: +5,000 coins")
+
+		local item = RewardNotes.boughtItem("glove_galaxy")
+		expect(words(item)).toBe("Galaxy Glove / New in your Locker")
+		expect(RewardNotes.toasts({ item })[1].item).toBe("glove_galaxy")
+	end)
 end)

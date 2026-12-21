@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
+local Offers = require(ReplicatedStorage.Shared.Game.Offers)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 
 export type PlayerData = {
@@ -51,6 +52,16 @@ export type PlayerData = {
 	-- reached is given at once, and their screen is told. Returns the rewards given, or nil if they already had it, this
 	-- season has no pass, or their data is not loaded.
 	unlockPremium: (player: Player) -> { BattlePass.Given }?,
+	-- What the coins a match pays the player are multiplied by right now: 2 while they have coin boost time, else 1.
+	boostFactor: (player: Player) -> number,
+	-- Pays a Robux purchase of a developer product (`purchaseId` is Roblox's id for it) to the player with this user
+	-- id, if they are in this server (see PlayerProfile.payReceipt). Waits until the purchase is safely saved, so a
+	-- server that stops right after cannot lose it or pay it twice. Returns whether it is paid and saved (false: the
+	-- player is not here or left, so Roblox should ask again later), and what it gave (nil if it was paid before).
+	payReceipt: (userId: number, purchaseId: string, product: Offers.Product) -> (boolean, PlayerProfile.Paid?),
+	-- Gives the player a Robux-only cosmetic whose game pass they own (see PlayerProfile.grantExclusive). Returns
+	-- whether it is new to them, or nil if their data is not loaded.
+	grantExclusive: (player: Player, id: string) -> boolean?,
 	-- Adds something to do with a player who is leaving the game just before their data is saved and put away (for
 	-- example paying them for the match they leave). It runs while their data can still be changed.
 	onLeaving: (hook: (player: Player) -> ()) -> (),

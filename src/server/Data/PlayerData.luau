@@ -3,7 +3,10 @@
 -- Loads, changes and saves every player's data with ProfileStore (adapted from Bombastic).
 --
 -- Every few seconds it also looks whether a new day, week or Battle Pass season has started, so each player's screen
--- shows the new quests and the new pass straight away (see PlayerProfile.refresh).
+-- shows the new quests and the new pass straight away (see PlayerProfile.refresh), and runs down the coin boost of
+-- every player here (it only runs while they are in the game).
+--
+-- A Robux purchase is only reported as paid once it is in the saved data, so it can never be lost or paid twice.
 --
 -- Data is only ever used after it has loaded. If it cannot be loaded the player is told, and sent away a few seconds
 -- later instead of playing on with empty data, which would later overwrite their real save. Only one server at a time
@@ -12,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
 
 local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
@@ -21,6 +25,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Offers = require(ReplicatedStorage.Shared.Game.Offers)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
 local Quests = require(ReplicatedStorage.Shared.Game.Quests)
@@ -48,6 +53,10 @@ local KICK_MESSAGE_SESSION_ENDED = "Your data session ended. Please rejoin."
 local LOAD_ATTEMPTS = 5
 local LOAD_RETRY_SECONDS = 1.5
 local LOAD_POLL_SECONDS = 0.1
+-- While a Robux purchase waits to be saved: how often to look whether it is, and how long to give a save before
+-- asking for another.
+local SAVE_POLL_SECONDS = 0.25
+local SAVE_RETRY_SECONDS = 5
 
 local PlayerDataModule = {}
 
@@ -65,12 +74,24 @@ function PlayerDataModule.start(): PlayerData
 	local random = Random.new()
 	-- What to do with a leaving player before their data is put away (see `onLeaving`).
 	local leavingHooks: { (player: Player) -> () } = {}
+	-- When each player's coin boost was last run down (os.clock()).
+	local boostClock: { [Player]: number } = {}
+
+	-- Runs the player's coin boost down by the time since it was last run down. Returns whether that ran it out.
+	local function settleBoost(player: Player): boolean
+		local profile = profiles[player]
+		local now = os.clock()
+		local last = boostClock[player] or now
+		boostClock[player] = now
+		return profile ~= nil and PlayerProfile.tickBoost(profile.Data, now - last)
+	end
 
 	-- Tells the player's screen what their data looks like now.
 	local function publish(player: Player)
 		local profile, view = profiles[player], views[player]
 		if profile ~= nil and view ~= nil then
-			view.set(PlayerProfile.view(profile.Data))
+			settleBoost(player)
+			view.set(PlayerProfile.view(profile.Data, Workspace:GetServerTimeNow()))
 		end
 	end
 
@@ -133,6 +154,7 @@ function PlayerDataModule.start(): PlayerData
 		profile.OnSessionEnd:Connect(function()
 			profiles[player] = nil
 			views[player] = nil
+			boostClock[player] = nil
 			if player.Parent == Players then
 				task.spawn(sendAway, player, KICK_MESSAGE_SESSION_ENDED)
 			end
@@ -143,7 +165,8 @@ function PlayerDataModule.start(): PlayerData
 			return
 		end
 
-		local get, set = Charm.signal(PlayerProfile.view(profile.Data))
+		local get, set = Charm.signal(PlayerProfile.view(profile.Data, Workspace:GetServerTimeNow()))
+		boostClock[player] = os.clock()
 		profiles[player] = profile
 		views[player] = {
 			get = get,
@@ -175,6 +198,19 @@ function PlayerDataModule.start(): PlayerData
 		end
 	end))
 
+	-- The coin boost runs down while the player is in the game; their screen is told when it runs out.
+	trove:Add(task.spawn(function()
+		while true do
+			task.wait(Config.robux.boostTickSeconds)
+			for player in profiles do
+				if settleBoost(player) then
+					publish(player)
+					Log.info("Shop", `{player.Name}'s coin boost ran out`)
+				end
+			end
+		end
+	end))
+
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
 		local profile = profiles[player]
 		if profile == nil then
@@ -187,6 +223,8 @@ function PlayerDataModule.start(): PlayerData
 				hook(player)
 			end)
 		end
+		-- (The boost time they used up to now is counted before the save.)
+		settleBoost(player)
 		profile:EndSession()
 	end)
 
@@ -396,6 +434,74 @@ function PlayerDataModule.start(): PlayerData
 		logRewards(player, given)
 		announce(player, given)
 		return given
+	end
+
+	function self.boostFactor(player: Player): number
+		local profile = profiles[player]
+		if profile == nil then
+			return 1
+		end
+		settleBoost(player)
+		return PlayerProfile.boostFactor(profile.Data)
+	end
+
+	function self.payReceipt(
+		userId: number,
+		purchaseId: string,
+		product: Offers.Product
+	): (boolean, PlayerProfile.Paid?)
+		local player = Players:GetPlayerByUserId(userId)
+		if player == nil or not self.waitUntilLoaded(player) then
+			return false, nil
+		end
+		local profile = profiles[player]
+		if profile == nil or not profile:IsActive() then
+			return false, nil
+		end
+		settleBoost(player)
+		local paid =
+			PlayerProfile.payReceipt(profile.Data, purchaseId, product, PlayerProfile.momentOf(os.time()), Config.robux)
+		if paid ~= nil then
+			publish(player)
+			Log.info("Shop", `{player.Name} bought {product.id} with Robux ({paid.balance} coins now)`)
+			if paid.premium then
+				Log.info("Pass", `{player.Name} has the premium pass of season {profile.Data.pass.season}`)
+				logRewards(player, paid.premiumRewards)
+			elseif paid.premiumInstead then
+				Log.info("Shop", `{player.Name} could not get {product.id}, so got {paid.coins} coins instead`)
+			end
+		end
+
+		-- Roblox is told the purchase is paid only once it is in the saved data.
+		local nextSave = 0
+		while profile:IsActive() do
+			local saved = (profile.LastSavedData :: any).receipts
+			if type(saved) == "table" and table.find(saved, purchaseId) ~= nil then
+				return true, paid
+			end
+			if os.clock() >= nextSave then
+				profile:Save()
+				nextSave = os.clock() + SAVE_RETRY_SECONDS
+			end
+			task.wait(SAVE_POLL_SECONDS)
+		end
+		return false, nil
+	end
+
+	function self.grantExclusive(player: Player, id: string): boolean?
+		local profile = profiles[player]
+		if profile == nil then
+			return nil
+		end
+		local new = PlayerProfile.grantExclusive(profile.Data, id)
+		if new then
+			publish(player)
+			-- Saved straight away: it was paid for.
+			profile:Save()
+			local item = Catalogue.item(id)
+			Log.info("Shop", `{player.Name} owns the game pass of {if item ~= nil then item.name else id}`)
+		end
+		return new
 	end
 
 	function self.onLeaving(hook: (player: Player) -> ())

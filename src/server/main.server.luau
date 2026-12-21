@@ -53,6 +53,8 @@ local PayoutService = require(script.Parent.Match.PayoutService)
 local PunchService = require(script.Parent.Match.PunchService)
 local ProgressService = require(script.Parent.Progress.ProgressService)
 local CosmeticsService = require(script.Parent.Shop.CosmeticsService)
+local GamePasses = require(script.Parent.Shop.GamePasses)
+local Receipts = require(script.Parent.Shop.Receipts)
 local FriendBonusService = require(script.Parent.Social.FriendBonusService)
 local Sync = require(script.Parent.Sync)
 
@@ -289,12 +291,25 @@ end)
 
 -- The coin shop and the Locker: the server checks every purchase and every change of cosmetics, and puts what each
 -- player wears on them for every screen to see.
-CosmeticsService.start({
+local cosmetics = CosmeticsService.start({
 	data = data,
 	inMatch = function(userId: number): boolean
 		return match.isAlive(userId)
 	end,
 	onBought = analytics.bought,
+})
+
+-- What Robux buys: the coin bundles, the coin boost and the premium pass are paid once they are safely saved, and the
+-- exclusive cosmetics come with their game passes.
+Receipts.start({ data = data, onPaid = analytics.purchased })
+GamePasses.start({
+	data = data,
+	wear = function(player: Player, category, id: string)
+		cosmetics.wear(player, category, id)
+	end,
+	inMatch = function(userId: number): boolean
+		return match.isAlive(userId)
+	end,
 })
 
 -- The Battle Pass, the quests and the boxes: a screen can only ask to open a box the player has, and say it looked at
@@ -351,4 +366,4 @@ spawner = Spawner.start({
 	end,
 })
 
-Log.info("Main", "Punch Them Off server started (stage 9: Battle Pass and quests)")
+Log.info("Main", "Punch Them Off server started (stage 10: Robux offers)")

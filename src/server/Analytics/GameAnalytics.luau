@@ -1,7 +1,7 @@
 --!strict
 
 -- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches, quests, the Battle Pass,
--- boxes and Punch Park pay, the coins spent in the shop, a new player's first steps (the onboarding funnel), every
+-- boxes and Punch Park pay, the coins bought with Robux (Roblox counts the Robux itself), the coins spent in the shop, a new player's first steps (the onboarding funnel), every
 -- fighter's match (in it, took part, still there at the end), the Battle Pass tiers players reach (a funnel per season),
 -- how long fights last, punches thrown and missed, knock-offs, players leaving a match early, how many matches players
 -- play in a row, weekly quest sets finished and what boxes hold. It only listens, and never changes the game.
@@ -15,6 +15,7 @@ local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
 local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
+local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local Quests = require(ReplicatedStorage.Shared.Game.Quests)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
@@ -40,6 +41,8 @@ export type GameAnalytics = MatchListener.Listener & {
 	bought: (player: Player, itemId: string, price: number, balance: number) -> (),
 	-- A player opened a box; `balance` is their coins after it.
 	boxOpened: (player: Player, opened: Boxes.Opened, balance: number) -> (),
+	-- A Robux purchase of a developer product was paid (see PlayerProfile.payReceipt).
+	purchased: (player: Player, paid: PlayerProfile.Paid) -> (),
 	stop: () -> (),
 }
 
@@ -323,6 +326,22 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 				Enum.AnalyticsEconomyTransactionType.Gameplay,
 				"BoxDuplicate"
 			)
+		end,
+		purchased = function(player: Player, purchase: PlayerProfile.Paid)
+			-- The premium pass's rewards first (as a match's are), then the coins bought. Roblox's own purchase
+			-- analytics already count the Robux and the boosts.
+			local before = purchase.balance - purchase.coins - passCoins(purchase.premiumRewards)
+			local balance = logPassCoins(player, purchase.premiumRewards, before)
+			if purchase.coins > 0 then
+				Analytics.earned(
+					player,
+					"Coins",
+					purchase.coins,
+					balance + purchase.coins,
+					Enum.AnalyticsEconomyTransactionType.IAP,
+					if purchase.premiumInstead then "PremiumInstead" else purchase.product.id
+				)
+			end
 		end,
 
 		stop = function()

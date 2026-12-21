@@ -298,6 +298,53 @@ export type BoxSettings = {
 	openLimit: RequestLimit,
 }
 
+-- One bundle of coins sold for Robux (stage 10).
+export type CoinBundle = {
+	-- Its name in the analytics. Never change it.
+	id: string,
+	coins: number,
+	-- The price to give it on Roblox (a placeholder until the owner decides). The shop shows the price Roblox has.
+	robux: number,
+	-- Its developer product on Roblox. 0 until the owner makes it: the shop then shows it as "coming soon".
+	productId: number,
+	-- The bundle with the "Best seller" ribbon.
+	bestSeller: boolean?,
+}
+
+-- One Robux-only cosmetic (an item in Game/Catalogue.luau whose source is "Robux"), sold as a game pass: bought once
+-- and owned forever.
+export type Exclusive = {
+	item: string,
+	-- The price to give it on Roblox (a placeholder until the owner decides). The shop shows the price Roblox has.
+	robux: number,
+	-- Its game pass on Roblox. 0 until the owner makes it: the shop then shows it as "coming soon".
+	passId: number,
+}
+
+-- What Robux buys (stage 10): coins, a coin boost, the three exclusive cosmetics and each season's premium Battle Pass.
+-- Nothing for sale changes how the game plays. The prices and ids are placeholders until the owner makes the products
+-- on Roblox (see docs/robux-setup.md).
+export type RobuxSettings = {
+	coinBundles: { CoinBundle },
+	-- The coin boost: what it multiplies the coins a match pays by, how long one lasts (in seconds of being in the game:
+	-- it does not run while the player is away), its price and its developer product. Buying it again adds its time
+	-- and never raises the multiplier, and there is no limit to how much time a player can hold.
+	boost: { factor: number, seconds: number, robux: number, productId: number },
+	exclusives: { Exclusive },
+	-- The premium Battle Pass: its price, and its developer product for each season, by season number (a new product
+	-- every season, because a game pass can be bought only once). A purchase that cannot unlock it (the player has it
+	-- already, or its season is over) pays `insteadCoins` coins instead, so a purchase is never lost.
+	premium: { robux: number, products: { [number]: number }, insteadCoins: number },
+	-- How many of a player's latest purchases their saved data remembers, so a purchase Roblox reports twice pays once.
+	receiptsKept: number,
+	-- How often a running boost's time is counted down (and the player told when it runs out), in seconds.
+	boostTickSeconds: number,
+	-- How often the server asks Roblox whether a player owns a game pass before giving up until their next visit, and
+	-- how long it waits between tries, in seconds.
+	passTries: number,
+	passRetrySeconds: number,
+}
+
 -- The weekly wins leaderboard in the lobby: the players who won the most matches this week, in every server. A new
 -- week starts on Monday at 00:00 UTC.
 export type LeaderboardSettings = {
@@ -599,6 +646,27 @@ local boxes: BoxSettings = {
 	openLimit = { burst = 2, perSecond = 0.5 },
 }
 
+-- Placeholder prices: bigger bundles give more coins per Robux. Every id is 0 until the owner makes the products.
+local robux: RobuxSettings = {
+	coinBundles = {
+		{ id = "coins_1000", coins = 1000, robux = 99, productId = 0 },
+		{ id = "coins_3000", coins = 3000, robux = 249, productId = 0 },
+		{ id = "coins_8000", coins = 8000, robux = 549, productId = 0, bestSeller = true },
+		{ id = "coins_20000", coins = 20000, robux = 1199, productId = 0 },
+	},
+	boost = { factor = 2, seconds = 60 * 60, robux = 99, productId = 0 },
+	exclusives = {
+		{ item = "glove_galaxy", robux = 499, passId = 0 },
+		{ item = "hit_rainbow", robux = 399, passId = 0 },
+		{ item = "text_mega", robux = 249, passId = 0 },
+	},
+	premium = { robux = 399, products = { 0 }, insteadCoins = 5000 },
+	receiptsKept = 50,
+	boostTickSeconds = 5,
+	passTries = 3,
+	passRetrySeconds = 3,
+}
+
 local leaderboard: LeaderboardSettings = {
 	storeName = "WeeklyWins_v1",
 	rows = 10,
@@ -683,6 +751,7 @@ return {
 	pass = pass,
 	quests = quests,
 	boxes = boxes,
+	robux = robux,
 	leaderboard = leaderboard,
 	idle = idle,
 	data = data,

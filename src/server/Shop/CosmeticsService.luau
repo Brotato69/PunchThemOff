@@ -36,6 +36,13 @@ export type Deps = {
 	onBought: (player: Player, itemId: string, price: number, balance: number) -> (),
 }
 
+export type CosmeticsService = {
+	-- Puts an item the player owns on them (or empties a slot with ""), for every screen to see. Returns the answer for
+	-- their screen (see Cosmetics.equip, or NotReady).
+	wear: (player: Player, category: Catalogue.Category, id: string) -> string,
+	stop: () -> (),
+}
+
 local CosmeticsService = {}
 
 local function nameOf(id: string): string
@@ -43,8 +50,8 @@ local function nameOf(id: string): string
 	return if id == "" then "nothing" elseif item ~= nil then item.name else id
 end
 
--- Starts answering requests. Returns a function that stops it.
-function CosmeticsService.start(deps: Deps): () -> ()
+-- Starts answering requests.
+function CosmeticsService.start(deps: Deps): CosmeticsService
 	local trove = Trove.new()
 	local limiter = RateLimiter.new({
 		buy = Config.shop.buyLimit,
@@ -128,9 +135,12 @@ function CosmeticsService.start(deps: Deps): () -> ()
 		end
 	end))
 
-	return function()
-		trove:Destroy()
-	end
+	return {
+		wear = wear,
+		stop = function()
+			trove:Destroy()
+		end,
+	}
 end
 
 return CosmeticsService

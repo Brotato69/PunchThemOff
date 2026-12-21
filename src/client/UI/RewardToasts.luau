@@ -15,6 +15,7 @@ local RewardNotes = require(ReplicatedStorage.Shared.Game.RewardNotes)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local BoxArt = require(script.Parent.BoxArt)
 local ItemArt = require(script.Parent.ItemArt)
+local OfferArt = require(script.Parent.OfferArt)
 local Style = require(script.Parent.Style)
 
 local create = Vide.create
@@ -42,17 +43,19 @@ local function headlineColor(toast: RewardNotes.Toast): Color3
 	local kind = toast.kind
 	if kind == "Quest" then
 		return Style.GREEN
-	elseif kind == "QuestSet" then
+	elseif kind == "QuestSet" or kind == "BoughtBoost" then
 		return Style.ORANGE
 	end
-	local item = if kind == "PassItem" and toast.item ~= nil then Catalogue.item(toast.item) else nil
+	local showsItem = kind == "PassItem" or kind == "BoughtItem"
+	local item = if showsItem and toast.item ~= nil then Catalogue.item(toast.item) else nil
 	if item == nil then
 		return Style.GOLD
 	end
 	return if item.rarity == "Common" then Style.WHITE else Catalogue.rarityColor(item.rarity)
 end
 
--- The picture on the left: a tick for a quest, the box, the tier's number, a coin, or the item or title.
+-- The picture on the left: a tick for a quest, the box, the tier's number, a coin, the boost's badge, the premium
+-- pass's star, or the item or title.
 local function picture(toast: RewardNotes.Toast): Instance
 	local holder = create("Frame")({
 		Name = "Picture",
@@ -70,12 +73,18 @@ local function picture(toast: RewardNotes.Toast): Instance
 			holder
 	elseif kind == "QuestSet" then
 		BoxArt.draw(PICTURE).Parent = holder
-	elseif kind == "PassCoins" then
+	elseif kind == "PassCoins" or kind == "PremiumCoins" then
 		Style.coin(PICTURE - 14, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 		}).Parent =
 			holder
+	elseif kind == "BoughtCoins" then
+		OfferArt.coins(PICTURE, 3).Parent = holder
+	elseif kind == "BoughtBoost" then
+		OfferArt.boost(PICTURE - 6).Parent = holder
+	elseif kind == "BoughtPremium" then
+		OfferArt.premium(PICTURE + 4).Parent = holder
 	elseif kind == "Tier" then
 		Style.panel({
 			Name = "Tier",

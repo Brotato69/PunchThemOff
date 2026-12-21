@@ -4,9 +4,13 @@
 -- be tested. The server (PlayerData) loads and saves it with ProfileStore; the player's own screen gets a copy of what
 -- it may show (`view`).
 local BattlePass = require(script.Parent.BattlePass)
+local BoostRules = require(script.Parent.BoostRules)
 local Boxes = require(script.Parent.Boxes)
 local Calendar = require(script.Parent.Calendar)
+local Catalogue = require(script.Parent.Catalogue)
+local Config = require(script.Parent.Parent.Config)
 local Cosmetics = require(script.Parent.Cosmetics)
+local Offers = require(script.Parent.Offers)
 local Quests = require(script.Parent.Quests)
 local Seasons = require(script.Parent.Seasons)
 
@@ -40,6 +44,11 @@ export type Data = {
 	-- Their Battle Pass this season (stage 9, see BattlePass), and their daily and weekly quests and boxes (see Quests).
 	pass: BattlePass.PassData,
 	quests: Quests.QuestData,
+	-- How much coin boost time they have left, in seconds (stage 10). It runs down only while they are in the game.
+	boostSeconds: number,
+	-- The ids of their latest Robux purchases (at most Config.robux.receiptsKept), so a purchase that Roblox reports
+	-- twice pays once.
+	receipts: { string },
 }
 
 -- What the player's own screen sees of their data.
@@ -57,6 +66,9 @@ export type View = {
 	locker: Cosmetics.Locker,
 	pass: BattlePass.PassData,
 	quests: Quests.QuestData,
+	-- When their coin boost runs out, in server time (Workspace:GetServerTimeNow()); 0 without one. It stays the same
+	-- while they are in the game (that is when the boost runs), so the screen counts down by itself.
+	boostEndsAt: number,
 }
 
 -- The switches in the settings window, as the screen names them when it asks the server to remember one.
@@ -123,6 +135,24 @@ export type BoxResult = {
 	boxes: number,
 }
 
+-- What a Robux purchase of a developer product gave the player (stage 10).
+export type Paid = {
+	-- The product (see Offers.Product).
+	product: Offers.Product,
+	-- The coins it gave: a coin bundle's, or what a premium pass that could not be unlocked paid instead.
+	coins: number,
+	-- The boost time it added, in seconds.
+	boostSeconds: number,
+	-- Whether it unlocked the premium pass, with the rewards that gave at once; or whether it paid coins instead, and if
+	-- so whether that was because the player had it already (else its season was over).
+	premium: boolean,
+	premiumRewards: { BattlePass.Given },
+	premiumInstead: boolean,
+	hadPremium: boolean,
+	-- The player's coins after it.
+	balance: number,
+}
+
 local COUNTERS = {
 	"wins",
 	"knockOffs",
@@ -153,6 +183,8 @@ function PlayerProfile.new(): Data
 		locker = Cosmetics.newLocker(),
 		pass = BattlePass.new(0),
 		quests = Quests.new(0, 0),
+		boostSeconds = 0,
+		receipts = {},
 	}
 end
 
@@ -172,6 +204,14 @@ function PlayerProfile.repair(data: Data)
 	data.locker = Cosmetics.repair(raw.locker)
 	data.pass = BattlePass.repair(raw.pass)
 	data.quests = Quests.repair(raw.quests)
+	data.boostSeconds = BoostRules.add(raw.boostSeconds, 0)
+	local receipts: { string } = {}
+	for _, id in raw.receipts do
+		if type(id) == "string" then
+			table.insert(receipts, id)
+		end
+	end
+	data.receipts = receipts
 end
 
 -- The numbers the player's milestone titles are earned by (from their saved data, or the view of it).
@@ -213,7 +253,8 @@ local function copyLocker(locker: Cosmetics.Locker): Cosmetics.Locker
 	}
 end
 
-function PlayerProfile.view(data: Data): View
+-- What the player's screen sees of their data, at `now` (in server time, Workspace:GetServerTimeNow()).
+function PlayerProfile.view(data: Data, now: number): View
 	return {
 		tutorialDone = data.tutorialDone,
 		wins = data.wins,
@@ -228,6 +269,7 @@ function PlayerProfile.view(data: Data): View
 		locker = copyLocker(data.locker),
 		pass = table.clone(data.pass),
 		quests = Quests.copy(data.quests),
+		boostEndsAt = if data.boostSeconds > 0 then now + data.boostSeconds else 0,
 	}
 end
 
@@ -392,6 +434,81 @@ function PlayerProfile.setSetting(data: Data, setting: Setting, on: boolean): bo
 		data.soundEffects = on
 	end
 	return true
+end
+
+-- What the coins a match pays the player are multiplied by right now: the boost's factor while they have boost time,
+-- 1 without.
+function PlayerProfile.boostFactor(data: Data): number
+	return BoostRules.factor(data.boostSeconds, Config.robux.boost.factor)
+end
+
+-- `seconds` of being in the game have passed: the boost runs down. Returns whether this ran it out.
+function PlayerProfile.tickBoost(data: Data, seconds: number): boolean
+	if data.boostSeconds <= 0 then
+		return false
+	end
+	data.boostSeconds = BoostRules.tick(data.boostSeconds, seconds)
+	return data.boostSeconds <= 0
+end
+
+-- Whether the Robux purchase `purchaseId` was paid already.
+function PlayerProfile.hasReceipt(data: Data, purchaseId: string): boolean
+	return table.find(data.receipts, purchaseId) ~= nil
+end
+
+-- Pays a Robux purchase of a developer product (`purchaseId` is Roblox's id for it): a coin bundle's coins, boost time,
+-- or the premium pass of the season `at` is in, with every premium reward of the tiers the player reached. A premium
+-- pass that cannot be unlocked (they have it already, or the purchase is for another season) pays `insteadCoins`
+-- coins instead, so a purchase is never lost. Returns what it gave, or nil if this purchase was paid already.
+function PlayerProfile.payReceipt(
+	data: Data,
+	purchaseId: string,
+	product: Offers.Product,
+	at: Moment,
+	settings: Config.RobuxSettings
+): Paid?
+	if PlayerProfile.hasReceipt(data, purchaseId) then
+		return nil
+	end
+	local paid: Paid = {
+		product = product,
+		coins = whole(product.coins),
+		boostSeconds = BoostRules.add(product.boostSeconds, 0),
+		premium = false,
+		premiumRewards = {},
+		premiumInstead = false,
+		hadPremium = false,
+		balance = 0,
+	}
+	if product.premiumSeason > 0 then
+		local thisSeason = product.premiumSeason == at.season
+		local given = if thisSeason then PlayerProfile.unlockPremium(data, at) else nil
+		if given ~= nil then
+			paid.premium = true
+			paid.premiumRewards = given
+		else
+			paid.premiumInstead = true
+			paid.hadPremium = thisSeason and data.pass.premium
+			paid.coins += whole(settings.premium.insteadCoins)
+		end
+	end
+	data.coins += paid.coins
+	data.boostSeconds = BoostRules.add(data.boostSeconds, paid.boostSeconds)
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > math.max(1, settings.receiptsKept) do
+		table.remove(data.receipts, 1)
+	end
+	paid.balance = data.coins
+	return paid
+end
+
+-- Gives the player a Robux-only cosmetic whose game pass they own. Returns whether it is new to them.
+function PlayerProfile.grantExclusive(data: Data, id: string): boolean
+	local item = Catalogue.item(id)
+	if item == nil or item.source ~= "Robux" then
+		return false
+	end
+	return Cosmetics.grant(data.locker, id)
 end
 
 -- The name a player's own view is sent to their screen under. It holds their id, so nobody else's screen gets it.

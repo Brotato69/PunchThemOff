@@ -125,7 +125,19 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	equipItem = Remo.remote(isCategory, isItemId).returns(t.string),
 	markSeen = Remo.remote(isCategory),
 	rewards = Remo.remote(t.array(t.interface({
-		kind = t.literal("Quest", "QuestSet", "Tier", "PassItem", "PassCoins", "Title"),
+		kind = t.literal(
+			"Quest",
+			"QuestSet",
+			"Tier",
+			"PassItem",
+			"PassCoins",
+			"Title",
+			"BoughtCoins",
+			"BoughtBoost",
+			"BoughtPremium",
+			"PremiumCoins",
+			"BoughtItem"
+		),
 		id = t.string,
 		count = t.number,
 		coins = t.number,
