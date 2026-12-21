@@ -88,6 +88,13 @@ function BattlePass.refresh(pass: PassData, season: number): boolean
 	return true
 end
 
+-- The player's pass as it stands in `season`: their progress if it is for that season, else a fresh pass (a new season
+-- began after their data was last brought up to date). For the screen, which can see a season start before the server
+-- has updated the data. It never changes `pass`.
+function BattlePass.current(pass: PassData, season: number): PassData
+	return if pass.season == season then pass else BattlePass.new(season)
+end
+
 -- The tier an amount of pass XP reaches (0 before the first).
 function BattlePass.tierOf(xp: number): number
 	return math.clamp(whole(xp) // Config.pass.tierXp, 0, Config.pass.tiers)

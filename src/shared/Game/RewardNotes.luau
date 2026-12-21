@@ -26,12 +26,14 @@ export type Note = {
 	premium: boolean,
 }
 
--- One pop-up in the lobby: its kind (for its colour and picture), its words, and the item it shows (if any).
+-- One pop-up in the lobby: its kind (for its colour and picture), its words, the item it shows (if any), and the tier
+-- it is about (the last one for coins from several tiers; 0 for none).
 export type Toast = {
 	kind: Kind,
 	headline: string,
 	line: string,
 	item: string?,
+	tier: number,
 }
 
 local RewardNotes = {}
@@ -135,32 +137,42 @@ function RewardNotes.text(entry: Note): (string, string)
 end
 
 -- The pop-ups for a batch of notes, in their order: one for each note, except that the coins of every coin tier come
--- together in one, so reaching several tiers at once does not fill the screen.
+-- together in one ("+200 coins from tiers 2 and 4"), so reaching several tiers at once does not fill the screen.
 function RewardNotes.toasts(notes: { Note }): { Toast }
 	local toasts: { Toast } = {}
 	local coins = 0
 	local coinTiers: { number } = {}
+	local counted: { [number]: boolean } = {}
 	local coinToast: Toast? = nil
 	for _, entry in notes do
 		if entry.kind == "PassCoins" then
 			coins += entry.coins
-			table.insert(coinTiers, entry.count)
+			if not counted[entry.count] then
+				counted[entry.count] = true
+				table.insert(coinTiers, entry.count)
+			end
 			if coinToast == nil then
-				local toast: Toast = { kind = "PassCoins", headline = "", line = "" }
+				local toast: Toast = { kind = "PassCoins", headline = "", line = "", tier = 0 }
 				coinToast = toast
 				table.insert(toasts, toast)
 			end
 			continue
 		end
 		local headline, line = RewardNotes.text(entry)
-		local item = if entry.kind == "PassItem" or entry.kind == "Title" then entry.id else nil
-		table.insert(toasts, { kind = entry.kind, headline = headline, line = line, item = item })
+		local kind: Kind = entry.kind
+		local item = if kind == "PassItem" or kind == "Title" then entry.id else nil
+		local tier = if kind == "Tier" or kind == "PassItem" then entry.count else 0
+		table.insert(toasts, { kind = kind, headline = headline, line = line, item = item, tier = tier })
 	end
 	if coinToast ~= nil then
 		table.sort(coinTiers)
 		local first, last = coinTiers[1], coinTiers[#coinTiers]
 		coinToast.headline = "Battle Pass coins"
-		local tiers = if first == last then `tier {first}` else `tiers {first} to {last}`
+		coinToast.tier = last
+		local tiers = if #coinTiers == 1
+			then `tier {first}`
+			elseif #coinTiers == 2 then `tiers {first} and {last}`
+			else `{#coinTiers} tiers`
 		coinToast.line = `{RewardNotes.amounts(coins, 0)} from {tiers}`
 	end
 	return toasts

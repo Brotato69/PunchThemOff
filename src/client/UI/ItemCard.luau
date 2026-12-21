@@ -38,8 +38,8 @@ local function never(): boolean
 	return false
 end
 
--- A padlock in the bottom right corner of the picture.
-local function padlock(): Instance
+-- A padlock in the bottom right corner of its parent (a card's picture, or a Battle Pass reward).
+function ItemCard.padlock(): Instance
 	return create("Frame")({
 		Name = "Padlock",
 		AnchorPoint = Vector2.new(1, 1),
@@ -137,7 +137,7 @@ function ItemCard.new(props: Props): Instance
 			BorderSizePixel = 0,
 			Visible = locked,
 			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
-			padlock(),
+			ItemCard.padlock(),
 		}),
 		Style.text({
 			Name = "ItemName",

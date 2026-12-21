@@ -24,7 +24,7 @@ MenuWindow.PADDING = 16
 local MESSAGE_SECONDS = 3
 -- The window pops in: it starts this much smaller and grows to its size in this many seconds.
 local POP_SCALE = 0.85
-local POP_SECONDS = 0.2
+MenuWindow.POP_SECONDS = 0.2
 
 export type Props = {
 	name: string,
@@ -69,9 +69,11 @@ function MenuWindow.new(props: Props): Instance
 	Vide.effect(function()
 		if props.visible() then
 			pop.Scale = POP_SCALE
-			TweenService:Create(pop, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Scale = 1,
-			}):Play()
+			TweenService
+				:Create(pop, TweenInfo.new(MenuWindow.POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Scale = 1,
+				})
+				:Play()
 		end
 	end)
 

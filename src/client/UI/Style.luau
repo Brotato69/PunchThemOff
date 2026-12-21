@@ -26,6 +26,7 @@ Style.YELLOW = Color3.fromRGB(255, 226, 70)
 Style.COIN_MIDDLE = Color3.fromRGB(235, 160, 20)
 Style.XP = Color3.fromRGB(120, 200, 255)
 Style.PURPLE = Color3.fromRGB(150, 84, 230)
+Style.TEAL = Color3.fromRGB(30, 170, 160)
 
 -- The cartoon shading: full colour at the top, a little darker at the bottom. It works on any background colour. Only
 -- for frames: on a text label or a button it would shade the letters too.
@@ -133,6 +134,42 @@ function Style.dot(props: { [any]: any }): Instance
 			Comic = true,
 			StrokeThickness = 1.5,
 			Text = "!",
+		})
+	)
+	return create("Frame")(props)
+end
+
+-- A green badge with a white tick, `size` pixels across, for something done or given. Set where it goes with the props.
+function Style.tick(size: number, props: { [any]: any }): Instance
+	props.Name = props.Name or "Tick"
+	props.Size = UDim2.fromOffset(size, size)
+	props.BackgroundColor3 = Style.GREEN
+	props.BorderSizePixel = 0
+	table.insert(props, create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }))
+	table.insert(props, create("UIStroke")({ Color = Style.OUTLINE, Thickness = math.max(1.5, size / 12) }))
+	-- The tick's short arm goes down to its point, the long one up from there.
+	table.insert(
+		props,
+		create("Frame")({
+			Name = "Short",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.34, 0.58),
+			Size = UDim2.fromScale(0.3, 0.15),
+			Rotation = 45,
+			BackgroundColor3 = Style.WHITE,
+			BorderSizePixel = 0,
+		})
+	)
+	table.insert(
+		props,
+		create("Frame")({
+			Name = "Long",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.58, 0.5),
+			Size = UDim2.fromScale(0.5, 0.15),
+			Rotation = -47,
+			BackgroundColor3 = Style.WHITE,
+			BorderSizePixel = 0,
 		})
 	)
 	return create("Frame")(props)

@@ -59,8 +59,9 @@ export type Parts = {
 	window: Instance,
 }
 
--- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none).
-local function SettingsWindow(settings: Settings.Settings, menu: Vide.Source<string>): Parts
+-- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none), and `position` where
+-- the button goes (in the HUD's column of buttons on the left).
+local function SettingsWindow(settings: Settings.Settings, menu: Vide.Source<string>, position: () -> UDim2): Parts
 	local function open(): boolean
 		return menu() == "Settings"
 	end
@@ -71,8 +72,7 @@ local function SettingsWindow(settings: Settings.Settings, menu: Vide.Source<str
 
 	local button = Style.button({
 		Name = "SettingsButton",
-		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(0, 12, 0.5, 31),
+		Position = position,
 		Size = UDim2.fromOffset(104, 46),
 		BackgroundColor3 = Style.BLUE,
 		Text = "Settings",

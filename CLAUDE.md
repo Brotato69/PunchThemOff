@@ -12,7 +12,9 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   stage 3 (damage and knockback), stage 4 (lobby, match flow and Punch Park), stage 5 (falling tiles), stage 6 (HUD,
   effects and sound, with a settings window), stage 7 (data and payouts: coins, XP, the payout pop-up, Punch Park
   coins, the friend bonus and analytics), stage 8 (locker and shop: the cosmetics catalogue and titles, the Locker with
-  a live preview, the coin shop, and everyone seeing each other's cosmetics), the weekly wins leaderboard in the lobby,
+  a live preview, the coin shop, and everyone seeing each other's cosmetics), stage 9 (Battle Pass and quests: the
+  30-tier seasonal pass with free and premium tracks, daily and weekly quests, the weekly box, their windows and the
+  reward pop-ups; premium goes on sale in stage 10), the weekly wins leaderboard in the lobby,
   the 17 Dec review changes to the fight (missed punches, standard hitbox, combo window, stronger first punch), and the
   18 Dec audit fixes (punch rate limit, credit after a reset).
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and

@@ -124,6 +124,14 @@ function Quests.refresh(quests: QuestData, day: number, week: number): boolean
 	return changed
 end
 
+-- The quests as they stand on `day` and in `week`: a copy, started again for a new day or week. For the screen, which
+-- can see a new day start before the server has updated the data. It never changes `quests`.
+function Quests.current(quests: QuestData, day: number, week: number): QuestData
+	local copy = Quests.copy(quests)
+	Quests.refresh(copy, day, week)
+	return copy
+end
+
 -- How far the player is with a quest (never more than its goal).
 function Quests.progressOf(quests: QuestData, quest: Config.Quest): number
 	return math.min(quests.progress[quest.id] or 0, quest.goal)

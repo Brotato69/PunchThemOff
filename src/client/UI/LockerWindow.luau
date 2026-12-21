@@ -12,6 +12,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
@@ -429,6 +430,14 @@ local function LockerWindow(props: Props): Instance
 							"Punch Park best",
 							count(function(view: PlayerProfile.View): number
 								return view.parkBest
+							end)
+						),
+						stat(
+							7,
+							"Battle Pass tier",
+							count(function(view: PlayerProfile.View): number
+								local season = Seasons.numberAt(workspace:GetServerTimeNow())
+								return BattlePass.tierOf(BattlePass.current(view.pass, season).xp)
 							end)
 						),
 					}),

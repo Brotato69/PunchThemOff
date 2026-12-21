@@ -86,24 +86,25 @@ function ProgressText.tierXp(into: number, needed: number, tier: number, tiers: 
 end
 
 -- What a tier's reward is, said when the player presses it: "Tier 15 Premium: Lava Fist (Legendary)" or
--- "Tier 3 Free: 50 coins", with what it takes if it is not theirs yet.
+-- "Tier 3 Free: 50 coins", and whether it is theirs, or what it takes: the premium pass, or the XP still to earn.
 function ProgressText.reward(
 	track: "Free" | "Premium",
 	tier: number,
 	item: string?,
 	coins: number,
-	reached: boolean,
-	premium: boolean
+	given: boolean,
+	premium: boolean,
+	xpToGo: number
 ): string
 	local known = if item ~= nil then Catalogue.item(item) else nil
 	local what = if known ~= nil then `{known.name} ({known.rarity})` else `{HudText.number(coins)} coins`
 	local words = `Tier {tier} {track}: {what}`
-	if track == "Premium" and not premium then
+	if given then
+		return `{words}, yours`
+	elseif track == "Premium" and not premium then
 		return `{words}, with the premium pass`
-	elseif not reached then
-		return `{words}, at tier {tier}`
 	end
-	return `{words}, yours`
+	return `{words}, {HudText.number(xpToGo)} XP to go`
 end
 
 return ProgressText

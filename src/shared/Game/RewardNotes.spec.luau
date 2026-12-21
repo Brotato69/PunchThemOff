@@ -92,17 +92,23 @@ describe("RewardNotes", function()
 		}
 		local said: { string } = {}
 		for _, toast in RewardNotes.toasts(notes) do
-			table.insert(said, `{toast.kind}: {toast.headline} / {toast.line} [{toast.item or ""}]`)
+			table.insert(said, `{toast.kind} {toast.tier}: {toast.headline} / {toast.line} [{toast.item or ""}]`)
 		end
 		expect(said).toEqual({
-			"Tier: Battle Pass tier 4! / Your rewards are in the Locker []",
-			"PassCoins: Battle Pass coins / +200 coins from tiers 1 to 4 []",
-			"PassItem: Tier 3 Premium: Seaweed Twist / New in your Locker [spring_seaweed]",
-			"Title: New title! / Beach Brawler [title_beach]",
+			"Tier 4: Battle Pass tier 4! / Your rewards are in the Locker []",
+			"PassCoins 4: Battle Pass coins / +200 coins from tiers 1 and 4 []",
+			"PassItem 3: Tier 3 Premium: Seaweed Twist / New in your Locker [spring_seaweed]",
+			"Title 0: New title! / Beach Brawler [title_beach]",
 		})
 		local one: { RewardNotes.Note } =
 			{ { kind = "PassCoins", id = "", count = 2, coins = 100, xp = 0, premium = true } }
 		expect(RewardNotes.toasts(one)[1].line).toBe("+100 coins from tier 2")
+		local three: { RewardNotes.Note } = {
+			{ kind = "PassCoins", id = "", count = 2, coins = 50, xp = 0, premium = false },
+			{ kind = "PassCoins", id = "", count = 3, coins = 50, xp = 0, premium = false },
+			{ kind = "PassCoins", id = "", count = 4, coins = 100, xp = 0, premium = true },
+		}
+		expect(RewardNotes.toasts(three)[1].line).toBe("+200 coins from 3 tiers")
 	end)
 
 	it("writes coins and XP with thousands separators, leaving out what is zero", function()

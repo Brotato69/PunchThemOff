@@ -3,16 +3,18 @@
 -- What the player sees on screen in the lobby and during a match, in the comic-book style: the banner at the top (the
 -- countdown, how many players are ready, and how a knocked-off player went out), the "players left" badge during a
 -- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the coin counter
--- (with the friend bonus under it) at the top left, the Locker, Shop, AFK and Settings buttons on the left (Locker and
--- Shop with a dot when something is new or affordable) and their windows, the tutorial prompt, the payout pop-up after
--- a match, the spectating bar with the Back to lobby button, and the messages about AFK and lost data. It only shows
--- the state it is given and never changes the game: its buttons ask the server.
+-- (with the friend bonus under it) at the top left, the column of buttons on the left (Locker, Shop, Battle Pass,
+-- Quests, AFK and Settings; a dot shows when something is new, affordable or waiting to be opened) and their windows,
+-- the tutorial prompt, the payout pop-up and the reward pop-ups after a match, the spectating bar with the Back to lobby
+-- button, and the messages about AFK and lost data. It only shows the state it is given and never changes the game: its
+-- buttons ask the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
@@ -23,15 +25,19 @@ local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Role = require(ReplicatedStorage.Shared.Game.Role)
+local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 local Settings = require(script.Parent.Parent.Settings)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
+local BattlePassWindow = require(script.Parent.BattlePassWindow)
 local KillFeed = require(script.Parent.KillFeed)
 local LockerWindow = require(script.Parent.LockerWindow)
 local PayoutPopup = require(script.Parent.PayoutPopup)
+local QuestsWindow = require(script.Parent.QuestsWindow)
+local RewardToasts = require(script.Parent.RewardToasts)
 local SettingsWindow = require(script.Parent.SettingsWindow)
 local ShopWindow = require(script.Parent.ShopWindow)
 local Style = require(script.Parent.Style)
@@ -57,6 +63,13 @@ local BADGE_GAP = 8
 -- The coin counter pops up a little when coins come in.
 local COIN_POP_SCALE = 1.25
 local COIN_POP_SECONDS = 0.3
+-- The buttons on the left stand in a column, in this order, in the middle of the screen's height but never higher than
+-- just below the coin counter and the friend bonus.
+local COLUMN = { "Locker", "Shop", "Pass", "Quests", "Afk", "Settings" }
+local BUTTON_SIZE = Vector2.new(104, 46)
+local BUTTON_GAP = 8
+local COLUMN_LEFT = 12
+local COLUMN_HIGHEST = 96
 
 local Hud = {}
 
@@ -221,14 +234,58 @@ function Hud.mount(
 			end)
 		end))
 
-		-- The menus (Settings, Shop and Locker): one window is open at a time ("" for none).
+		-- How big the screen is, following the camera (a phone can be turned, a window resized).
+		local screenSize = source(Vector2.zero)
+		local sizeWatch: RBXScriptConnection? = nil
+		local function followCamera()
+			if sizeWatch ~= nil then
+				sizeWatch:Disconnect()
+			end
+			local camera = Workspace.CurrentCamera
+			if camera ~= nil then
+				screenSize(camera.ViewportSize)
+				sizeWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+					screenSize(camera.ViewportSize)
+				end)
+			end
+		end
+		followCamera()
+		local cameraSwap = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(followCamera)
+		Vide.cleanup(function()
+			cameraSwap:Disconnect()
+			if sizeWatch ~= nil then
+				sizeWatch:Disconnect()
+			end
+		end)
+		local scale = derive(function(): number
+			return UiScale.forHeight(screenSize().Y)
+		end)
+		-- The HUD's drawing area (the screen below Roblox's top bar) in the HUD's own units, for the menu windows.
+		local canvas = source(Vector2.zero)
+		local area = derive(function(): Vector2
+			return canvas() / scale()
+		end)
+
+		-- Where each button of the column on the left goes.
+		local columnTop = derive(function(): number
+			local height = #COLUMN * BUTTON_SIZE.Y + (#COLUMN - 1) * BUTTON_GAP
+			return math.max(COLUMN_HIGHEST, math.floor((area().Y - height) / 2))
+		end)
+		local function placeOf(name: string): () -> UDim2
+			local index = table.find(COLUMN, name) :: number
+			return function(): UDim2
+				return UDim2.fromOffset(COLUMN_LEFT, columnTop() + (index - 1) * (BUTTON_SIZE.Y + BUTTON_GAP))
+			end
+		end
+
+		-- The menus (Settings, Shop, Locker, Battle Pass and Quests): one window is open at a time ("" for none).
 		local menu = source("")
 		local function toggle(name: string)
 			menu(if menu() == name then "" else name)
 		end
-		local settingsParts = SettingsWindow(settings, menu)
-		-- The Shop and the Locker open only in the lobby (also while a match runs without the player), once their data
-		-- is there. Their windows close when the player's match starts.
+		local settingsParts = SettingsWindow(settings, menu, placeOf("Settings"))
+		-- The Shop, the Locker, the Battle Pass and the Quests open only in the lobby (also while a match runs without
+		-- the player), once their data is there. Their windows close when the player's match starts; Settings stays.
 		local canShop = derive(function(): boolean
 			local now = role()
 			return profile() ~= nil and (now == Role.Lobby or now == Role.Sidelined)
@@ -236,10 +293,24 @@ function Hud.mount(
 		Vide.effect(function()
 			if not canShop() then
 				local open = Vide.untrack(menu)
-				if open == "Shop" or open == "Locker" then
+				if open ~= "" and open ~= "Settings" then
 					menu("")
 				end
 			end
+		end)
+		-- The Battle Pass button's dot: the player reached a tier they have not looked at yet.
+		local passNews = derive(function(): boolean
+			local view = profile()
+			if view == nil then
+				return false
+			end
+			local season = Seasons.numberAt(Workspace:GetServerTimeNow())
+			return BattlePass.hasNew(BattlePass.current(view.pass, season))
+		end)
+		-- The Quests button's dot: a weekly box waiting to be opened.
+		local boxWaiting = derive(function(): boolean
+			local view = profile()
+			return view ~= nil and view.quests.boxes > 0
 		end)
 		-- The shop's open tab: "Picks" (this week's picks) or a category.
 		local shopTab = source(ShopWindow.PICKS)
@@ -273,36 +344,9 @@ function Hud.mount(
 			return coins() ~= nil and role() ~= Role.Fighting
 		end)
 
-		-- How big the screen is, following the camera (a phone can be turned, a window resized).
-		local screenSize = source(Vector2.zero)
-		local sizeWatch: RBXScriptConnection? = nil
-		local function followCamera()
-			if sizeWatch ~= nil then
-				sizeWatch:Disconnect()
-			end
-			local camera = Workspace.CurrentCamera
-			if camera ~= nil then
-				screenSize(camera.ViewportSize)
-				sizeWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-					screenSize(camera.ViewportSize)
-				end)
-			end
-		end
-		followCamera()
-		local cameraSwap = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(followCamera)
-		Vide.cleanup(function()
-			cameraSwap:Disconnect()
-			if sizeWatch ~= nil then
-				sizeWatch:Disconnect()
-			end
-		end)
-		local scale = derive(function(): number
-			return UiScale.forHeight(screenSize().Y)
-		end)
-		-- The HUD's drawing area (the screen below Roblox's top bar) in the HUD's own units, for the menu windows.
-		local canvas = source(Vector2.zero)
-		local area = derive(function(): Vector2
-			return canvas() / scale()
+		-- The reward pop-ups show in the lobby when no window is open and nothing big is in the middle of the screen.
+		local canShowRewards = derive(function(): boolean
+			return canShop() and menu() == "" and center() == ""
 		end)
 
 		return create("ScreenGui")({
@@ -446,13 +490,13 @@ function Hud.mount(
 				PayoutPopup(function(): Role.Role
 					return role() :: Role.Role
 				end),
+				RewardToasts(canShowRewards),
 
 				-- The AFK switch. A fighter in the running match does not need it.
 				button({
 					Name = "AfkButton",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 12, 0.5, 0),
-					Size = UDim2.fromOffset(104, 46),
+					Position = placeOf("Afk"),
+					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = function(): Color3
 						return if afk() then AFK_ON else AFK_OFF
 					end,
@@ -467,11 +511,11 @@ function Hud.mount(
 					end,
 				}),
 
-				-- The Locker and the Shop, above the AFK switch.
+				-- The Locker, the Shop, the Battle Pass and the Quests, above the AFK switch.
 				button({
 					Name = "LockerButton",
-					Position = UDim2.new(0, 12, 0.5, -131),
-					Size = UDim2.fromOffset(104, 46),
+					Position = placeOf("Locker"),
+					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Style.PURPLE,
 					Text = "Locker",
 					Visible = canShop,
@@ -487,8 +531,8 @@ function Hud.mount(
 				}),
 				button({
 					Name = "ShopButton",
-					Position = UDim2.new(0, 12, 0.5, -77),
-					Size = UDim2.fromOffset(104, 46),
+					Position = placeOf("Shop"),
+					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Style.GREEN,
 					Text = "Shop",
 					Visible = canShop,
@@ -502,6 +546,30 @@ function Hud.mount(
 							return view ~= nil and Cosmetics.canAffordSomething(view)
 						end,
 					}),
+				}),
+				button({
+					Name = "PassButton",
+					Position = placeOf("Pass"),
+					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
+					BackgroundColor3 = Style.GOLD,
+					Text = "Pass",
+					Visible = canShop,
+					Activated = function()
+						toggle("Pass")
+					end,
+					Style.dot({ Visible = passNews }),
+				}),
+				button({
+					Name = "QuestsButton",
+					Position = placeOf("Quests"),
+					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
+					BackgroundColor3 = Style.TEAL,
+					Text = "Quests",
+					Visible = canShop,
+					Activated = function()
+						toggle("Quests")
+					end,
+					Style.dot({ Visible = boxWaiting }),
 				}),
 
 				settingsParts.button,
@@ -529,6 +597,26 @@ function Hud.mount(
 					openShop = function(category: Catalogue.Category)
 						shopTab(category)
 						menu("Shop")
+					end,
+				}),
+				BattlePassWindow({
+					profile = profile,
+					visible = function(): boolean
+						return menu() == "Pass" and canShop()
+					end,
+					area = area,
+					onClose = function()
+						menu("")
+					end,
+				}),
+				QuestsWindow({
+					profile = profile,
+					visible = function(): boolean
+						return menu() == "Quests" and canShop()
+					end,
+					area = area,
+					onClose = function()
+						menu("")
 					end,
 				}),
 

@@ -46,12 +46,14 @@ describe("ProgressText", function()
 	end)
 
 	it("says what a tier's reward is, and what it takes", function()
-		expect(ProgressText.reward("Premium", 15, "glove_lava", 0, true, true)).toBe(
+		expect(ProgressText.reward("Premium", 15, "glove_lava", 0, true, true, 0)).toBe(
 			"Tier 15 Premium: Lava Fist (Legendary), yours"
 		)
-		expect(ProgressText.reward("Premium", 15, "glove_lava", 0, true, false)).toBe(
+		expect(ProgressText.reward("Premium", 15, "glove_lava", 0, false, false, 0)).toBe(
 			"Tier 15 Premium: Lava Fist (Legendary), with the premium pass"
 		)
-		expect(ProgressText.reward("Free", 3, nil, 50, false, false)).toBe("Tier 3 Free: 50 coins, at tier 3")
+		expect(ProgressText.reward("Free", 3, nil, 50, false, false, 1200)).toBe(
+			"Tier 3 Free: 50 coins, 1,200 XP to go"
+		)
 	end)
 end)

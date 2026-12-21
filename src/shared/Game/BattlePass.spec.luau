@@ -144,6 +144,16 @@ describe("BattlePass", function()
 		})
 	end)
 
+	it("shows a fresh pass once a new season has started, without changing the saved one", function()
+		local pass = BattlePass.new(1)
+		BattlePass.addXp(pass, 1000)
+		pass.premium = true
+		expect(BattlePass.current(pass, 1)).toBe(pass)
+		expect(BattlePass.current(pass, 2)).toEqual(BattlePass.new(2))
+		expect(pass.season).toBe(1)
+		expect(pass.xp).toBe(1000)
+	end)
+
 	it("knows when the player reached a tier they have not looked at yet", function()
 		local pass = BattlePass.new(1)
 		expect(BattlePass.hasNew(pass)).toBe(false)

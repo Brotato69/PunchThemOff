@@ -390,6 +390,10 @@ export type HudSettings = {
 	feedLines: number,
 	-- How long the payout pop-up stays in the lobby after a match, in seconds (a tap closes it sooner).
 	payoutSeconds: number,
+	-- The reward pop-ups in the lobby (quests done, Battle Pass tiers, titles): how long each stays, in seconds (a tap
+	-- closes it sooner), and how many show at once (the rest wait their turn).
+	toastSeconds: number,
+	toastsAtOnce: number,
 }
 
 -- The background music: one track, over and over. The sound effects are listed in SoundSpots.
@@ -651,6 +655,8 @@ local hud: HudSettings = {
 	feedSeconds = 5,
 	feedLines = 4,
 	payoutSeconds = 8,
+	toastSeconds = 4,
+	toastsAtOnce = 2,
 }
 
 -- "Happy Island" (APM Music, free in the Creator Store).
