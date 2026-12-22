@@ -36,6 +36,7 @@ local Trove = require(ReplicatedStorage.Packages.Trove)
 local DevHooks = require(script.Parent.Parent.DevHooks)
 local PlayerDataApi = require(script.Parent.PlayerDataApi)
 local ProfileLoader = require(script.Parent.ProfileLoader)
+local SaveWait = require(script.Parent.SaveWait)
 
 type Profile = ProfileStore.Profile<PlayerProfile.Data>
 
@@ -53,10 +54,15 @@ local KICK_MESSAGE_SESSION_ENDED = "Your data session ended. Please rejoin."
 local LOAD_ATTEMPTS = 5
 local LOAD_RETRY_SECONDS = 1.5
 local LOAD_POLL_SECONDS = 0.1
--- While a Robux purchase waits to be saved: how often to look whether it is, and how long to give a save before
--- asking for another.
-local SAVE_POLL_SECONDS = 0.25
-local SAVE_RETRY_SECONDS = 5
+-- While a Robux purchase waits to be saved: how often to look whether it is, and how long the first save gets before
+-- another is asked for (the gap doubles each time, up to the longest). Roblox allows one write to the same player's
+-- data every 6 seconds, so saves asked for by several purchases at once are spaced out by more than that.
+local SAVE_TIMING: SaveWait.Timing = {
+	pollSeconds = 0.25,
+	firstRetrySeconds = 10,
+	maxRetrySeconds = 60,
+}
+local SAVE_GAP_SECONDS = 7
 
 local PlayerDataModule = {}
 
@@ -76,6 +82,8 @@ function PlayerDataModule.start(): PlayerData
 	local leavingHooks: { (player: Player) -> () } = {}
 	-- When each player's coin boost was last run down (os.clock()).
 	local boostClock: { [Player]: number } = {}
+	-- Per player, asks for a save of their data, spaced out (see SaveWait.spaced).
+	local saveAskers: { [Player]: () -> boolean } = {}
 
 	-- Runs the player's coin boost down by the time since it was last run down. Returns whether that ran it out.
 	local function settleBoost(player: Player): boolean
@@ -155,6 +163,7 @@ function PlayerDataModule.start(): PlayerData
 			profiles[player] = nil
 			views[player] = nil
 			boostClock[player] = nil
+			saveAskers[player] = nil
 			if player.Parent == Players then
 				task.spawn(sendAway, player, KICK_MESSAGE_SESSION_ENDED)
 			end
@@ -185,30 +194,25 @@ function PlayerDataModule.start(): PlayerData
 	end
 
 	-- A new day, week or season starts for everyone at the same moment: the quests and the pass of the players here
-	-- start again then, without waiting for their next match.
-	trove:Add(task.spawn(function()
-		while true do
-			task.wait(Config.quests.refreshSeconds)
-			local now = PlayerProfile.momentOf(os.time())
-			for player, profile in profiles do
-				if PlayerProfile.refresh(profile.Data, now) then
-					publish(player)
-				end
+	-- start again then, without waiting for their next match. Both loops run for the whole life of the server, so a
+	-- failure is logged and they carry on, and one player's data failing never holds up the others.
+	trove:Add(Safely.loop("Data", Config.quests.refreshSeconds, function()
+		local now = PlayerProfile.momentOf(os.time())
+		Safely.each("Data", profiles, function(player: Player, profile: Profile)
+			if PlayerProfile.refresh(profile.Data, now) then
+				publish(player)
 			end
-		end
+		end)
 	end))
 
 	-- The coin boost runs down while the player is in the game; their screen is told when it runs out.
-	trove:Add(task.spawn(function()
-		while true do
-			task.wait(Config.robux.boostTickSeconds)
-			for player in profiles do
-				if settleBoost(player) then
-					publish(player)
-					Log.info("Shop", `{player.Name}'s coin boost ran out`)
-				end
+	trove:Add(Safely.loop("Data", Config.robux.boostTickSeconds, function()
+		Safely.each("Data", profiles, function(player: Player)
+			if settleBoost(player) then
+				publish(player)
+				Log.info("Shop", `{player.Name}'s coin boost ran out`)
 			end
-		end
+		end)
 	end))
 
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
@@ -472,18 +476,33 @@ function PlayerDataModule.start(): PlayerData
 			end
 		end
 
-		-- Roblox is told the purchase is paid only once it is in the saved data.
-		local nextSave = 0
-		while profile:IsActive() do
-			local saved = (profile.LastSavedData :: any).receipts
-			if type(saved) == "table" and table.find(saved, purchaseId) ~= nil then
-				return true, paid
-			end
-			if os.clock() >= nextSave then
-				profile:Save()
-				nextSave = os.clock() + SAVE_RETRY_SECONDS
-			end
-			task.wait(SAVE_POLL_SECONDS)
+		-- Roblox is told the purchase is paid only once it is in the saved data. If saving fails for the whole session,
+		-- Roblox offers the purchase again when the player next joins, and it is paid then (it was never saved).
+		local askSave = saveAskers[player]
+		if askSave == nil then
+			askSave = SaveWait.spaced(function()
+				if profile:IsActive() then
+					profile:Save()
+				end
+			end, SAVE_GAP_SECONDS, os.clock)
+			saveAskers[player] = askSave
+		end
+		local saved = SaveWait.untilSaved({
+			isActive = function(): boolean
+				return profile:IsActive()
+			end,
+			isSaved = function(): boolean
+				local receipts = (profile.LastSavedData :: any).receipts
+				return type(receipts) == "table" and table.find(receipts, purchaseId) ~= nil
+			end,
+			save = askSave :: () -> boolean,
+			wait = function(seconds: number)
+				task.wait(seconds)
+			end,
+			now = os.clock,
+		}, SAVE_TIMING)
+		if saved then
+			return true, paid
 		end
 		return false, nil
 	end

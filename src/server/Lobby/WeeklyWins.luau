@@ -35,17 +35,23 @@ function WeeklyWins.decode(score: number): (number, number)
 	return week, math.floor(score) - week * WeeklyWins.PER_WEEK
 end
 
--- The score after one more win in `week`, from the score that was stored (nil for a player who never won). A score from
--- an earlier week starts again from one win. A score from a later week (another server whose clock is a moment ahead at
--- Monday midnight) keeps counting in that week, so no win is lost.
-function WeeklyWins.afterWin(stored: unknown, week: number): number
+-- The score after `count` more wins in `week`, from the score that was stored (nil for a player who never won). A score
+-- from an earlier week starts again from these wins. A score from a later week (another server whose clock is a moment
+-- ahead at Monday midnight) keeps counting in that week, so no win is lost.
+function WeeklyWins.afterWins(stored: unknown, week: number, count: number): number
+	local added = math.max(math.floor(count), 0)
 	if typeof(stored) == "number" and stored == stored and stored > 0 and stored < math.huge then
 		local storedWeek, wins = WeeklyWins.decode(stored)
 		if storedWeek >= week then
-			return WeeklyWins.encode(storedWeek, wins + 1)
+			return WeeklyWins.encode(storedWeek, wins + added)
 		end
 	end
-	return WeeklyWins.encode(week, 1)
+	return WeeklyWins.encode(week, added)
+end
+
+-- The score after one more win in `week` (see afterWins).
+function WeeklyWins.afterWin(stored: unknown, week: number): number
+	return WeeklyWins.afterWins(stored, week, 1)
 end
 
 -- The lowest and the highest score of a player with at least one win in `week`, to read only that week's players.

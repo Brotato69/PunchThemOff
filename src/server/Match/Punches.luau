@@ -43,6 +43,9 @@ export type Punches = {
 	landed: (attacker: number) -> (),
 	-- Whether `attacker` has a punch out right now.
 	isPunching: (attacker: number, now: number) -> boolean,
+	-- Until when `attacker`'s latest punch keeps them in place: out and back, and a moment longer while it has hit
+	-- nothing. Nil before their first punch.
+	lockedUntil: (attacker: number) -> number?,
 	-- Moves every glove on to `now` and returns what they hit since the last step.
 	step: (now: number, bodies: { Body }) -> { Hit },
 	-- Stops the punch `attacker` has out, if any: it hits nothing more (they were knocked down while throwing it).
@@ -93,6 +96,13 @@ function Punches.new(glove: Config.GloveSettings): Punches
 		isPunching = function(attacker: number, now: number): boolean
 			local last = lastStart[attacker]
 			return last ~= nil and now - last < PunchRules.duration(glove)
+		end,
+		lockedUntil = function(attacker: number): number?
+			local last = lastStart[attacker]
+			if last == nil then
+				return nil
+			end
+			return last + PunchRules.lockTime(not hitLast[attacker], glove)
 		end,
 		step = function(now: number, bodies: { Body }): { Hit }
 			local hits: { Hit } = {}

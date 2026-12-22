@@ -132,10 +132,22 @@ describe("BattlePass", function()
 		expect(pass).toEqual(BattlePass.new(2))
 	end)
 
+	it("starts again when the season's dates were moved, even if its number is the same", function()
+		local pass = BattlePass.new(1)
+		pass.xp = 5000
+		pass.premium = true
+		-- Progress made while the first season had other dates (testing the published game before launch).
+		pass.startsAt -= 7 * 24 * 60 * 60
+		expect(BattlePass.current(pass, 1)).toEqual(BattlePass.new(1))
+		expect(BattlePass.refresh(pass, 1)).toBe(true)
+		expect(pass).toEqual(BattlePass.new(1))
+	end)
+
 	it("repairs missing and damaged pass data", function()
 		expect(BattlePass.repair(nil)).toEqual(BattlePass.new(0))
 		expect(BattlePass.repair({ season = 1.5, xp = 99999, premium = "yes", freeGiven = -2, seenTier = 0 / 0 })).toEqual({
 			season = 1,
+			startsAt = Seasons.startsAt(1),
 			xp = 10500,
 			premium = false,
 			freeGiven = 0,

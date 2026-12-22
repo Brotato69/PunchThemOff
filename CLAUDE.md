@@ -17,8 +17,11 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   reward pop-ups), stage 10 (Robux offers: the coin bundles, the coin boost, the premium pass and the three exclusives
   on the shop's Robux tab; each says "coming soon" until the owner makes its product on Roblox, see
   `docs/robux-setup.md`), the weekly wins leaderboard in the lobby, the 17 Dec review changes to the fight (missed
-  punches, standard hitbox, combo window, stronger first punch), and the 18 Dec audit fixes (punch rate limit, credit
-  after a reset).
+  punches, standard hitbox, combo window, stronger first punch), the 18 Dec audit fixes (punch rate limit, credit
+  after a reset), and the 22 Dec review fixes (a server referee that puts right moving while punching, speed,
+  teleports and hanging in the air; Robux purchases that wait for their save without piling up requests; weekly wins
+  that are retried; data loops that carry on after an error; the pass knowing its season's dates). The owner's own
+  tests are in `docs/testing-checklist.md`.
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
   adapt its parts (see the table in the design document); never paste in bomb-specific code.
 - `AGENTS.md` and `docs/codex/` hold the working agreement and the outside review of 18 Dec 2026. They were written for

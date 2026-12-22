@@ -49,6 +49,21 @@ describe("Safely.attempt", function()
 	end)
 end)
 
+describe("Safely.each", function()
+	it("runs the work for every entry, even after one fails", function()
+		local seen: { string } = {}
+		local failed = Safely.each("Test", { a = 1, b = 2, c = 3 }, function(key: string, value: number)
+			table.insert(seen, key)
+			if value == 2 then
+				error("this one is broken")
+			end
+		end)
+		table.sort(seen)
+		expect(seen).toEqual({ "a", "b", "c" })
+		expect(failed).toBe(1)
+	end)
+end)
+
 describe("Safely.loop", function()
 	-- A stand-in for `task.wait` that lets the loop go round `rounds` times, and then waits for ever.
 	local function waitForRounds(rounds: number): ((seconds: number) -> number, () -> number)

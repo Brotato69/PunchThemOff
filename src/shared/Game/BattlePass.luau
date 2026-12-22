@@ -14,8 +14,11 @@ local Seasons = require(script.Parent.Seasons)
 
 -- The pass part of a player's saved data.
 export type PassData = {
-	-- The season this progress is for (Seasons.numberAt). 0: none yet.
+	-- The season this progress is for (Seasons.numberAt), and when it started (Seasons.startsAt; 0 for season 0). A
+	-- season is known by both: if the first season's date is moved before launch, progress made under the old dates
+	-- (while testing the published game) does not carry over into a season that has the same number.
 	season: number,
+	startsAt: number,
 	-- The XP earned for the pass in that season. It stops at the last tier.
 	xp: number,
 	-- Whether the player owns that season's premium pass.
@@ -38,8 +41,26 @@ export type Given = {
 
 local BattlePass = {}
 
+-- When a season started, as the pass remembers it (0 for season 0, before the first).
+local function startOf(season: number): number
+	return if season > 0 then Seasons.startsAt(season) else 0
+end
+
 function BattlePass.new(season: number): PassData
-	return { season = season, xp = 0, premium = false, freeGiven = 0, premiumGiven = 0, seenTier = 0 }
+	return {
+		season = season,
+		startsAt = startOf(season),
+		xp = 0,
+		premium = false,
+		freeGiven = 0,
+		premiumGiven = 0,
+		seenTier = 0,
+	}
+end
+
+-- Whether the pass is for `season` as it is dated now.
+local function isFor(pass: PassData, season: number): boolean
+	return pass.season == season and pass.startsAt == startOf(season)
 end
 
 -- The most XP a season's pass holds: the XP of the last tier.
@@ -62,8 +83,11 @@ function BattlePass.repair(raw: unknown): PassData
 	end
 	local given = raw :: any
 	local tiers = Config.pass.tiers
+	local season = whole(given.season)
 	return {
-		season = whole(given.season),
+		season = season,
+		-- (Data from before the pass remembered this is taken to be for the season as it is dated now.)
+		startsAt = if given.startsAt == nil then startOf(season) else whole(given.startsAt),
 		xp = math.min(whole(given.xp), BattlePass.maxXp()),
 		premium = given.premium == true,
 		freeGiven = math.min(whole(given.freeGiven), tiers),
@@ -75,11 +99,12 @@ end
 -- Starts the pass of a new season (at tier 0, without premium) if `season` is not the one the data is for. Returns
 -- whether it did.
 function BattlePass.refresh(pass: PassData, season: number): boolean
-	if pass.season == season then
+	if isFor(pass, season) then
 		return false
 	end
 	local fresh = BattlePass.new(season)
 	pass.season = fresh.season
+	pass.startsAt = fresh.startsAt
 	pass.xp = fresh.xp
 	pass.premium = fresh.premium
 	pass.freeGiven = fresh.freeGiven
@@ -92,7 +117,7 @@ end
 -- began after their data was last brought up to date). For the screen, which can see a season start before the server
 -- has updated the data. It never changes `pass`.
 function BattlePass.current(pass: PassData, season: number): PassData
-	return if pass.season == season then pass else BattlePass.new(season)
+	return if isFor(pass, season) then pass else BattlePass.new(season)
 end
 
 -- The tier an amount of pass XP reaches (0 before the first).

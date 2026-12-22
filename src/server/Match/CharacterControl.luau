@@ -15,7 +15,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Log = require(ReplicatedStorage.Shared.Log)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 
--- "Limp": knocked down by a punch. "Locked": the 3-2-1 at the start of a match. "Airborne": kept for the referee.
+-- "Limp": knocked down by a punch. "Locked": the 3-2-1 at the start of a match. "Airborne": the referee drops a
+-- character that hung in the air (see RefereeService).
 export type Reason = "Limp" | "Locked" | "Airborne"
 
 -- Who controls a character's movement. Real in the game, replaceable in tests.
@@ -36,8 +37,8 @@ export type Control = {
 	hold: (character: Model, reason: Reason) -> (),
 	-- This reason is gone. If no reason is left, the movement goes back to the player.
 	release: (character: Model, reason: Reason) -> (),
-	-- Whether the server controls this character right now.
-	isHeld: (character: Model) -> boolean,
+	-- Whether the server controls this character right now, for any reason but `ignoring` (if given).
+	isHeld: (character: Model, ignoring: Reason?) -> boolean,
 	-- Takes over again any held character that Roblox handed back to a player's computer (it does that by itself when
 	-- the shape of a character changes, such as when a tool is put away). Called by a loop in the real game.
 	enforce: () -> (),
@@ -137,8 +138,17 @@ function CharacterControl.new(physics: Physics?): Control
 		end
 	end
 
-	function self.isHeld(character: Model): boolean
-		return held[character] ~= nil
+	function self.isHeld(character: Model, ignoring: Reason?): boolean
+		local reasons = held[character]
+		if reasons == nil then
+			return false
+		end
+		for reason in reasons do
+			if reason ~= ignoring then
+				return true
+			end
+		end
+		return false
 	end
 
 	function self.enforce()

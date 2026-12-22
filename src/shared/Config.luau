@@ -150,6 +150,40 @@ export type MatchSettings = {
 	removeBodySeconds: number,
 }
 
+-- The referee: during a fight the server watches where every fighter really is. A player's own computer moves their
+-- character (that keeps walking smooth), so a cheater could walk while their glove is out, run faster than anyone,
+-- jump across the platform or hang in the air over the water. The server cannot stop their computer, but it sees where
+-- the character ends up, and puts it right. Every limit is generous, so lag never gets an honest player put back.
+export type RefereeSettings = {
+	-- How often the server looks, in seconds.
+	checkSeconds: number,
+	-- While their glove is out, a player may drift this far from where the punch started (along the ground), and rise
+	-- this far, before the server puts them back where they punched from. In studs; a lagging screen drifts a little.
+	punchMoveStuds: number,
+	punchRiseStuds: number,
+	-- The first and the last moment of a punch, in seconds, are not judged: a press and its end reach the server late.
+	punchEdgeSeconds: number,
+	-- Walking: nobody may cover more ground than this many times walking speed, measured over this many seconds. Over a
+	-- long stretch a lag spike evens out: only one longer than half of it could look too fast.
+	speedFactor: number,
+	speedWindowSeconds: number,
+	-- Moving further than this (studs) within this many seconds is a jump nobody can walk (a teleport): they go back
+	-- at once. (The server sees a jump on a player's screen smoothed out over about 0.3 seconds.)
+	teleportStuds: number,
+	teleportSeconds: number,
+	-- A player who was put back cannot punch for this long, in seconds.
+	punchBlockSeconds: number,
+	-- Feet at most this far (studs) above something solid count as standing on it. Water is never something to stand on.
+	groundMarginStuds: number,
+	-- With nothing to stand on for this long (seconds), and not falling faster than `fallingSpeed` (studs per second),
+	-- the server takes over the character: someone really falling keeps falling, and a character held in the air drops.
+	-- A jump lasts about half a second, and a real fall is far faster than this after a moment.
+	holdAirSeconds: number,
+	fallingSpeed: number,
+	-- The server gives such a character back once it stands again, or after this long (seconds) at most.
+	holdMaxSeconds: number,
+}
+
 -- The lobby: an island next to the arena where players wait, and where new players punch the training dummy.
 export type LobbySettings = {
 	-- The middle of the lobby's floor (its top surface), and the size of the floor along X and Z, in studs.
@@ -551,6 +585,25 @@ local match: MatchSettings = {
 	removeBodySeconds = 1,
 }
 
+-- Starting values: a punching player may drift 2.5 studs (a lagging screen drifts about 1); nobody may average more
+-- than 1.5 times walking speed over 1.5 seconds (a stall of up to 0.75 seconds that catches up at once still passes) or
+-- cover 20 studs in half a second; and a fighter may be in the air 2 seconds (a jump takes about 0.5).
+local referee: RefereeSettings = {
+	checkSeconds = 0.1,
+	punchMoveStuds = 2.5,
+	punchRiseStuds = 2.5,
+	punchEdgeSeconds = 0.15,
+	speedFactor = 1.5,
+	speedWindowSeconds = 1.5,
+	teleportStuds = 20,
+	teleportSeconds = 0.5,
+	punchBlockSeconds = 1,
+	groundMarginStuds = 3,
+	holdAirSeconds = 2,
+	fallingSpeed = 12,
+	holdMaxSeconds = 3,
+}
+
 -- The lobby island sits next to the arena, at the same height, so waiting players can watch the fight. It is far enough
 -- away that nobody can jump across, and a fighter thrown onto it is out as if they had touched the water.
 local lobby: LobbySettings = {
@@ -743,6 +796,7 @@ return {
 	knockdown = knockdown,
 	ragdoll = ragdoll,
 	match = match,
+	referee = referee,
 	lobby = lobby,
 	park = park,
 	rewards = rewards,

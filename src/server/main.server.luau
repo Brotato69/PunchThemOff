@@ -11,6 +11,7 @@
 -- also fill the seasonal Battle Pass and the daily and weekly quests, whose rewards are given as they are earned, and
 -- finishing every weekly quest gives a box. In Studio, test fighters join every match, so a match can be played alone.
 local Players = game:GetService("Players")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 -- Roblox must not give anyone a character by itself: the lobby does, once a player has really arrived (see Spawner).
 Players.CharacterAutoLoads = false
@@ -51,6 +52,7 @@ local MatchListener = require(script.Parent.Match.MatchListener)
 local MatchService = require(script.Parent.Match.MatchService)
 local PayoutService = require(script.Parent.Match.PayoutService)
 local PunchService = require(script.Parent.Match.PunchService)
+local RefereeService = require(script.Parent.Match.RefereeService)
 local ProgressService = require(script.Parent.Progress.ProgressService)
 local CosmeticsService = require(script.Parent.Shop.CosmeticsService)
 local GamePasses = require(script.Parent.Shop.GamePasses)
@@ -106,6 +108,7 @@ local spawner: Spawner.Spawner
 local match: MatchService.Controller
 local elimination: Elimination.Elimination
 local punches: PunchService.PunchService
+local referee: RefereeService.RefereeService
 
 local fighters = Fighters.new(function(player: Player): boolean
 	return spawner.hasArrived(player)
@@ -136,12 +139,13 @@ data.onLeaving(payouts.leaving)
 -- The weekly wins leaderboard in the lobby.
 local winsBoard = WinsBoard.start({ isTestFighter = fighters.isTestFighter })
 
--- Who may punch: anyone standing, except fighters locked for the 3-2-1.
+-- Who may punch: anyone standing, except fighters locked for the 3-2-1, and a fighter the referee just put right.
 local function canPunch(player: Player): boolean
 	local character = player.Character
 	return character ~= nil
 		and not knockdowns.isDown(character)
 		and character:GetAttribute(Phase.LOCKED_ATTRIBUTE) ~= true
+		and referee.mayPunch(player.UserId)
 end
 
 -- Who may hit whom: anyone may punch the training dummy. Fighters can only be hit by other fighters, during the fight.
@@ -196,6 +200,7 @@ punches = PunchService.start({
 		return damage
 	end,
 	onPunched = function(player: Player)
+		referee.punched(player)
 		idle.punched(player.UserId)
 		analytics.thrown(player.UserId)
 	end,
@@ -254,6 +259,18 @@ match = MatchService.start(store, {
 	-- Every screen's knock-off feed.
 	FeedService.new(fighters.nameOf),
 }, fighters, afk.isAfk, Config.match)
+
+-- The referee: a fighter's own computer moves their character, so the server watches where every fighter really is
+-- during a fight, and puts right one who moves while their glove is out, runs too fast, teleports or hangs in the air.
+referee = RefereeService.start({
+	control = control,
+	isJudged = function(userId: number): boolean
+		return match.state().phase == Phase.Fight and match.isAlive(userId) and not fighters.isTestFighter(userId)
+	end,
+	lockedUntil = punches.lockedUntil,
+	walkSpeed = StarterPlayer.CharacterWalkSpeed,
+	onPutRight = analytics.putRight,
+})
 
 elimination = Elimination.start({
 	match = match,

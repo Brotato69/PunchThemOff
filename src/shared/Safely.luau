@@ -34,6 +34,20 @@ function Safely.attempt<T>(area: string, name: string, start: () -> T): T?
 	return result
 end
 
+-- Runs `work` for every entry of `items`, each on its own: one that fails is logged under `area`, and the others
+-- still run (one player's broken data must never stop the others' new day). Returns how many failed.
+function Safely.each<K, V>(area: string, items: { [K]: V }, work: (key: K, value: V) -> ()): number
+	local failed = 0
+	for key, value in items do
+		if not Safely.run(area, function()
+			work(key, value)
+		end) then
+			failed += 1
+		end
+	end
+	return failed
+end
+
 -- Runs `work` again and again, waiting `seconds` before each time, for as long as the server runs. A failing run is
 -- logged and the next one still happens. Returns the thread, so it can be cancelled with `task.cancel`.
 -- (`wait` is only here so tests do not have to wait for real: the game uses `task.wait`.)

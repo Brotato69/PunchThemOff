@@ -40,6 +40,8 @@ export type Options = {
 export type PunchService = {
 	-- Stops the punch this player (or test fighter) has out, if any (they were knocked down while throwing it).
 	cancel: (userId: number) -> (),
+	-- Until when this player's latest punch keeps them in place (os.clock()), or nil before their first.
+	lockedUntil: (userId: number) -> number?,
 	-- Studio tests only: makes a body that is no player (a test fighter with this id) throw a punch, as if it had
 	-- pressed punch. Returns whether the punch started.
 	punchAs: (id: number, body: Model) -> boolean,
@@ -150,6 +152,7 @@ function PunchService.start(options: Options?): PunchService
 
 	return {
 		cancel = punches.cancel,
+		lockedUntil = punches.lockedUntil,
 		punchAs = function(id: number, body: Model): boolean
 			if not startPunch(id, body) then
 				return false

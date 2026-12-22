@@ -4,7 +4,7 @@
 -- server. A new week starts every Monday at 00:00 UTC. The wins are kept in an ordered data store, one score per player
 -- under their user id (see WeeklyWins), so Roblox's right-to-be-forgotten deletions can find them. In Studio they are
 -- kept in memory instead, so testing never puts anything on the live board. A draw is nobody's win, and test fighters
--- never count.
+-- never count. A win that cannot be saved at once (Roblox's data service failing) is kept and saved later (WinsSaver).
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +22,7 @@ local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 local Signboard = require(script.Parent.Signboard)
 local WeeklyWins = require(script.Parent.WeeklyWins)
+local WinsSaver = require(script.Parent.WinsSaver)
 
 -- Where the scores are kept: the ordered data store, or memory in Studio. Both may wait (yield).
 export type Store = {
@@ -189,20 +190,32 @@ function WinsBoardModule.start(options: Options): WinsBoard
 		reading = false
 	end
 
-	local function countWin(player: Player)
-		local week = Calendar.weekOf(os.time())
-		local score = store.update(tostring(player.UserId), function(stored: unknown): number
-			return WeeklyWins.afterWin(stored, week)
-		end)
+	local saver = WinsSaver.new(store.update)
+
+	-- Counts a win for this user id (also when they left the game just after winning).
+	local function countWin(userId: number)
+		local score = saver.win(userId, Calendar.weekOf(os.time()))
 		if score ~= nil then
+			local player = Players:GetPlayerByUserId(userId)
+			local name = if player ~= nil then player.Name else `user {userId}`
 			local scoreWeek, wins = WeeklyWins.decode(score)
-			Log.info("Board", `{player.Name} has {wins} {if wins == 1 then "win" else "wins"} in week {scoreWeek}`)
+			Log.info("Board", `{name} has {wins} {if wins == 1 then "win" else "wins"} in week {scoreWeek}`)
 		end
 		refresh()
 	end
 
 	trove:Add(task.spawn(refresh))
-	trove:Add(Safely.loop("Board", settings.refreshSeconds, refresh))
+	-- Once a minute: wins that could not be saved before are tried again, and the board is read.
+	trove:Add(Safely.loop("Board", settings.refreshSeconds, function()
+		saver.retry(Calendar.weekOf(os.time()))
+		refresh()
+	end))
+	-- A server that closes tries once more to save the wins it still keeps.
+	game:BindToClose(function()
+		Safely.run("Board", function()
+			saver.retry(Calendar.weekOf(os.time()))
+		end)
+	end)
 
 	return {
 		onStateChanged = function(state: MatchMachine.State, previous: MatchMachine.State)
@@ -213,13 +226,9 @@ function WinsBoardModule.start(options: Options): WinsBoard
 			if winner == nil or options.isTestFighter(winner) then
 				return
 			end
-			local player = Players:GetPlayerByUserId(winner)
-			if player == nil then
-				return
-			end
 			-- Saving waits for Roblox, and the match must not.
 			task.spawn(Safely.run, "Board", function()
-				countWin(player)
+				countWin(winner)
 			end)
 		end,
 		stop = function()

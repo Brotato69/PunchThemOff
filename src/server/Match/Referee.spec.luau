@@ -1,0 +1,246 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
+local Referee = require(script.Parent.Referee)
+
+local describe = JestGlobals.describe
+local expect = JestGlobals.expect
+local it = JestGlobals.it
+
+local SETTINGS: Config.RefereeSettings = {
+	checkSeconds = 0.1,
+	punchMoveStuds = 2.5,
+	punchRiseStuds = 2.5,
+	punchEdgeSeconds = 0.15,
+	speedFactor = 1.5,
+	speedWindowSeconds = 2,
+	teleportStuds = 20,
+	teleportSeconds = 0.5,
+	punchBlockSeconds = 1,
+	groundMarginStuds = 3,
+	holdAirSeconds = 2,
+	fallingSpeed = 12,
+	holdMaxSeconds = 3,
+}
+local WALK = 16
+local ME = 1
+
+local function standing(position: Vector3, lockedUntil: number?): Referee.Observation
+	return {
+		position = position,
+		grounded = true,
+		fallSpeed = 0,
+		serverControlled = false,
+		punchLockedUntil = lockedUntil,
+	}
+end
+
+local function inAir(position: Vector3, fallSpeed: number, lockedUntil: number?): Referee.Observation
+	return {
+		position = position,
+		grounded = false,
+		fallSpeed = fallSpeed,
+		serverControlled = false,
+		punchLockedUntil = lockedUntil,
+	}
+end
+
+-- Looks at one fighter.
+local function look(referee: Referee.Referee, now: number, seen: Referee.Observation): { Referee.Verdict }
+	return referee.check(now, { [ME] = seen })
+end
+
+-- Walks a fighter along X at `speed` studs a second from `from` seconds to `to`, looking every 0.1 s. Returns every
+-- verdict given.
+local function walk(referee: Referee.Referee, from: number, to: number, speed: number): { Referee.Verdict }
+	local verdicts: { Referee.Verdict } = {}
+	local now = from
+	while now <= to + 1e-6 do
+		for _, verdict in look(referee, now, standing(Vector3.new(speed * now, 0, 0))) do
+			table.insert(verdicts, verdict)
+		end
+		now += 0.1
+	end
+	return verdicts
+end
+
+describe("Referee", function()
+	it("puts a fighter who walks while their glove is out back where the punch started", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0, Vector3.zero)
+		local verdicts = look(referee, 0.3, standing(Vector3.new(4, 0, 0), 0.7))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].action).toBe("PutBack")
+		expect(verdicts[1].reason).toBe("MovedWhilePunching")
+		expect(verdicts[1].position).toEqual(Vector3.zero)
+	end)
+
+	it("puts back a fighter who jumps while their glove is out", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0, Vector3.zero)
+		local verdicts = look(referee, 0.3, inAir(Vector3.new(0, 4, 0), -20, 0.7))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("MovedWhilePunching")
+	end)
+
+	it("allows for lag: a little drift, the first and last moment of a punch, and walking once it is over", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0, Vector3.zero)
+		-- The press reached the server before the screen's last steps did.
+		expect(#look(referee, 0.1, standing(Vector3.new(3, 0, 0), 0.7))).toBe(0)
+		-- A little drift while it is out.
+		expect(#look(referee, 0.3, standing(Vector3.new(2, 0, 0), 0.7))).toBe(0)
+		-- The screen ended the lock a moment before the server did.
+		expect(#look(referee, 0.6, standing(Vector3.new(3, 0, 0), 0.7))).toBe(0)
+		-- The punch is over: walking is free again.
+		expect(#look(referee, 0.8, standing(Vector3.new(5, 0, 0), nil))).toBe(0)
+	end)
+
+	it("never judges a fighter the server moves itself, and starts afresh after", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0, Vector3.zero)
+		-- Thrown by a punch: limp, far away, flying, even while their own punch was out.
+		local thrown: Referee.Observation = {
+			position = Vector3.new(30, 6, 0),
+			grounded = false,
+			fallSpeed = 0,
+			serverControlled = true,
+			punchLockedUntil = 0.7,
+		}
+		for step = 1, 30 do
+			expect(#look(referee, 0.1 * step, thrown)).toBe(0)
+		end
+		-- Standing again, far from where they were: no teleport.
+		expect(#look(referee, 3.1, standing(Vector3.new(40, 0, 0)))).toBe(0)
+		expect(referee.mayPunch(ME, 3.1)).toBe(true)
+	end)
+
+	it("puts a teleport back at once, and blocks punching for a moment", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		local verdicts = look(referee, 0.1, standing(Vector3.new(30, 0, 0)))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("Teleported")
+		expect(verdicts[1].position).toEqual(Vector3.zero)
+		expect(referee.mayPunch(ME, 0.5)).toBe(false)
+		expect(referee.mayPunch(ME, 1.2)).toBe(true)
+	end)
+
+	it("puts back a teleport that the server sees smoothed out over a few frames", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		local verdicts: { Referee.Verdict } = {}
+		for step, x in { 0, 0, 8, 16, 24, 30 } do
+			for _, verdict in look(referee, step * 0.1, standing(Vector3.new(x, 0, 0))) do
+				table.insert(verdicts, verdict)
+			end
+		end
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("Teleported")
+		expect(verdicts[1].position).toEqual(Vector3.zero)
+	end)
+
+	it("lets a fighter walk at full speed, and puts back one who is too fast", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		expect(#walk(referee, 0, 4, WALK)).toBe(0)
+
+		local fast = Referee.new(SETTINGS, WALK)
+		local verdicts = walk(fast, 0, 1.5, WALK * 2)
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("TooFast")
+		-- Back to where they were when the stretch being judged started.
+		expect(verdicts[1].position).toEqual(Vector3.zero)
+	end)
+
+	it("does not put back a fighter whose movement arrives in one go after a lag spike", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		-- Walking for a second...
+		expect(#walk(referee, 0, 1, WALK)).toBe(0)
+		-- ...then nothing arrives for 0.9 seconds...
+		for step = 1, 8 do
+			expect(#look(referee, 1 + step * 0.1, standing(Vector3.new(WALK, 0, 0)))).toBe(0)
+		end
+		-- ...and then all of it at once.
+		expect(#look(referee, 1.9, standing(Vector3.new(WALK * 1.9, 0, 0)))).toBe(0)
+	end)
+
+	it("takes over a fighter hanging in the air, and gives them back once they stand", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		local over = Vector3.new(40, 2, 0)
+		local held: Referee.Verdict? = nil
+		for step = 0, 25 do
+			for _, verdict in look(referee, step * 0.1, inAir(over, 0)) do
+				held = verdict
+			end
+		end
+		expect(held).never.toBeNil()
+		expect((held :: Referee.Verdict).action).toBe("Hold")
+		expect(referee.isHolding(ME)).toBe(true)
+		expect(referee.mayPunch(ME, 2.6)).toBe(false)
+
+		-- The server drops them onto a tile.
+		local verdicts = look(referee, 2.7, standing(Vector3.new(40, -5, 0)))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].action).toBe("Release")
+		expect(referee.isHolding(ME)).toBe(false)
+	end)
+
+	it("never takes over a fighter who jumps again and again, or really falls", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		local now = 0
+		for _ = 1, 10 do
+			-- About half a second in the air, then a moment on the ground.
+			for _ = 1, 5 do
+				expect(#look(referee, now, inAir(Vector3.zero, 0))).toBe(0)
+				now += 0.1
+			end
+			expect(#look(referee, now, standing(Vector3.zero))).toBe(0)
+			now += 0.1
+		end
+		for _ = 1, 30 do
+			expect(#look(referee, now, inAir(Vector3.zero, 40))).toBe(0)
+			now += 0.1
+		end
+	end)
+
+	it("gives a held fighter back after a while even if nothing seems to hold them up", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		for step = 0, 22 do
+			look(referee, step * 0.1, inAir(Vector3.zero, 0))
+		end
+		expect(referee.isHolding(ME)).toBe(true)
+		expect(#look(referee, 4, inAir(Vector3.zero, 0))).toBe(0)
+		local verdicts = look(referee, 5.5, inAir(Vector3.zero, 0))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("HeldLongEnough")
+	end)
+
+	it("gives a held fighter back when they are no longer in the fight", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		for step = 0, 22 do
+			look(referee, step * 0.1, inAir(Vector3.zero, 0))
+		end
+		local verdicts = referee.check(2.4, {})
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].action).toBe("Release")
+		expect(referee.isHolding(ME)).toBe(false)
+	end)
+
+	it("gives the screen a moment to hear it was put back, then puts it back again if it did not listen", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		expect(#look(referee, 0.1, standing(Vector3.new(30, 0, 0)))).toBe(1)
+		-- Still far away while the message travels: no new verdict.
+		expect(#look(referee, 0.3, standing(Vector3.new(30, 0, 0)))).toBe(0)
+		-- Still there after that: back again.
+		local verdicts = look(referee, 0.7, standing(Vector3.new(30, 0, 0)))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].position).toEqual(Vector3.zero)
+	end)
+end)

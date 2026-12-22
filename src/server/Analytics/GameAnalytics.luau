@@ -4,7 +4,8 @@
 -- boxes and Punch Park pay, the coins bought with Robux (Roblox counts the Robux itself), the coins spent in the shop, a new player's first steps (the onboarding funnel), every
 -- fighter's match (in it, took part, still there at the end), the Battle Pass tiers players reach (a funnel per season),
 -- how long fights last, punches thrown and missed, knock-offs, players leaving a match early, how many matches players
--- play in a row, weekly quest sets finished and what boxes hold. It only listens, and never changes the game.
+-- play in a row, weekly quest sets finished, what boxes hold, and how often the referee put a player right. It only
+-- listens, and never changes the game.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +34,9 @@ export type GameAnalytics = MatchListener.Listener & {
 	-- A player threw a punch, and a punch of theirs hit another fighter. Only punches in the fight count.
 	thrown: (userId: number) -> (),
 	landed: (userId: number) -> (),
+	-- The referee put a player right (see RefereeService), and why: it should only ever happen to cheaters, and this
+	-- shows whether it does.
+	putRight: (player: Player, reason: string) -> (),
 	-- A fighter was paid for a match (see PayoutService).
 	paid: (player: Player, report: PayoutService.Report) -> (),
 	-- A round of Punch Park paid coins; `balance` is the player's coins after it.
@@ -293,6 +297,11 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 			if inFight(userId) then
 				landedBy[userId] = (landedBy[userId] or 0) + 1
 			end
+		end,
+		putRight = function(player: Player, reason: string)
+			Safely.run("Analytics", function()
+				Analytics.custom(player, "PutRight", 1, { `Reason - {reason}` })
+			end)
 		end,
 		paid = function(player: Player, report: PayoutService.Report)
 			-- The analytics must never get in the way of the payout itself.

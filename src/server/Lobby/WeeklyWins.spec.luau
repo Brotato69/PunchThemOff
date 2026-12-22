@@ -45,6 +45,12 @@ describe("WeeklyWins", function()
 		expect(decoded(WeeklyWins.afterWin(math.huge, WEEK))).toBe("2972:1")
 	end)
 
+	it("adds several wins at once (wins that had to wait to be saved)", function()
+		expect(decoded(WeeklyWins.afterWins(WeeklyWins.encode(WEEK, 4), WEEK, 3))).toBe("2972:7")
+		expect(decoded(WeeklyWins.afterWins(nil, WEEK, 2))).toBe("2972:2")
+		expect(decoded(WeeklyWins.afterWins(WeeklyWins.encode(WEEK - 1, 9), WEEK, 2))).toBe("2972:2")
+	end)
+
 	it("keeps counting in a later week from a server whose clock is ahead", function()
 		expect(decoded(WeeklyWins.afterWin(WeeklyWins.encode(WEEK + 1, 1), WEEK))).toBe("2973:2")
 	end)
