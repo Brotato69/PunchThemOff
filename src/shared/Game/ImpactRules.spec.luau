@@ -21,6 +21,7 @@ local SETTINGS: Config.ImpactSettings = {
 	zoomInSeconds = 0.05,
 	zoomOutSeconds = 0.3,
 	attackerShare = 0.4,
+	clashSize = 0.35,
 	quietestHit = 0.6,
 	loudestHit = 1.3,
 }

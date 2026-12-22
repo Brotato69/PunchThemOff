@@ -9,10 +9,14 @@ cannot run these. Tick each box, and note anything odd (with the device and roug
 
 These passed on 22 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 442 unit tests, which cover the rules: punches, damage, knockback, the match, falling tiles,
-  coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the referee.
+- The code checks and 494 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+  falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
+  referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
   Battle Pass, the Robux tab ("coming soon"), and the referee (see "The referee" below).
+- Studio playtests of the glove clash with one player and four test fighters: all eight cases of the design note, the
+  player's own clash (the hop, the shake and the Screen Shake switch, punching again after landing) and the analytics
+  (see "Glove clashes" below).
 
 What the agent cannot check: more than one real player, phones, controllers, lag over the internet, saving to Roblox,
 real Robux purchases and the analytics dashboard.
@@ -28,7 +32,8 @@ real Robux purchases and the analytics dashboard.
 ## 1. Several players (2, then 4, then 8 if you can)
 
 - [ ] The lobby countdown starts once 2 players are ready, and stops if one turns on AFK.
-- [ ] Both players punch each other at the same moment: both get hit (a trade).
+- [ ] Both players punch each other face to face at the same moment: the gloves clash (no damage, both hop back).
+      A little to the side, so the gloves slide past each other: both get hit (a trade).
 - [ ] The kill feed names the right player, and the payout pop-up counts the knock-off.
 - [ ] Two players falling in at exactly the same moment shows "Draw!" (hard to time; try a few times).
 - [ ] A player who joins during a match waits in the lobby; "Back to lobby" works after being knocked out.
@@ -85,6 +90,26 @@ analytics as "PutRight".
       right" line, also with lag.
 - [ ] If an honest player is ever put back, note what they were doing: the limits can be loosened in
       `Config.referee`.
+
+## Glove clashes (new on 22 Dec)
+
+When two gloves on their way out meet, both punches end in a clash: a metal clank with the boing, a white spark, and
+both players hop back with their arms up, unhurt (see "Glove clash" in `docs/design.md`). The agent tested every case
+of the design note with test fighters; these need real players and your judgement.
+
+- [ ] Face to face, both press at the same moment: the clank, the spark, both hop back with their arms up, no damage,
+      and both can punch again right after landing.
+- [ ] The hop feels right (about 2.5 studs back and 1.5 up in 0.35 s). If not, tune `Config.glove.clashHopDistance`,
+      `clashHopHeight` and `clashHopSeconds`.
+- [ ] The arms-up pose reads as a startled "whoa!" (`Config.effects.clashArmsUpDegrees` and `clashArmsOutDegrees`),
+      and the clank sound fits (swap it in `src/shared/Game/SoundSpots.luau`).
+- [ ] Everyone sees the other players' clashes: the spark, the hop and the arms going up.
+- [ ] With lag (0.2 s, see "Lag"): gloves that visibly meet clash, and a player who was clearly first still hits.
+- [ ] A clash near the edge can hop a player into the water; the other player then gets the knock-off in the feed and
+      the payout.
+- [ ] On a phone and with a controller: the shake on a clash is small, and the Screen Shake switch turns it off.
+- [ ] Decide: a glove that hits someone standing between two players still clashes with the other glove if they meet
+      after that (the open item in `docs/design.md`). Tell the agent if it should pass through instead.
 
 ## Before launch
 

@@ -2,7 +2,8 @@
 
 -- Draws a glove in front of every player's character and animates it when they punch, in the glove skin and spring
 -- style the player wears (test fighters wear the free defaults). A player who changes either in the Locker gets the new
--- look straight away. Purely for looks: where the glove is drawn decides nothing (the server decides hits).
+-- look straight away. A glove that clashed with another springs straight back from where it is drawn. Purely for looks:
+-- where the glove is drawn decides nothing (the server decides hits and clashes).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,8 @@ local GloveView = {}
 export type GloveView = {
 	-- Shoots this character's glove out now.
 	punch: (character: Model) -> (),
+	-- This character's glove clashed with another: it springs straight back now, from where it is drawn.
+	clash: (character: Model) -> (),
 	destroy: () -> (),
 }
 
@@ -31,6 +34,9 @@ type Entry = {
 	punchedAt: number?,
 	-- Where the punch goes, fixed when it starts (as on the server): turning while the glove is out does not swing it.
 	direction: Vector3?,
+	-- When the punch clashed, and how far out the glove was drawn then. Nil while it did not.
+	clashedAt: number?,
+	clashedFrom: number,
 }
 
 function GloveView.start(): GloveView
@@ -63,6 +69,8 @@ function GloveView.start(): GloveView
 				springId = springId,
 				punchedAt = nil,
 				direction = nil,
+				clashedAt = nil,
+				clashedFrom = 0,
 			}
 		end
 	end
@@ -109,20 +117,31 @@ function GloveView.start(): GloveView
 				entry.rig.setVisible(false)
 				entry.punchedAt = nil
 				entry.direction = nil
+				entry.clashedAt = nil
 				continue
 			end
 			local extension = 0
 			local frame = root.CFrame
-			if entry.punchedAt ~= nil then
-				local elapsed = now - entry.punchedAt
-				extension = PunchRules.extension(elapsed, Config.glove)
+			local punchedAt = entry.punchedAt
+			if punchedAt ~= nil then
 				local direction = entry.direction
 				if direction ~= nil then
 					frame = CFrame.lookAt(root.Position, root.Position + direction)
 				end
-				if elapsed >= PunchRules.duration(Config.glove) then
+				local clashedAt = entry.clashedAt
+				local over: boolean
+				if clashedAt ~= nil then
+					extension = PunchRules.springBack(entry.clashedFrom, now - clashedAt, Config.glove)
+					over = now - clashedAt >= Config.glove.retractTime
+				else
+					local elapsed = now - punchedAt
+					extension = PunchRules.extension(elapsed, Config.glove)
+					over = elapsed >= PunchRules.duration(Config.glove)
+				end
+				if over then
 					entry.punchedAt = nil
 					entry.direction = nil
+					entry.clashedAt = nil
 				end
 			end
 			entry.rig.setVisible(true)
@@ -135,10 +154,21 @@ function GloveView.start(): GloveView
 			track(character)
 			local entry = entries[character]
 			entry.punchedAt = os.clock()
+			entry.clashedAt = nil
 			local root = character:FindFirstChild("HumanoidRootPart")
 			entry.direction = if root ~= nil and root:IsA("BasePart")
 				then PunchRules.flatDirection(root.CFrame.LookVector)
 				else nil
+		end,
+		clash = function(character: Model)
+			local entry = entries[character]
+			local punchedAt = if entry ~= nil then entry.punchedAt else nil
+			if entry == nil or punchedAt == nil or entry.clashedAt ~= nil then
+				return
+			end
+			local now = os.clock()
+			entry.clashedFrom = PunchRules.extension(now - punchedAt, Config.glove)
+			entry.clashedAt = now
 		end,
 		destroy = function()
 			RunService:UnbindFromRenderStep(renderName)

@@ -38,6 +38,9 @@ type NetMap = {
 	-- Server -> all screens: this player's glove (their id) hit this character, which was standing here, and the
 	-- damage it has now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks.
 	hit: Remo.ServerToClient<number, Model, Vector3, number>,
+	-- Server -> all screens: the gloves of these fighters (their ids) clashed here. Nobody was hit: their gloves spring
+	-- back and they hop back from this place (the server moves them).
+	clash: Remo.ServerToClient<{ number }, Vector3>,
 	-- Server -> all screens: a fighter went out of the match (for the knock-off feed).
 	feed: Remo.ServerToClient<Feed.Event>,
 	-- Screen -> server: "remember this switch from my settings window". The screen already follows it by itself.
@@ -89,6 +92,7 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	punch = Remo.remote(),
 	punched = Remo.remote(t.number),
 	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3, t.number),
+	clash = Remo.remote(t.array(t.number), t.Vector3),
 	feed = Remo.remote(t.interface({
 		kind = t.literal("KnockedOff", "Fell", "Left"),
 		victimId = t.number,

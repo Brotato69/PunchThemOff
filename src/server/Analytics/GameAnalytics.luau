@@ -1,11 +1,12 @@
 --!strict
 
 -- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches, quests, the Battle Pass,
--- boxes and Punch Park pay, the coins bought with Robux (Roblox counts the Robux itself), the coins spent in the shop, a new player's first steps (the onboarding funnel), every
--- fighter's match (in it, took part, still there at the end), the Battle Pass tiers players reach (a funnel per season),
--- how long fights last, punches thrown and missed, knock-offs, players leaving a match early, how many matches players
--- play in a row, weekly quest sets finished, what boxes hold, and how often the referee put a player right. It only
--- listens, and never changes the game.
+-- boxes and Punch Park pay, the coins bought with Robux (Roblox counts the Robux itself), the coins spent in the shop,
+-- a new player's first steps (the onboarding funnel), every fighter's match (in it, took part, still there at the end),
+-- the Battle Pass tiers players reach (a funnel per season), how long fights last, punches thrown and missed, glove
+-- clashes (see PunchTally), knock-offs, players leaving a match early, how many matches players play in a row, weekly
+-- quest sets finished, what boxes hold, and how often the referee put a player right. It only listens, and never
+-- changes the game.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,15 +26,18 @@ local Fighters = require(script.Parent.Parent.Match.Fighters)
 local MatchListener = require(script.Parent.Parent.Match.MatchListener)
 local PayoutService = require(script.Parent.Parent.Match.PayoutService)
 local Analytics = require(script.Parent.Analytics)
+local PunchTally = require(script.Parent.PunchTally)
 
 type State = MatchMachine.State
 
 export type GameAnalytics = MatchListener.Listener & {
 	-- A player punched the training dummy for the first time (the tutorial).
 	tutorialDone: (player: Player) -> (),
-	-- A player threw a punch, and a punch of theirs hit another fighter. Only punches in the fight count.
+	-- A player threw a punch, a punch of theirs hit another fighter, and their glove clashed with others (these ids).
+	-- Only punches in the fight count. A clash earns nothing: it is only counted here, and is no miss.
 	thrown: (userId: number) -> (),
 	landed: (userId: number) -> (),
+	clashed: (userIds: { number }) -> (),
 	-- The referee put a player right (see RefereeService), and why: it should only ever happen to cheaters, and this
 	-- shows whether it does.
 	putRight: (player: Player, reason: string) -> (),
@@ -107,8 +111,7 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 	-- The running match: its funnel id, when its fight started (os.clock()), and every fighter's punches in it.
 	local matchId = ""
 	local fightStartedAt: number? = nil
-	local thrownBy: { [number]: number } = {}
-	local landedBy: { [number]: number } = {}
+	local punches = PunchTally.new()
 	-- How many matches in a row each player in the server has been in.
 	local streaks: { [number]: number } = {}
 
@@ -149,8 +152,7 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 	local function matchStarted(state: State)
 		matchId = HttpService:GenerateGUID(false)
 		fightStartedAt = nil
-		table.clear(thrownBy)
-		table.clear(landedBy)
+		punches.clear()
 		for _, player in Players:GetPlayers() do
 			local userId = player.UserId
 			if table.find(state.fighters, userId) == nil then
@@ -273,9 +275,10 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 			Analytics.onboarding(player, Analytics.Onboarding.FirstMatchFinished)
 		end
 
-		local thrown = thrownBy[userId] or 0
-		Analytics.custom(player, "PunchesThrown", thrown)
-		Analytics.custom(player, "PunchesMissed", math.max(0, thrown - (landedBy[userId] or 0)))
+		local tally = punches.totals(userId)
+		Analytics.custom(player, "PunchesThrown", tally.thrown)
+		Analytics.custom(player, "PunchesMissed", tally.missed)
+		Analytics.custom(player, "GloveClashes", tally.clashes)
 		Analytics.custom(player, "KnockOffs", report.knockOffs)
 		if not report.stayed then
 			local while_ = if report.leftWhileAlive then "Alive" else "Out"
@@ -290,12 +293,19 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 		end,
 		thrown = function(userId: number)
 			if inFight(userId) then
-				thrownBy[userId] = (thrownBy[userId] or 0) + 1
+				punches.thrown(userId)
 			end
 		end,
 		landed = function(userId: number)
 			if inFight(userId) then
-				landedBy[userId] = (landedBy[userId] or 0) + 1
+				punches.landed(userId)
+			end
+		end,
+		clashed = function(userIds: { number })
+			for _, userId in userIds do
+				if inFight(userId) then
+					punches.clashed(userId)
+				end
 			end
 		end,
 		putRight = function(player: Player, reason: string)

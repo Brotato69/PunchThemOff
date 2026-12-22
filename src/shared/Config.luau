@@ -72,6 +72,13 @@ export type GloveSettings = {
 	-- Every body is hit as the same standard size, whatever the avatar: its middle counts as this high above its feet,
 	-- in studs (where a standard avatar's middle is). Gloves are held at that height too.
 	standardMiddle: number,
+	-- A glove clash: two gloves on their way out touch (their middles are no further apart than two glove radii,
+	-- `hitRadius` each). Nobody is hit, both gloves spring back, and each player hops back from where the gloves met:
+	-- this far along the ground, this high in the middle of the hop, in this many seconds. They can punch again once their
+	-- glove is back and they have landed, whichever is later.
+	clashHopDistance: number,
+	clashHopHeight: number,
+	clashHopSeconds: number,
 }
 
 export type DamageSettings = {
@@ -431,6 +438,8 @@ export type ImpactSettings = {
 	-- The player who landed the punch feels this share of the shake and zoom (0 = nothing), so landing a hit feels
 	-- good too.
 	attackerShare: number,
+	-- Each player in a glove clash feels it like a hit of this size: a small shake.
+	clashSize: number,
 	-- How loud the hit sounds, as a share of its listed volume, for the smallest and the biggest hits. In between it
 	-- grows with the drawn size of the hit.
 	quietestHit: number,
@@ -462,6 +471,21 @@ export type EffectSettings = {
 	-- the hit, in %) and heavy from this much. With 33% a punch, that is the 1st, 2nd and 3rd punch.
 	comicMediumFrom: number,
 	comicHeavyFrom: number,
+	-- The plain white spark where two gloves clash: a flash this wide that lasts this long, and this many sparks this
+	-- big, flying this fast for this long.
+	clashFlashStuds: number,
+	clashFlashSeconds: number,
+	clashSparks: number,
+	clashSparkStuds: number,
+	clashSparkSpeed: number,
+	clashSparkSeconds: number,
+	-- The arms-up pose of a player hopping back from a clash: how far the arms swing up from hanging down (180 is
+	-- straight up, more leans them back), how far they spread out to the sides, and how quickly the pose comes and goes
+	-- (it goes when the player lands).
+	clashArmsUpDegrees: number,
+	clashArmsOutDegrees: number,
+	clashPoseInSeconds: number,
+	clashPoseOutSeconds: number,
 }
 
 -- The lines on the screen.
@@ -525,6 +549,10 @@ local glove: GloveSettings = {
 	bodyBelow = 3,
 	bodyAbove = 2.5,
 	standardMiddle = 3,
+	-- Starting values from the glove clash design note (22 Dec 2026), to tune while playing.
+	clashHopDistance = 2.5,
+	clashHopHeight = 1.5,
+	clashHopSeconds = 0.35,
 }
 
 -- With 33% per punch: the first punch throws about 10 studs, so it feels strong and is dangerous near the edge; the
@@ -751,6 +779,7 @@ local impact: ImpactSettings = {
 	zoomInSeconds = 0.05,
 	zoomOutSeconds = 0.3,
 	attackerShare = 0.4,
+	clashSize = 0.35,
 	quietestHit = 0.6,
 	loudestHit = 1.3,
 }
@@ -770,6 +799,16 @@ local effects: EffectSettings = {
 	splashCooldown = 2,
 	comicMediumFrom = 50,
 	comicHeavyFrom = 85,
+	clashFlashStuds = 3,
+	clashFlashSeconds = 0.12,
+	clashSparks = 12,
+	clashSparkStuds = 0.7,
+	clashSparkSpeed = 22,
+	clashSparkSeconds = 0.25,
+	clashArmsUpDegrees = 195,
+	clashArmsOutDegrees = 20,
+	clashPoseInSeconds = 0.06,
+	clashPoseOutSeconds = 0.15,
 }
 
 local hud: HudSettings = {

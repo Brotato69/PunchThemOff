@@ -1,8 +1,8 @@
 --!strict
 
 -- The server side of punching. A player's screen only says "I pressed punch"; the server checks they may punch, sends
--- the glove out from where it sees them, and decides on its own what the glove hits. Every body punches and is hit as
--- the same standard size (see PunchRules.standardMiddle), so avatar size gives no advantage.
+-- the glove out from where it sees them, and decides on its own what the glove hits, and when two gloves clash. Every
+-- body punches and is hit as the same standard size (see PunchRules.standardMiddle), so avatar size gives no advantage.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +32,11 @@ export type Options = {
 	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> number?)?,
 	-- Told every time a player's punch starts.
 	onPunched: ((player: Player) -> ())?,
+	-- Whether the gloves of these two (players' or test fighters' ids) may clash right now (both are fighting). Nil: any
+	-- two may.
+	mayClash: ((a: number, b: number) -> boolean)?,
+	-- Told about every glove clash the server decides on (nobody is hit; see Punches.Clash), before every screen is.
+	onClash: ((clash: Punches.Clash) -> ())?,
 	-- Things that are no character but can be punched right now (Punch Park's targets), each with where it was over
 	-- the last `window` seconds. Nil: none.
 	targets: ((window: number) -> { Punches.Body })?,
@@ -86,7 +91,8 @@ function PunchService.start(options: Options?): PunchService
 	local onHit = if options ~= nil then options.onHit else nil
 	local onPunched = if options ~= nil then options.onPunched else nil
 	local targets = if options ~= nil then options.targets else nil
-	local punches = Punches.new(glove)
+	local onClash = if options ~= nil then options.onClash else nil
+	local punches = Punches.new(glove, { mayClash = if options ~= nil then options.mayClash else nil })
 	-- Keep a little more than the forgiveness window, so the oldest sample needed is always there.
 	local history = PositionHistory.new(glove.lagForgiveness + 0.2)
 
@@ -137,12 +143,19 @@ function PunchService.start(options: Options?): PunchService
 			end
 		end
 
-		for _, hit in punches.step(now, bodies) do
+		local hits, clashes = punches.step(now, bodies)
+		for _, hit in hits do
 			local damage = if onHit ~= nil then onHit(hit.attacker, hit.victim, hit.position, hit.direction) else 0
 			if damage ~= nil then
 				punches.landed(hit.attacker)
 				Net.hit:fireAll(hit.attacker, hit.victim, hit.position, damage)
 			end
+		end
+		for _, clash in clashes do
+			if onClash ~= nil then
+				onClash(clash)
+			end
+			Net.clash:fireAll(clash.attackers, clash.point)
 		end
 	end)
 

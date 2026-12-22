@@ -4,10 +4,10 @@
 --
 -- Players wait on the lobby island next to the arena. Once at least 2 are ready (not AFK), a 15-second countdown
 -- starts; then the fighters stand on their start spots for a 3-2-1, punch each other until one is left on the platform
--- (which falls away section by section from 25 s), and that player's name shows before everyone goes back to the
--- lobby, where each fighter sees what the match paid them in coins and XP. New players punch the training dummy in the
--- lobby as their tutorial, anyone waiting can play Punch Park there, and a board shows who won the most matches this
--- week. Coins buy cosmetics in the shop, and players choose what they wear in the Locker; everyone sees it. Matches
+-- (which falls away section by section from 25 s; two gloves that meet on their way out clash, and both players hop
+-- back), and that player's name shows before everyone goes back to the lobby, where each fighter sees what the match
+-- paid them in coins and XP. New players punch the training dummy in the lobby as their tutorial, anyone waiting can
+-- play Punch Park there, and a board shows who won the most matches this week. Coins buy cosmetics in the shop, and players choose what they wear in the Locker; everyone sees it. Matches
 -- also fill the seasonal Battle Pass and the daily and weekly quests, whose rewards are given as they are earned, and
 -- finishing every weekly quest gives a box. In Studio, test fighters join every match, so a match can be played alone.
 local Players = game:GetService("Players")
@@ -41,6 +41,7 @@ local WinsBoard = require(script.Parent.Lobby.WinsBoard)
 local AfkService = require(script.Parent.Match.AfkService)
 local BackToLobby = require(script.Parent.Match.BackToLobby)
 local CharacterControl = require(script.Parent.Match.CharacterControl)
+local ClashHops = require(script.Parent.Match.ClashHops)
 local Elimination = require(script.Parent.Match.Elimination)
 local FeedService = require(script.Parent.Match.FeedService)
 local Fighters = require(script.Parent.Match.Fighters)
@@ -52,6 +53,7 @@ local MatchListener = require(script.Parent.Match.MatchListener)
 local MatchService = require(script.Parent.Match.MatchService)
 local PayoutService = require(script.Parent.Match.PayoutService)
 local PunchService = require(script.Parent.Match.PunchService)
+local Punches = require(script.Parent.Match.Punches)
 local RefereeService = require(script.Parent.Match.RefereeService)
 local ProgressService = require(script.Parent.Progress.ProgressService)
 local CosmeticsService = require(script.Parent.Shop.CosmeticsService)
@@ -114,12 +116,18 @@ local fighters = Fighters.new(function(player: Player): boolean
 	return spawner.hasArrived(player)
 end, testFighters)
 
+-- The hop back from a glove clash: the server moves the players in it for a moment.
+local hops = ClashHops.start({ control = control })
+
 local knockdowns = Knockdowns.new(store, control, function(body: Model)
 	-- Knocked down while throwing a punch: the punch stops.
 	local id = fighters.userIdOfCharacter(body)
 	if id ~= nil then
 		punches.cancel(id)
 	end
+end, function(body: Model)
+	-- Hit while hopping back from a clash: the hit ends the hop.
+	hops.stop(body)
 end)
 
 local idle = IdleService.start({ fighters = fighters, setAfk = afk.setAfk })
@@ -139,11 +147,13 @@ data.onLeaving(payouts.leaving)
 -- The weekly wins leaderboard in the lobby.
 local winsBoard = WinsBoard.start({ isTestFighter = fighters.isTestFighter })
 
--- Who may punch: anyone standing, except fighters locked for the 3-2-1, and a fighter the referee just put right.
+-- Who may punch: anyone standing, except fighters locked for the 3-2-1, a fighter hopping back from a clash (until they
+-- land), and a fighter the referee just put right.
 local function canPunch(player: Player): boolean
 	local character = player.Character
 	return character ~= nil
 		and not knockdowns.isDown(character)
+		and not hops.isHopping(character)
 		and character:GetAttribute(Phase.LOCKED_ATTRIBUTE) ~= true
 		and referee.mayPunch(player.UserId)
 end
@@ -159,6 +169,12 @@ local function mayHit(attackerId: number, victim: Model): boolean
 		and match.state().phase == Phase.Fight
 		and match.isAlive(attackerId)
 		and match.isAlive(victimId)
+end
+
+-- Whose gloves may clash: two fighters, during the fight. Nobody in the lobby clashes, and the training dummy has no
+-- glove.
+local function mayClash(a: number, b: number): boolean
+	return match.state().phase == Phase.Fight and match.isAlive(a) and match.isAlive(b)
 end
 
 punches = PunchService.start({
@@ -203,6 +219,29 @@ punches = PunchService.start({
 		referee.punched(player)
 		idle.punched(player.UserId)
 		analytics.thrown(player.UserId)
+	end,
+	mayClash = mayClash,
+	-- A glove clash: nobody is hurt, and everyone in it hops back from where the gloves met. If one of them falls in the
+	-- water soon after, the one whose glove met theirs gets the knock-off (unless someone hits them after). A clash
+	-- itself earns nothing.
+	onClash = function(clash: Punches.Clash)
+		local now = os.clock()
+		local names: { string } = {}
+		for _, id in clash.attackers do
+			local partner = clash.partners[id]
+			if partner ~= nil then
+				hits.record(id, partner, now)
+			end
+			-- Hopping back is not walking: it does not count as taking part.
+			idle.pushed(id)
+			local body: Model? = clash.bodies[id]
+			if body ~= nil then
+				hops.hop(body, clash.point)
+			end
+			table.insert(names, fighters.nameOf(id) or tostring(id))
+		end
+		analytics.clashed(clash.attackers)
+		Log.debug("Punch", `Glove clash: {table.concat(names, ", ")} at {clash.point}`)
 	end,
 })
 
@@ -349,7 +388,7 @@ DevHooks.add("Hit", function(body: Model, direction: Vector3): boolean
 end)
 DevHooks.add("Punch", function(body: Model): boolean
 	local id = fighters.userIdOfCharacter(body)
-	if id == nil or not fighters.isTestFighter(id) or knockdowns.isDown(body) then
+	if id == nil or not fighters.isTestFighter(id) or knockdowns.isDown(body) or hops.isHopping(body) then
 		return false
 	end
 	return punches.punchAs(id, body)

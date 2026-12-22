@@ -25,6 +25,9 @@ local GLOVE: Config.GloveSettings = {
 	bodyBelow = 3,
 	bodyAbove = 2.5,
 	standardMiddle = 3,
+	clashHopDistance = 2.5,
+	clashHopHeight = 1.5,
+	clashHopSeconds = 0.35,
 }
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -149,5 +152,97 @@ describe("PunchRules.hits", function()
 
 	it("misses a body behind the puncher", function()
 		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 0, 4), GLOVE)).toBe(false)
+	end)
+end)
+
+describe("PunchRules for glove clashes", function()
+	it("follows the glove on its way out, and keeps it fully out after", function()
+		expect(PunchRules.outward(0, GLOVE)).toBe(0)
+		expect(PunchRules.outward(0.1, GLOVE)).toBeCloseTo(PunchRules.extension(0.1, GLOVE), 5)
+		expect(PunchRules.outward(0.25, GLOVE)).toBe(8)
+		expect(PunchRules.outward(0.4, GLOVE)).toBe(8)
+	end)
+
+	it("springs a clashed glove straight back in the retract time, slowly at first", function()
+		expect(PunchRules.springBack(4, 0, GLOVE)).toBe(4)
+		expect(PunchRules.springBack(4, -1, GLOVE)).toBe(4)
+		expect(PunchRules.springBack(4, 0.125, GLOVE)).toBeCloseTo(3, 5)
+		expect(PunchRules.springBack(4, 0.25, GLOVE)).toBe(0)
+		expect(PunchRules.springBack(4, 1, GLOVE)).toBe(0)
+	end)
+
+	it("locks a clashed punch until the glove is back and the hop has landed, whichever is later", function()
+		-- The hop (0.35 s) outlasts the spring back (0.25 s).
+		expect(PunchRules.clashLockTime(0.1, GLOVE)).toBeCloseTo(0.45, 5)
+		local quickHop = table.clone(GLOVE)
+		quickHop.clashHopSeconds = 0.1
+		expect(PunchRules.clashLockTime(0.1, quickHop)).toBeCloseTo(0.35, 5)
+		expect(PunchRules.clashLockTime(-1, GLOVE)).toBeCloseTo(0.35, 5)
+	end)
+
+	it("lets a new punch start a moment early, for lag", function()
+		expect(PunchRules.mayStartAfter(nil, 0.5, GLOVE)).toBe(true)
+		expect(PunchRules.mayStartAfter(0.41, 0.5, GLOVE)).toBe(true)
+		expect(PunchRules.mayStartAfter(0.39, 0.5, GLOVE)).toBe(false)
+	end)
+
+	it("measures how far a point is from a stretch", function()
+		local from, to = Vector3.zero, Vector3.new(10, 0, 0)
+		expect(PunchRules.distanceToStretch(Vector3.new(5, 3, 0), from, to)).toBeCloseTo(3, 5)
+		expect(PunchRules.distanceToStretch(Vector3.new(-4, 3, 0), from, to)).toBeCloseTo(5, 5)
+		expect(PunchRules.distanceToStretch(Vector3.new(13, 4, 0), from, to)).toBeCloseTo(5, 5)
+		-- A stretch with no length is a point.
+		expect(PunchRules.distanceToStretch(Vector3.new(1, 1, 0), from, from)).toBeCloseTo(math.sqrt(2), 5)
+	end)
+
+	it("lets two gloves touch when their middles come within two glove sizes (2 studs)", function()
+		local a = Vector3.zero
+		local function touching(b: Vector3): boolean
+			local touch = PunchRules.glovesTouch(a, a, b, b, GLOVE)
+			return touch
+		end
+		expect(touching(Vector3.new(2, 0, 0))).toBe(true)
+		expect(touching(Vector3.new(2.01, 0, 0))).toBe(false)
+		-- In any direction, above and below too.
+		expect(touching(Vector3.new(0, 1.9, 0))).toBe(true)
+		expect(touching(Vector3.new(1.5, 1.5, 0))).toBe(false)
+		local _, distance = PunchRules.glovesTouch(a, a, Vector3.new(0, 1.5, 0), Vector3.new(0, 1.5, 0), GLOVE)
+		expect(distance).toBeCloseTo(1.5, 5)
+	end)
+
+	it("counts gloves that went through each other between two looks (lag forgiveness)", function()
+		-- Head on: since the last look the gloves have passed through each other, and are now 6 studs apart.
+		local aFrom, a = Vector3.new(0, 0, -4), Vector3.new(0, 0, 3)
+		local bFrom, b = Vector3.new(0, 0, 4), Vector3.new(0, 0, -3)
+		expect((PunchRules.glovesTouch(a, aFrom, b, bFrom, GLOVE))).toBe(true)
+		-- One glove went right past the other, which was standing still 1.5 studs to the side.
+		expect(
+			(
+				PunchRules.glovesTouch(
+					Vector3.new(0, 0, 6),
+					Vector3.new(0, 0, -6),
+					Vector3.new(1.5, 0, 0),
+					Vector3.new(1.5, 0, 0),
+					GLOVE
+				)
+			)
+		).toBe(true)
+		-- Gloves passing 2.2 studs apart never touch.
+		expect(
+			(
+				PunchRules.glovesTouch(
+					Vector3.new(0, 0, 6),
+					Vector3.new(0, 0, -6),
+					Vector3.new(2.2, 0, -6),
+					Vector3.new(2.2, 0, 6),
+					GLOVE
+				)
+			)
+		).toBe(false)
+	end)
+
+	it("puts a glove that far out along the way it goes", function()
+		local spot = PunchRules.glovePosition(Vector3.new(1, 2, 3), FORWARD, 4)
+		expect((spot - Vector3.new(1, 2, -1)).Magnitude < 1e-6).toBe(true)
 	end)
 end)

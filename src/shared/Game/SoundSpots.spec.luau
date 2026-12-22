@@ -12,7 +12,7 @@ local it = JestGlobals.it
 describe("SoundSpots", function()
 	it("has a sensible sound for every moment", function()
 		local all = SoundSpots.all()
-		expect(#all).toBe(9)
+		expect(#all).toBe(10)
 		for _, spot in all do
 			expect(spot.id >= 0).toBe(true)
 			expect(spot.volume >= 0 and spot.volume <= 1).toBe(true)
@@ -29,6 +29,7 @@ describe("SoundSpots", function()
 				SoundSpots.of("Whoosh"),
 				SoundSpots.of("Boing"),
 				SoundSpots.of("Hit"),
+				SoundSpots.of("Clank"),
 				SoundSpots.of("Splash"),
 				SoundSpots.of("TileWarning"),
 				SoundSpots.of("TileDrop"),

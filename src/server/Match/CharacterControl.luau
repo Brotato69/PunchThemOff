@@ -16,8 +16,8 @@ local Log = require(ReplicatedStorage.Shared.Log)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 
 -- "Limp": knocked down by a punch. "Locked": the 3-2-1 at the start of a match. "Airborne": the referee drops a
--- character that hung in the air (see RefereeService).
-export type Reason = "Limp" | "Locked" | "Airborne"
+-- character that hung in the air (see RefereeService). "Clash": hopping back from a glove clash (see ClashHops).
+export type Reason = "Limp" | "Locked" | "Airborne" | "Clash"
 
 -- Who controls a character's movement. Real in the game, replaceable in tests.
 export type Physics = {

@@ -2,8 +2,11 @@
 
 -- The punch on this player's screen. Pressing punch draws the glove shooting out at once (no waiting for the server),
 -- locks the player in place until it is back, and tells the server, which decides what it hits. A punch that hit
--- nobody keeps the player locked a moment longer (Config.glove.missRecovery), as the server does. Other players' (and
--- test fighters') punches are drawn when the server says they happened. What a landed punch looks like is HitEffects'.
+-- nobody keeps the player locked a moment longer (Config.glove.missRecovery), as the server does. When the server says
+-- the glove clashed with another, it springs back at once, and the player stays locked until it is back and they have
+-- landed from the hop (the server moves them), whichever is later; a clash is no miss. Other players' (and test
+-- fighters') punches are drawn when the server says they happened. What a landed punch or a clash looks like is
+-- HitEffects' and ClashEffects'.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -45,9 +48,11 @@ function PunchClient.start(onGlove: ((character: Model) -> ())?)
 	local saved: Saved? = nil
 	-- Counts punches, so an old punch ending does not unlock a newer one.
 	local punchNumber = 0
-	-- Whether the server said the current punch hit something, and which punch is kept locked longer for missing.
+	-- Whether the server said the current punch hit something, which punch is kept locked longer for missing, and which
+	-- punch clashed (it stays locked until the glove is back and the hop has landed).
 	local landed = false
 	local missLocked: number? = nil
+	local clashed: number? = nil
 
 	local function lock(humanoid: Humanoid)
 		if saved == nil or saved.humanoid ~= humanoid then
@@ -107,6 +112,7 @@ function PunchClient.start(onGlove: ((character: Model) -> ())?)
 		local mine = punchNumber
 		landed = false
 		missLocked = nil
+		clashed = nil
 		gloves.punch(character)
 		if onGlove ~= nil then
 			onGlove(character)
@@ -114,7 +120,8 @@ function PunchClient.start(onGlove: ((character: Model) -> ())?)
 		lock(humanoid)
 		Net.punch:fire()
 		task.delay(duration, function()
-			if punchNumber ~= mine then
+			-- A punch that clashed ends when its clash says.
+			if punchNumber ~= mine or clashed == mine then
 				return
 			end
 			if landed then
@@ -148,6 +155,31 @@ function PunchClient.start(onGlove: ((character: Model) -> ())?)
 				onGlove(character)
 			end
 		end
+	end)
+
+	Net.clash:connect(function(attackers: { number })
+		for _, id in attackers do
+			local character = Bodies.find(id)
+			if character ~= nil then
+				gloves.clash(character)
+			end
+		end
+		if table.find(attackers, player.UserId) == nil then
+			return
+		end
+		-- This player's glove was in it: no miss, and they stay put until the glove is back and they have landed.
+		local mine = punchNumber
+		landed = true
+		missLocked = nil
+		clashed = mine
+		local wait = math.max(Config.glove.retractTime, Config.glove.clashHopSeconds)
+		busyUntil = os.clock() + wait
+		task.delay(wait, function()
+			if punchNumber == mine and clashed == mine then
+				clashed = nil
+				unlock()
+			end
+		end)
 	end)
 
 	Net.hit:connect(function(attacker: number)

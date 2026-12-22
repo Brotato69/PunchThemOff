@@ -59,11 +59,13 @@ local function idOf(body: Model): string?
 	return Damages.bodyId(body, if player ~= nil then player.UserId else nil)
 end
 
--- `onKnocked` is told every time a body is hit (to stop a punch it was throwing, for example).
+-- `onKnocked` is told every time a body is hit (to stop a punch it was throwing, for example), and `beforeKnock` just
+-- before it is thrown (to end a hop back from a glove clash, which would otherwise hold it on its path).
 function Knockdowns.new(
 	state: MatchStore.MatchStore,
 	control: CharacterControl.Control,
-	onKnocked: ((body: Model) -> ())?
+	onKnocked: ((body: Model) -> ())?,
+	beforeKnock: ((body: Model) -> ())?
 ): Knockdowns
 	-- Bodies that are down, and until when bodies that got up are protected. Weak, so removed bodies are forgotten.
 	local downs: { [Model]: Down } = setmetatable({}, { __mode = "k" }) :: any
@@ -123,6 +125,9 @@ function Knockdowns.new(
 				return nil
 			end
 
+			if beforeKnock ~= nil then
+				beforeKnock(body)
+			end
 			local damages = state.damages()
 			local after = (damages[id] or 0) + Config.damage.perPunch
 			state.setDamages(Damages.with(damages, id, after))

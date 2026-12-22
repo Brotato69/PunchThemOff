@@ -25,6 +25,9 @@ local GLOVE: Config.GloveSettings = {
 	bodyBelow = 3,
 	bodyAbove = 2.5,
 	standardMiddle = 3,
+	clashHopDistance = 2.5,
+	clashHopHeight = 1.5,
+	clashHopSeconds = 0.35,
 }
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -32,6 +35,11 @@ local HELD = Vector3.new(0, 0.5, -2)
 
 local function body(model: Model, ...: Vector3): Punches.Body
 	return { model = model, positions = { ... } }
+end
+
+-- Where a body standing at `root` and facing `direction` holds its glove.
+local function heldAt(root: Vector3, direction: Vector3): Vector3
+	return root + direction * GLOVE.heldDistance + Vector3.new(0, GLOVE.heldHeight, 0)
 end
 
 describe("Punches", function()
@@ -195,5 +203,219 @@ describe("Punches", function()
 		punches.start(1, me, 0, HELD, FORWARD)
 		punches.forget(1)
 		expect(punches.start(1, me, 0.1, HELD, FORWARD)).toBe(true)
+	end)
+end)
+
+describe("Punches: glove clashes", function()
+	local BACK = Vector3.new(0, 0, 1)
+	local TWO_AT = Vector3.new(0, 0, -10)
+
+	-- Player 1 at the middle facing -Z and player 2 ten studs ahead of them facing back: their held gloves are 6 studs
+	-- apart, and each glove reaches the other body about 0.11 s into a punch.
+	local function faceToFace(options: Punches.Options?): (Punches.Punches, Model, Model, { Punches.Body })
+		local punches = Punches.new(GLOVE, options)
+		local one, two = Instance.new("Model"), Instance.new("Model")
+		return punches, one, two, { body(one, Vector3.zero), body(two, TWO_AT) }
+	end
+
+	local function punchBoth(punches: Punches.Punches, one: Model, two: Model, oneAt: number, twoAt: number)
+		punches.start(1, one, oneAt, heldAt(Vector3.zero, FORWARD), FORWARD)
+		punches.start(2, two, twoAt, heldAt(TWO_AT, BACK), BACK)
+	end
+
+	-- Steps on to every one of `times`, and returns every hit and every clash on the way.
+	local function stepThrough(
+		punches: Punches.Punches,
+		bodies: { Punches.Body },
+		times: { number }
+	): ({ Punches.Hit }, { Punches.Clash })
+		local allHits: { Punches.Hit } = {}
+		local allClashes: { Punches.Clash } = {}
+		for _, now in times do
+			local hits, clashes = punches.step(now, bodies)
+			table.move(hits, 1, #hits, #allHits + 1, allHits)
+			table.move(clashes, 1, #clashes, #allClashes + 1, allClashes)
+		end
+		return allHits, allClashes
+	end
+
+	it("clashes two gloves that meet head on: nobody is hit, and both punches end", function()
+		local punches, one, two, bodies = faceToFace()
+		punchBoth(punches, one, two, 0, 0)
+		local hits, clashes = punches.step(0.05, bodies)
+		expect(#hits).toBe(0)
+		expect(#clashes).toBe(1)
+		local clash = clashes[1]
+		expect(clash.attackers).toEqual({ 1, 2 })
+		expect(clash.bodies[1]).toBe(one)
+		expect(clash.bodies[2]).toBe(two)
+		expect(clash.partners[1]).toBe(2)
+		expect(clash.partners[2]).toBe(1)
+		-- Where the gloves met: halfway between the players, at glove height.
+		expect((clash.point - Vector3.new(0, 0.5, -5)).Magnitude < 1e-3).toBe(true)
+		-- Without the clash both gloves would reach the other body by now; they spring back and hit nothing.
+		local later, more = stepThrough(punches, bodies, { 0.1, 0.15, 0.2, 0.25 })
+		expect(#later).toBe(0)
+		expect(#more).toBe(0)
+	end)
+
+	it("lets gloves that pass side by side without touching hit both bodies, as before", function()
+		local punches = Punches.new(GLOVE)
+		local one, two = Instance.new("Model"), Instance.new("Model")
+		-- Player 2 stands 2.2 studs to the side: the gloves pass 2.2 studs apart, just too far to touch.
+		local twoAt = Vector3.new(2.2, 0, -10)
+		local bodies = { body(one, Vector3.zero), body(two, twoAt) }
+		punches.start(1, one, 0, heldAt(Vector3.zero, FORWARD), FORWARD)
+		punches.start(2, two, 0, heldAt(twoAt, BACK), BACK)
+		local hits, clashes = stepThrough(punches, bodies, { 0.05, 0.1, 0.15, 0.2, 0.25 })
+		expect(#clashes).toBe(0)
+		expect(#hits).toBe(2)
+		local victims = { [hits[1].victim] = hits[1].attacker, [hits[2].victim] = hits[2].attacker }
+		expect(victims[two]).toBe(1)
+		expect(victims[one]).toBe(2)
+	end)
+
+	it("ignores a glove that is springing back: the puncher hits the body behind it", function()
+		local punches, one, two, bodies = faceToFace()
+		-- Player 2 punched first (and hit player 1); their glove is on its way back when player 1's goes out through it.
+		punches.start(2, two, 0, heldAt(TWO_AT, BACK), BACK)
+		stepThrough(punches, bodies, { 0.05, 0.1, 0.15, 0.2, 0.25 })
+		punches.start(1, one, 0.3, heldAt(Vector3.zero, FORWARD), FORWARD)
+		local hits, clashes = stepThrough(punches, bodies, { 0.35, 0.4, 0.45, 0.5, 0.55 })
+		expect(#clashes).toBe(0)
+		expect(#hits).toBe(1)
+		expect(hits[1].attacker).toBe(1)
+		expect(hits[1].victim).toBe(two)
+	end)
+
+	it("counts the body when a glove reaches it in the same step as it touches the other glove", function()
+		local punches, one, two, bodies = faceToFace()
+		punches.start(1, one, 0, heldAt(Vector3.zero, FORWARD), FORWARD)
+		local hits, clashes = punches.step(0.1, bodies)
+		expect(#hits).toBe(0)
+		-- Player 2 punches back just too late: by the next step player 1's glove has reached them, though it touches
+		-- their glove as well. The body was first, so it is a hit (and the game stops player 2's punch as they go down).
+		punches.start(2, two, 0.11, heldAt(TWO_AT, BACK), BACK)
+		hits, clashes = punches.step(0.12, bodies)
+		expect(#clashes).toBe(0)
+		expect(#hits).toBe(1)
+		expect(hits[1].attacker).toBe(1)
+		expect(hits[1].victim).toBe(two)
+	end)
+
+	it("clashes a glove that came out later but met the other one before it reached a body", function()
+		local punches, one, two, bodies = faceToFace()
+		punchBoth(punches, one, two, 0, 0.09)
+		local hits, clashes = punches.step(0.1, bodies)
+		expect(#hits).toBe(0)
+		expect(#clashes).toBe(1)
+		expect(clashes[1].attackers).toEqual({ 1, 2 })
+	end)
+
+	it("does not clash the glove of a player who was hit in that step: they go down instead", function()
+		local punches, one, two, bodies = faceToFace()
+		-- Player 3 punches player 2 from the side, landing in the same step as the gloves of 1 and 2 meet.
+		local three = Instance.new("Model")
+		local threeAt, left = Vector3.new(6, 0, -10), Vector3.new(-1, 0, 0)
+		table.insert(bodies, body(three, threeAt))
+		punchBoth(punches, one, two, 0, 0)
+		punches.start(3, three, 0, heldAt(threeAt, left), left)
+		local hits, clashes = punches.step(0.05, bodies)
+		expect(#clashes).toBe(0)
+		expect(#hits).toBe(1)
+		expect(hits[1].attacker).toBe(3)
+		expect(hits[1].victim).toBe(two)
+	end)
+
+	it("clashes every glove that touched another one in it, and nobody else", function()
+		local punches = Punches.new(GLOVE)
+		local bodies: { Punches.Body } = {}
+		-- Players 1, 2 and 3 stand round a middle, 5 studs out, and all punch at it.
+		for index = 1, 3 do
+			local angle = math.rad(90 + 120 * (index - 1))
+			local at = Vector3.new(math.cos(angle), 0, math.sin(angle)) * 5
+			local facing = -at.Unit
+			local model = Instance.new("Model")
+			table.insert(bodies, body(model, at))
+			punches.start(index, model, 0, heldAt(at, facing), facing)
+		end
+		-- Further away, player 4 punches a fifth body.
+		local four, five = Instance.new("Model"), Instance.new("Model")
+		local fourAt, left = Vector3.new(50, 0, 0), Vector3.new(-1, 0, 0)
+		table.insert(bodies, body(four, fourAt))
+		table.insert(bodies, body(five, Vector3.new(40, 0, 0)))
+		punches.start(4, four, 0, heldAt(fourAt, left), left)
+
+		local hits, clashes = punches.step(0.05, bodies)
+		expect(#hits).toBe(0)
+		expect(#clashes).toBe(1)
+		local clash = clashes[1]
+		expect(clash.attackers).toEqual({ 1, 2, 3 })
+		expect((clash.point - Vector3.new(0, 0.5, 0)).Magnitude < 1e-3).toBe(true)
+		for _, attacker in clash.attackers do
+			local partner = clash.partners[attacker]
+			expect(partner ~= attacker and table.find(clash.attackers, partner) ~= nil).toBe(true)
+		end
+		-- Player 4 punches on as usual.
+		local later = stepThrough(punches, bodies, { 0.1, 0.15, 0.2, 0.25 })
+		expect(#later).toBe(1)
+		expect(later[1].attacker).toBe(4)
+		expect(later[1].victim).toBe(five)
+	end)
+
+	it("brings a glove that touched only one of them into the same clash", function()
+		local punches = Punches.new(GLOVE)
+		local one, two, three = Instance.new("Model"), Instance.new("Model"), Instance.new("Model")
+		local east, west, north = Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1)
+		local oneAt, twoAt, threeAt = Vector3.zero, Vector3.new(10, 0, 0), Vector3.new(7, 0, 4)
+		local bodies = { body(one, oneAt), body(two, twoAt), body(three, threeAt) }
+		-- Players 1 and 2 punch head on; player 3 punches across, and their glove touches only player 2's.
+		punches.start(1, one, 0, heldAt(oneAt, east), east)
+		punches.start(2, two, 0, heldAt(twoAt, west), west)
+		punches.start(3, three, 0, heldAt(threeAt, north), north)
+		local hits, clashes = punches.step(0.05, bodies)
+		expect(#hits).toBe(0)
+		expect(#clashes).toBe(1)
+		expect(clashes[1].attackers).toEqual({ 1, 2, 3 })
+		-- Each one's partner is the one whose glove touched theirs (the nearest, for player 2).
+		expect(clashes[1].partners[1]).toBe(2)
+		expect(clashes[1].partners[2]).toBe(1)
+		expect(clashes[1].partners[3]).toBe(2)
+	end)
+
+	it("lets gloves pass through each other when they may not clash", function()
+		local punches, one, two, bodies = faceToFace({
+			mayClash = function(_a: number, _b: number): boolean
+				return false
+			end,
+		})
+		punchBoth(punches, one, two, 0, 0)
+		local hits, clashes = stepThrough(punches, bodies, { 0.05, 0.1, 0.15 })
+		expect(#clashes).toBe(0)
+		expect(#hits).toBe(2)
+	end)
+
+	it("keeps a clashed player in place until the glove is back and the hop has landed, with no miss lock", function()
+		local punches, one, two, bodies = faceToFace()
+		punchBoth(punches, one, two, 0, 0)
+		punches.step(0.05, bodies)
+		-- Clashed 0.05 s in; the hop (0.35 s) lasts longer than the spring back (0.25 s). A miss would have kept them
+		-- until 0.7.
+		expect(punches.lockedUntil(1)).toBeCloseTo(0.4)
+		expect(punches.lockedUntil(2)).toBeCloseTo(0.4)
+		-- A press may come a little early, for lag, but not long before they land.
+		expect(punches.start(1, one, 0.25, heldAt(Vector3.zero, FORWARD), FORWARD)).toBe(false)
+		expect(punches.start(1, one, 0.32, heldAt(Vector3.zero, FORWARD), FORWARD)).toBe(true)
+	end)
+
+	it("clashes again and again: there is no limit", function()
+		local punches, one, two, bodies = faceToFace()
+		for round = 0, 4 do
+			local startAt = round * 0.5
+			punchBoth(punches, one, two, startAt, startAt)
+			local hits, clashes = punches.step(startAt + 0.05, bodies)
+			expect(#hits).toBe(0)
+			expect(#clashes).toBe(1)
+		end
 	end)
 end)

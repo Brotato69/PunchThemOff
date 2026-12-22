@@ -194,9 +194,8 @@ local function impactPoint(attacker: number, position: Vector3): Vector3
 	return position - direction * Config.glove.bodyRadius
 end
 
--- Starts showing hits. `shakeOn` is the player's Screen shake switch.
-function HitEffects.start(shakeOn: () -> boolean)
-	local camera = CameraShake.start(shakeOn)
+-- Starts showing hits. `camera` shakes this player's view (nil: no shake).
+function HitEffects.start(camera: CameraShake.CameraShake?)
 	local random = Random.new()
 	local settings = Config.impact
 	local effects = Config.effects
@@ -234,7 +233,9 @@ function HitEffects.start(shakeOn: () -> boolean)
 		Sfx.playAt("Hit", point, ImpactRules.loudness(size, settings))
 
 		local me = Players.LocalPlayer
-		if victim == me.Character then
+		if camera == nil then
+			return
+		elseif victim == me.Character then
 			camera.feel(size, 1)
 		elseif attacker == me.UserId then
 			camera.feel(size, settings.attackerShare)

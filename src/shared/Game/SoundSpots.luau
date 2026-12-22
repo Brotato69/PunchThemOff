@@ -9,13 +9,24 @@
 --   Whoosh       a glove shoots out (heard in the world: louder near it, quiet far away)
 --   Boing        the spring snaps the glove back
 --   Hit          a punch lands (louder for a bigger hit)
+--   Clank        two gloves clash (the boing plays with it, as both gloves spring back)
 --   Splash       someone lands in the water
 --   TileWarning  a section of tiles starts to flash and shake before it falls
 --   TileDrop     the section falls
 --   Tick         each number of the 3-2-1 (only this player hears it, wherever they are)
 --   Go           "GO!": the fight starts
 --   Win          the winner's name shows
-export type SpotName = "Whoosh" | "Boing" | "Hit" | "Splash" | "TileWarning" | "TileDrop" | "Tick" | "Go" | "Win"
+export type SpotName =
+	"Whoosh"
+	| "Boing"
+	| "Hit"
+	| "Clank"
+	| "Splash"
+	| "TileWarning"
+	| "TileDrop"
+	| "Tick"
+	| "Go"
+	| "Win"
 
 export type Spot = {
 	-- The Roblox asset number of the sound, and where it comes from. 0 = silent.
@@ -39,6 +50,7 @@ type Spots = {
 	Whoosh: Spot,
 	Boing: Spot,
 	Hit: Spot,
+	Clank: Spot,
 	Splash: Spot,
 	TileWarning: Spot,
 	TileDrop: Spot,
@@ -75,6 +87,16 @@ local spots: Spots = {
 		speed = 1,
 		pitchJitter = 0.06,
 		maxAtOnce = 8,
+		nearStuds = 20,
+		farStuds = 160,
+	},
+	Clank = {
+		id = 9116711303,
+		source = "Metal Impacts Hard Clanking Hits 12, Pro Sound Effects",
+		volume = 0.7,
+		speed = 1,
+		pitchJitter = 0.08,
+		maxAtOnce = 4,
 		nearStuds = 20,
 		farStuds = 160,
 	},
@@ -148,6 +170,7 @@ function SoundSpots.all(): { Spot }
 		spots.Whoosh,
 		spots.Boing,
 		spots.Hit,
+		spots.Clank,
 		spots.Splash,
 		spots.TileWarning,
 		spots.TileDrop,

@@ -31,6 +31,7 @@ Every number below is a starting value and lives in one config file so it can be
 | Follow-up hits on a knocked-down player | Only in the first 1 s of the knockdown |
 | Protection after standing up | 0.5 s |
 | Lag forgiveness on hits | 0.1 s |
+| Hop back after a glove clash | About 2.5 studs back and 1.5 up in 0.35 s |
 | Platform size | About 65 studs across, 3 rings |
 | Tiles start falling | After 25 s |
 | Lobby countdown | 15 s |
@@ -78,9 +79,25 @@ A punch is one button press: a spring with a boxing glove shoots out in a straig
 
 ### Who decides a hit
 
-The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. Two players punching each other at the same moment are tested with simulated lag, so both hits count fairly.
+The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. When two players punch each other at the same moment and their gloves meet, the punches end in a glove clash (below); gloves that miss each other still hit both bodies. Punches at the same moment are tested with simulated lag.
 
 All timing and reach numbers live in the config file so they can be tuned while playing.
+
+### Glove clash
+
+When two gloves on their way out touch, both punches end in a clash (owner's design note, 22 December 2026): nobody takes damage, both gloves spring straight back, and both players make a small startled hop backwards with their arms up. Before this, gloves passed through each other and both bodies were hit.
+
+- **When gloves touch.** Both gloves must be on their way out; who pressed first does not matter. The touch zone is the glove's own size (1 stud), so the two glove middles must be within about 2 studs. The same 0.1-second lag forgiveness as for hits applies.
+- **One glove going out.** A glove that is held or springing back is ignored, and the puncher hits the body as usual.
+- **Gloves that pass.** Gloves that slide past each other without touching hit the bodies behind them as before, so two slightly sideways players still trade hits.
+- **Whatever is touched first decides.** If a glove reaches a body before it touches another glove, the body hit counts and the other punch is cancelled. When both happen in the same moment, the body counts first. A glove that hit someone is still on its way out, so it can still clash with a glove it meets further on; the hit it made stands.
+- **Several gloves.** If one glove touches several gloves on their way out, every player involved clashes. The rest punch normally.
+- **The hop.** About 2.5 studs back and 1.5 studs up in about 0.35 seconds, flat and straight away from the middle of the clash, the same for everyone. The player keeps facing the clash and lands standing. The hop does not stop at the edge: hopping into the water is out.
+- **The pose.** Arms thrown up above the head and slightly back ("whoa!"), held only for the hop and lowered on landing. Code makes the pose (not Roblox's cheer emote); a hand-made animation can replace it later.
+- **After the clash.** There is no miss lock: the player can punch again once their glove is back and they have landed, whichever is later. A hopping player can still be hit: the hit gives damage and the ragdoll as usual and ends the hop. Clashes can happen again and again.
+- **Credit.** If a player falls in the water within the usual 6 seconds after a clash, the player whose glove met theirs gets the knock-off and its rewards (coins, quest progress, titles). A later hit by someone else takes the credit over.
+- **Look and sound.** A plain white spark where the gloves met, a metal clank with the usual boing, and a small screen shake for each player in the clash, which the Screen Shake switch turns off. No comic word and no cosmetic effects. A surprised "ahh" sound can be added later.
+- **No reward.** A clash earns no coins, XP or quest progress; it is only counted in the analytics. The training dummy has no glove, so it never clashes. Test fighters follow the same rules as players.
 
 ## Damage, knockback and ragdoll
 
@@ -367,12 +384,13 @@ These items are not decided yet. The agent builds a placeholder where needed and
 | Bombastic GitHub link | Owner | Added in Technical rules |
 | Final game name | Owner | Working title; check Roblox search first |
 | Tutorial dummy details | Agent | Agent decides within the rules above |
+| A glove that already hit someone and then meets another glove | Owner | It clashes, because it is still on its way out (the agent's reading of the 22 Dec note, see Glove clash); the owner can choose to let it pass through instead |
 
 ### Assumptions
 
 - Glove reach is 8 studs. The original Wii Party minigame has a longer reach, so this may need tuning.
 - No bots at launch. Bombastic's bots are a reference for later. Punch Park makes sure a player alone in a server still has something to play.
-- The starting numbers (33% per punch, the push curve, 0.2 s extra after a miss, the 1 s combo window, 0.5 s protection) are guesses to tune while playing.
+- The starting numbers (33% per punch, the push curve, 0.2 s extra after a miss, the 1 s combo window, 0.5 s protection, and the glove clash's hop of 2.5 studs back and 1.5 up in 0.35 s) are guesses to tune while playing.
 - The match length of 60 to 90 seconds depends on the tile schedule.
 - Roblox's normal walking speed and jump are used. Bombastic's walk speed 20 and jump height 7.2 are only a reference.
 - The game copies no Nintendo or Wii Party branding, art, names or audio.
