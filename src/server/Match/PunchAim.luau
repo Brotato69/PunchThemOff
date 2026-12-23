@@ -30,8 +30,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Punches = require(script.Parent.Punches)
 
--- Since when a body is in the air, and how fast it went up when it left the ground, in studs per second (0 when it did
--- not jump but fell).
+-- Since when a body is in the air, and how fast a jump goes up at first, in studs per second. (Whether they jumped or
+-- walked off an edge is not said: the server sees that a moment later.)
 export type Air = { since: number, speed: number }
 
 -- What the server sees of a player at one moment.
@@ -72,6 +72,8 @@ type Flight = {
 	standing: number,
 	top: number,
 	highest: number,
+	-- Whether they did not jump, but fell off an edge: the server saw them go down without going up first.
+	fell: boolean,
 	-- When the server heard that they landed.
 	landedAt: number?,
 }
@@ -139,6 +141,9 @@ local HIGHER_STUDS = 0.5
 -- A body that has come down to where it jumped from has landed, though word of that takes a moment. One that must be
 -- further down than this by now, in studs (0.1 seconds later), jumped off an edge and falls on.
 local LANDING_STUDS = 6
+-- A body that is seen this many studs below where it stood, and never went up, did not jump but fell. (After a landing a
+-- body dips 0.4 studs at most.)
+local FALLEN_STUDS = 1
 
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
@@ -191,7 +196,7 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 		local landedAt, speed = flight.landedAt, flight.air.speed
 		if landedAt ~= nil then
 			return landedAt
-		elseif speed <= 0 then
+		elseif flight.fell then
 			return math.huge
 		end
 		local pushed = pushedFor(flight)
@@ -208,7 +213,7 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 		local speed, seconds = flight.air.speed, at - flight.air.since
 		if seconds <= 0 or (landedAt ~= nil and at >= landedAt) then
 			return standing
-		elseif speed <= 0 then
+		elseif flight.fell then
 			return standing - gravity * seconds * seconds / 2
 		end
 		local free = math.max(seconds - pushedFor(flight), 0)
@@ -257,7 +262,14 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 			local air, punch, flight = sighting.air, body.punch, body.flight
 			if air ~= nil and (flight == nil or flight.air.since ~= air.since) then
 				local standing = body.standing
-				flight = { air = air, standing = standing, top = standing, highest = standing, landedAt = nil }
+				flight = {
+					air = air,
+					standing = standing,
+					top = standing,
+					highest = standing,
+					fell = false,
+					landedAt = nil,
+				}
 				if punch ~= nil then
 					-- They jumped just before they pressed: word of it came in a moment after the press.
 					punch.flight = flight
@@ -268,6 +280,8 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 				-- (Before this, the server may still see them come down from the jump before this one.)
 				if now - flight.air.since >= LATE_SECONDS then
 					flight.top = math.max(flight.top, height)
+					local wentUp = flight.top - flight.standing >= HIGHER_STUDS
+					flight.fell = flight.fell or (not wentUp and height < flight.standing - FALLEN_STUDS)
 				end
 				flight.highest = if rising > 0
 					then math.max(flight.top, height + rising * rising / (2 * gravity))

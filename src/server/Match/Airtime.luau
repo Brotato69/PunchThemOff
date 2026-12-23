@@ -1,8 +1,11 @@
 --!strict
 
--- Knows since when each character is in the air, and how fast it jumped. A player's own computer moves their character,
--- and the server sees it move only a moment later; but Roblox tells the server almost at once that they jumped or
--- landed. PunchAim works out from this how high a jumping player holds their glove.
+-- Knows since when each character is in the air. A player's own computer moves their character, and the server sees it
+-- move only a moment later; but Roblox tells the server almost at once that they left the ground or landed. PunchAim
+-- works out from this how high a jumping player holds their glove.
+--
+-- It does not tell whether they jumped or walked off an edge: on a slow connection the word "jumping" is often lost, and
+-- only "in the air" comes through (12 of 40 jumps on a simulated 4G line, 23 Dec 2026).
 local Workspace = game:GetService("Workspace")
 
 local PunchAim = require(script.Parent.PunchAim)
@@ -19,8 +22,8 @@ function Airtime.jumpSpeed(humanoid: Humanoid, gravity: number): number
 	return if humanoid.UseJumpPower then humanoid.JumpPower else math.sqrt(2 * gravity * humanoid.JumpHeight)
 end
 
--- Since when this character is in the air (os.clock()), and how fast it went up as it left the ground: 0 if it fell.
--- Nil while it stands, and the first time it is asked for.
+-- Since when this character is in the air (os.clock()), and how fast its jumps go up. Nil while it stands, and the first
+-- time it is asked for.
 function Airtime.of(humanoid: Humanoid): PunchAim.Air?
 	local known: Record? = records[humanoid]
 	if known ~= nil then
@@ -29,13 +32,11 @@ function Airtime.of(humanoid: Humanoid): PunchAim.Air?
 	local record: Record = { air = nil }
 	records[humanoid] = record
 	humanoid.StateChanged:Connect(function(_old: Enum.HumanoidStateType, new: Enum.HumanoidStateType)
-		if new == Enum.HumanoidStateType.Jumping then
-			record.air = { since = os.clock(), speed = Airtime.jumpSpeed(humanoid, Workspace.Gravity) }
-		elseif new ~= Enum.HumanoidStateType.Freefall then
+		local jumping, falling = Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Freefall
+		if new ~= jumping and new ~= falling then
 			record.air = nil
-		elseif record.air == nil then
-			-- In the air without a jump: they walked off an edge, or the floor went away.
-			record.air = { since = os.clock(), speed = 0 }
+		elseif new == jumping or record.air == nil then
+			record.air = { since = os.clock(), speed = Airtime.jumpSpeed(humanoid, Workspace.Gravity) }
 		end
 	end)
 	return nil

@@ -433,13 +433,28 @@ describe("PunchAim: how high a glove goes out", function()
 		expect(aim.heldAt(0.2).Y).toBeCloseTo(3.5 + height(0.7), 3)
 	end)
 
-	it("falls with somebody who walked off an edge", function()
+	it("falls with somebody who walked off an edge, once the server sees them fall", function()
+		-- They leave the edge at 1, and the server sees it 0.2 s later.
 		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
-		aims.see(ME, 0.9, seen(Vector3.new(0, 3, 0), NORTH))
-		aims.see(ME, 1.1, seen(Vector3.new(0, 3, 0), NORTH, { air = { since = 1, speed = 0 } }))
-		local aim = aims.pressed(ME, 1.1)
+		local air: PunchAim.Air = { since = 1, speed = JUMP }
+		local function fallen(at: number): number
+			return GRAVITY * math.max(at - 1, 0) ^ 2 / 2
+		end
+		for step = 0, 40 do
+			local now = 0.9 + step / 50
+			local position = Vector3.new(0, 3 - fallen(now - 0.2), 0)
+			aims.see(ME, now, seen(position, NORTH, { air = if now >= 1 then air else nil }))
+			if step == 15 then
+				-- Still seen near the edge, so it could be a jump just as well: most are.
+				local early = aims.pressed(ME, now)
+				assert(early ~= nil, "it goes out at once")
+				expect(early.heldAt(0).Y).toBeCloseTo(3.5 + height(now - 1), 3)
+			end
+		end
+		local aim = aims.pressed(ME, 1.7)
 		assert(aim ~= nil, "it goes out at once")
-		expect(aim.heldAt(0.1).Y).toBeCloseTo(3.5 - GRAVITY * 0.04 / 2, 3)
+		expect(aim.heldAt(0).Y).toBeCloseTo(3.5 - fallen(1.7), 3)
+		expect(aim.heldAt(0.1).Y).toBeCloseTo(3.5 - fallen(1.8), 3)
 	end)
 
 	it("follows the ground under somebody who did not jump", function()
