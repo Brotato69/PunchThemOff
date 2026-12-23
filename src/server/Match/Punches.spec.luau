@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
 local Config = require(ReplicatedStorage.Shared.Config)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local Punches = require(script.Parent.Punches)
@@ -20,7 +21,11 @@ local GLOVE: Config.GloveSettings = {
 	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
+	standardChestDepth = 1,
+	heldChestShare = 0.25,
+	heldMostHeight = 4.3,
 	hitRadius = 1,
+	bodyContactTolerance = 0.15,
 	bodyRadius = 1.5,
 	bodyBelow = 3,
 	bodyAbove = 2.5,
@@ -33,8 +38,23 @@ local GLOVE: Config.GloveSettings = {
 local FORWARD = Vector3.new(0, 0, -1)
 local HELD = Vector3.new(0, 0.5, -2)
 
+-- A round body of the old standard size (a Punch Park target), which keeps these tests about time and order simple.
 local function body(model: Model, ...: Vector3): Punches.Body
-	return { model = model, positions = { ... } }
+	return { kind = "Target", model = model, positions = { ... } }
+end
+
+-- One body part of `size` studs with its middle at `at`.
+local function part(at: Vector3, size: Vector3): AdaptiveHitboxes.Box
+	return { frame = CFrame.new(at), size = size }
+end
+
+-- An avatar with these body parts now, and (oldest last) a moment ago.
+local function avatar(model: Model, ...: { AdaptiveHitboxes.Box }): Punches.Body
+	local snapshots: { AdaptiveHitboxes.Snapshot } = {}
+	for _, boxes in { ... } do
+		table.insert(snapshots, AdaptiveHitboxes.snapshot(boxes))
+	end
+	return { kind = "Avatar", model = model, snapshots = snapshots }
 end
 
 -- Where a body standing at `root` and facing `direction` holds its glove.
@@ -203,6 +223,116 @@ describe("Punches", function()
 		punches.start(1, me, 0, HELD, FORWARD)
 		punches.forget(1)
 		expect(punches.start(1, me, 0.1, HELD, FORWARD)).toBe(true)
+	end)
+end)
+
+describe("Punches: real body shapes", function()
+	local BODY = Vector3.new(2, 2, 1)
+
+	it("hits an avatar where its body parts are, and reports where the glove touched", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		-- A chest 1 stud deep with its middle 6 studs away: the glove touches its front.
+		local hits = punches.step(0.25, { avatar(target, { part(Vector3.new(0, 0, -6), BODY) }) })
+		expect(#hits).toBe(1)
+		expect(hits[1].victim).toBe(target)
+		expect(hits[1].position.Z).toBeCloseTo(-5.5, 3)
+	end)
+
+	it("reaches as far as the glove itself, and no further", function()
+		-- All the way out, the glove's middle is 10 studs away. It is 1 stud thick, and 0.15 studs short still counts.
+		for _, case in { { front = 11.1, hit = true }, { front = 11.2, hit = false } } do
+			local punches = Punches.new(GLOVE)
+			local me, target = Instance.new("Model"), Instance.new("Model")
+			punches.start(1, me, 0, HELD, FORWARD)
+			local middle = Vector3.new(0, 0.5, -case.front - BODY.Z / 2)
+			expect(#punches.step(0.25, { avatar(target, { part(middle, BODY) }) })).toBe(if case.hit then 1 else 0)
+		end
+	end)
+
+	it("passes over a small avatar, and hits a tall one standing in the same place", function()
+		local punches = Punches.new(GLOVE)
+		local me, small, tall = Instance.new("Model"), Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		-- Both stand on the floor 3 studs below: the small one is 2 studs tall, the tall one 5.
+		local hits = punches.step(0.25, {
+			avatar(small, { part(Vector3.new(0, -2, -6), Vector3.new(1, 2, 1)) }),
+			avatar(tall, { part(Vector3.new(0, -0.5, -6), Vector3.new(2, 5, 1)) }),
+		})
+		expect(#hits).toBe(1)
+		expect(hits[1].victim).toBe(tall)
+	end)
+
+	it("counts one hit, however many body parts the glove touches", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		local bodies = {
+			avatar(target, {
+				part(Vector3.new(0, 0, -6), BODY),
+				part(Vector3.new(0, 1.5, -6), Vector3.one),
+				part(Vector3.new(0.5, 0, -5), Vector3.one),
+			}),
+		}
+		expect(#punches.step(0.15, bodies)).toBe(1)
+		expect(#punches.step(0.25, bodies)).toBe(0)
+	end)
+
+	it("counts an avatar where it was a moment ago (lag forgiveness)", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		local now, before = part(Vector3.new(8, 0, -6), BODY), part(Vector3.new(0, 0, -6), BODY)
+		expect(#punches.step(0.25, { avatar(target, { now }, { before }) })).toBe(1)
+	end)
+
+	it("cannot hit an avatar with no body parts: there is no invisible standard body", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		punches.start(1, me, 0, HELD, FORWARD)
+		expect(#punches.step(0.25, { avatar(target) })).toBe(0)
+	end)
+end)
+
+describe("Punches: who may be hit", function()
+	it("passes a body the puncher may not hit, and hits it once they may", function()
+		local allowed = false
+		local punches = Punches.new(GLOVE, {
+			mayHit = function(_attacker: number, _victim: Model): boolean
+				return allowed
+			end,
+		})
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		local bodies = { body(target, Vector3.new(0, 0, -8)) }
+		punches.start(1, me, 0, HELD, FORWARD)
+		expect(#punches.step(0.15, bodies)).toBe(0)
+		allowed = true
+		expect(#punches.step(0.2, bodies)).toBe(1)
+	end)
+
+	it("still clashes two gloves when one of them reaches a body it may not hit", function()
+		local bystander = Instance.new("Model")
+		local one, two = Instance.new("Model"), Instance.new("Model")
+		local other = Vector3.new(0, 0, -11)
+		-- Someone who is not in the fight stands right next to where the gloves meet.
+		local bodies = { body(bystander, Vector3.new(0, 0, -5.5)), body(one, Vector3.zero), body(two, other) }
+		local function clashesWith(mayHit: ((number, Model) -> boolean)?): (number, number)
+			local punches = Punches.new(GLOVE, { mayHit = mayHit })
+			punches.start(1, one, 0, heldAt(Vector3.zero, FORWARD), FORWARD)
+			punches.start(2, two, 0, heldAt(other, -FORWARD), -FORWARD)
+			local hits, clashes = punches.step(0.1, bodies)
+			return #hits, #clashes
+		end
+		local hits, clashes = clashesWith(function(_attacker: number, victim: Model): boolean
+			return victim ~= bystander
+		end)
+		expect(hits).toBe(0)
+		expect(clashes).toBe(1)
+		-- (If they may be hit, the body counts first, as always.)
+		hits, clashes = clashesWith(nil)
+		expect(hits).toBe(2)
+		expect(clashes).toBe(0)
 	end)
 end)
 

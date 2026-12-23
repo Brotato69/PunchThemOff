@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 local WaterRules = require(ReplicatedStorage.Shared.Game.WaterRules)
@@ -89,7 +90,8 @@ function Elimination.start(options: Options): Elimination
 				if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 					continue
 				end
-				local feetHeight = WaterRules.feetHeight(root.Position.Y, root.Size.Y, humanoid.HipHeight)
+				local feetHeight =
+					WaterRules.feetHeight(root.Position.Y, root.Size.Y, AvatarGeometry.hipHeight(humanoid))
 				local inWater = WaterRules.touches(feetHeight, options.waterTop)
 				if match.isAlive(entry.userId) then
 					local feet = Vector3.new(root.Position.X, feetHeight, root.Position.Z)

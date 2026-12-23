@@ -85,13 +85,6 @@ function PunchRules.canStart(sinceLast: number?, missed: boolean, glove: Config.
 	return PunchRules.mayStartAfter(sinceLast, PunchRules.lockTime(missed, glove), glove)
 end
 
--- Where a body counts as being, for hits: the middle of a standard-size body standing where it stands. Every avatar,
--- small or large, is hit (and punches) as this same size, so none has an advantage. `legHeight` is how far the body's
--- feet are below the middle of its HumanoidRootPart.
-function PunchRules.standardMiddle(rootPosition: Vector3, legHeight: number, glove: Config.GloveSettings): Vector3
-	return rootPosition + Vector3.yAxis * (glove.standardMiddle - legHeight)
-end
-
 -- The direction a character faces, flat along the ground. Straight down or up counts as facing -Z.
 function PunchRules.flatDirection(look: Vector3): Vector3
 	local flat = Vector3.new(look.X, 0, look.Z)
@@ -101,9 +94,10 @@ function PunchRules.flatDirection(look: Vector3): Vector3
 	return flat.Unit
 end
 
--- Where the glove is held (its middle) when not punching, for a body at `rootPosition` facing `direction`.
-function PunchRules.heldPosition(rootPosition: Vector3, direction: Vector3, glove: Config.GloveSettings): Vector3
-	return rootPosition + direction * glove.heldDistance + Vector3.new(0, glove.heldHeight, 0)
+-- Where the glove is held (its middle) when not punching, for a body whose middle is at `middle` (see
+-- AvatarGeometry.punchOrigin) facing `direction`.
+function PunchRules.heldPosition(middle: Vector3, direction: Vector3, glove: Config.GloveSettings): Vector3
+	return middle + direction * glove.heldDistance + Vector3.new(0, glove.heldHeight, 0)
 end
 
 -- Where the middle of a glove held at `held` is when it is `extension` studs out along `direction`.
@@ -138,7 +132,8 @@ function PunchRules.glovesTouch(
 end
 
 -- Whether the glove, moving from `fromExtension` to `toExtension` studs out from `held` along `direction`, touches a
--- body whose middle is at `body`.
+-- Punch Park target (or its start button) whose middle is at `body`: a round body of `bodyRadius`. Avatars are hit where
+-- their real body parts are instead (AdaptiveHitboxes).
 function PunchRules.hits(
 	held: Vector3,
 	direction: Vector3,

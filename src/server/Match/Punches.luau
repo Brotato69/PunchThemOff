@@ -7,23 +7,39 @@
 -- end in a clash (see the design note of 22 Dec 2026): nobody is hit, both gloves spring back and can hit nothing more,
 -- and every player whose glove was in it hops back (PunchService and ClashHops see to that). Whatever a glove touches
 -- first decides: within one step of the server, a body counts first.
+--
+-- Avatars are hit where their real body parts are (AdaptiveHitboxes); Punch Park's targets are round bodies of a fixed
+-- size (PunchRules.hits).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
 local Config = require(ReplicatedStorage.Shared.Config)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 
 local Punches = {}
 
--- A body that can be hit, and the places it was at over the lag forgiveness window (any of them counts).
-export type Body = {
+-- An avatar that can be hit (a player, a test fighter or the training dummy), with its body parts as they were over the
+-- lag forgiveness window, newest first (any of those moments counts). One without body parts cannot be hit.
+export type Avatar = {
+	kind: "Avatar",
+	model: Model,
+	snapshots: { AdaptiveHitboxes.Snapshot },
+}
+
+-- Something that is no avatar but can be punched (a Punch Park target), and the places its middle was at over the lag
+-- forgiveness window (any of them counts).
+export type Target = {
+	kind: "Target",
 	model: Model,
 	positions: { Vector3 },
 }
 
+export type Body = Avatar | Target
+
 export type Hit = {
 	attacker: number,
 	victim: Model,
-	-- Where the victim was when the glove touched them, and the way the glove was going.
+	-- Where the glove touched the victim, and the way the glove was going.
 	position: Vector3,
 	direction: Vector3,
 }
@@ -43,6 +59,9 @@ export type Clash = {
 export type Options = {
 	-- Whether the gloves of these two may clash (both are fighting). Nil: any two may.
 	mayClash: ((a: number, b: number) -> boolean)?,
+	-- Whether `attacker` may hit this body right now. A body they may not hit is not in the glove's way at all: it
+	-- neither takes the hit nor keeps the glove from clashing. Nil: anyone may hit any body.
+	mayHit: ((attacker: number, victim: Model) -> boolean)?,
 }
 
 type Punch = {
@@ -82,8 +101,28 @@ type GloveSpot = { now: Vector3, from: Vector3 }
 
 type Touch = { a: number, b: number, distance: number }
 
+-- Where a glove, moving from `from` to `to` studs out on this punch, first touches `body`. Nil if it does not.
+local function contactOf(punch: Punch, from: number, to: number, body: Body, glove: Config.GloveSettings): Vector3?
+	if body.kind == "Avatar" then
+		return AdaptiveHitboxes.firstContact(
+			PunchRules.glovePosition(punch.held, punch.direction, from),
+			PunchRules.glovePosition(punch.held, punch.direction, to),
+			body.snapshots,
+			glove.hitRadius + glove.bodyContactTolerance
+		)
+	end
+	for _, position in body.positions do
+		if PunchRules.hits(punch.held, punch.direction, from, to, position, glove) then
+			-- The side of the target that faced the puncher.
+			return position - punch.direction * glove.bodyRadius
+		end
+	end
+	return nil
+end
+
 function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 	local mayClash = if options ~= nil then options.mayClash else nil
+	local mayHit = if options ~= nil then options.mayHit else nil
 	local active: { [number]: Punch } = {}
 	local lastStart: { [number]: number } = {}
 	-- When each attacker's last punch was due: never sooner than the one before it plus its lock time. A press may come
@@ -266,20 +305,22 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 					if body.model == punch.own or punch.hit[body.model] then
 						continue
 					end
-					for _, position in body.positions do
-						if PunchRules.hits(punch.held, punch.direction, punch.reached, reached, position, glove) then
-							punch.hit[body.model] = true
-							hitBody[attacker] = true
-							struck[body.model] = true
-							table.insert(hits, {
-								attacker = attacker,
-								victim = body.model,
-								position = position,
-								direction = punch.direction,
-							})
-							break
-						end
+					if mayHit ~= nil and not mayHit(attacker, body.model) then
+						continue
 					end
+					local contact = contactOf(punch, punch.reached, reached, body, glove)
+					if contact == nil then
+						continue
+					end
+					punch.hit[body.model] = true
+					hitBody[attacker] = true
+					struck[body.model] = true
+					table.insert(hits, {
+						attacker = attacker,
+						victim = body.model,
+						position = contact,
+						direction = punch.direction,
+					})
 				end
 				punch.reached = reached
 				spots[attacker] = {

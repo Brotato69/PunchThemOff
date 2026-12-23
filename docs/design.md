@@ -50,7 +50,7 @@ Each player uses their own Roblox avatar, Roblox's normal camera, and Roblox's n
 | Console | X, or the right trigger | Left thumbstick | Roblox's jump button |
 | Mobile | A big punch button on the right of the screen | Roblox's thumbstick | Roblox's jump button, next to the punch button |
 
-There is no sprint, dash, block or aim assist, and no second attack button. While the glove is out, the player cannot walk or jump. Everyone has the same glove in play; skins change only how it looks. Every player is hit as the same standard-size body, so a small or large avatar has no advantage.
+There is no sprint, dash, block or aim assist, and no second attack button. While the glove is out, the player cannot walk or jump. Everyone has the same glove in play; skins change only how it looks. Players keep the avatar they chose, and a punch hits its real head, body, arms and legs, so a small avatar is a little harder to hit and a large one a little easier (owner's decision, 23 December 2026).
 
 ## Match flow
 
@@ -75,7 +75,8 @@ A punch is one button press: a spring with a boxing glove shoots out in a straig
 - **Locked while out.** The player cannot walk or jump while the glove is extended.
 - **No charge, no aim assist.** The glove always goes straight ahead in the direction the avatar faced when the punch started. Turning while the glove is out does not sweep it sideways.
 - **Hits count only on the way out.** One punch can hit each player at most once.
-- **Same glove and hitbox for everyone.** It looks like a cartoon coil spring with a boxing glove. Skins change only the look. Every body is hit as the same standard size, whatever the avatar looks like.
+- **Same glove for everyone.** It looks like a cartoon coil spring with a boxing glove. Skins change only the look: the glove's size and reach are the same for every avatar. Each avatar holds it in front of its own chest, and only a very tall avatar holds it lower than that, so its punches do not fly over a small player's head.
+- **Hits follow the real body.** A punch hits where a player's head, torso, arms and legs really are, whatever the size or shape of the avatar (owner's decision, 23 December 2026; before, every body was hit as the same standard size). Hats, hair, wings and other accessories never take a hit, and there is no bonus or penalty for size.
 
 ### Who decides a hit
 
@@ -346,7 +347,7 @@ For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau`
 - Every tunable number lives in one config file, as in Bombastic.
 - The arena is modular so tiles can be added, removed and scheduled without changing the match code.
 - Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag, including two players punching each other at the same moment.
-- Every body is hit as the same standard size, whatever the avatar, so avatar size gives no advantage.
+- A body is hit where its real head, torso, arms and legs are, as the server sees them (owner's decision, 23 December 2026). Avatars are never resized, and there are no size-based bonuses.
 - Mobile controls (punching, turning and moving together) are tested in Studio's device simulator by the agent, and on real phones by the owner.
 - From launch, the game records analytics with Roblox's own analytics: match length, missed punches, players leaving early, knock-offs and how many matches players play in a row.
 - Bombastic's architecture, UI parts, saving and general match code are reused, but the combat (glove, hits, knockdowns) is built for this game.
@@ -362,7 +363,7 @@ The agent builds in six game stages, in this order. Since 16 December 2026 the a
 5. **Falling tiles.** The modular tile removal, with the three-part schedule in announced sections.
 6. **HUD, effects and sound.** Damage numbers, alive counter, kill feed, hit shake, effects, sounds and music, in the tropical comic-book style.
 
-The 17 December review changes the combat of stages 2 and 3 (missed punches, the fixed punch direction, the same hitbox for everyone, a stronger first punch and no endless knockdowns). These changes are built together with stage 4.
+The 17 December review changes the combat of stages 2 and 3 (missed punches, the fixed punch direction, the same hitbox for everyone, a stronger first punch and no endless knockdowns). These changes are built together with stage 4. The same hitbox for everyone was replaced by hits on the avatar's real body on 23 December.
 
 After stage 6 the game is complete without progression. A closed playtest with friends fits here, to see whether people keep playing by themselves; the owner decides when to run it. The progression systems are built after stage 6, in four more stages:
 

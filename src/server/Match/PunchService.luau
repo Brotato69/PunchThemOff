@@ -1,13 +1,16 @@
 --!strict
 
 -- The server side of punching. A player's screen only says "I pressed punch"; the server checks they may punch, sends
--- the glove out from where it sees them, and decides on its own what the glove hits, and when two gloves clash. Every
--- body punches and is hit as the same standard size (see PunchRules.standardMiddle), so avatar size gives no advantage.
+-- the glove out from where it sees them, and decides on its own what the glove hits, and when two gloves clash. Avatars
+-- keep the size and shape their players chose: they are hit where their real body parts are (see AdaptiveHitboxes), and
+-- hold their glove in front of their own chest (see AvatarGeometry). The glove and its reach are the same for everyone.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -25,8 +28,11 @@ export type Options = {
 	canPunch: ((player: Player) -> boolean)?,
 	-- Whether this body can be hit right now (for example, not while protected after getting up). Nil: always.
 	canBeHit: ((body: Model) -> boolean)?,
-	-- Told about every hit the server decides on, with the puncher's id (a player's, or a test fighter's); answers
-	-- with the damage the victim has now if the hit counted (0 for something without damage, like a Punch Park target),
+	-- Whether the one with this id may hit this body or target right now (see Punches.Options). Nil: always.
+	mayHit: ((attackerId: number, victim: Model) -> boolean)?,
+	-- Told about every hit the server decides on, with the puncher's id (a player's, or a test fighter's) and where the
+	-- glove touched; answers with the damage the victim has now if the hit counted (0 for something without damage, like a
+	-- Punch Park target),
 	-- or nil if it did not. Only a hit that counted is shown on the screens, and only then is the punch no miss. Nil:
 	-- every hit counts, with no damage.
 	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> number?)?,
@@ -53,17 +59,14 @@ export type PunchService = {
 	stop: () -> (),
 }
 
--- Where a living body counts as being for punches (see PunchRules.standardMiddle), and which way it faces. Nil for a
--- body that is dead or has no root part.
-local function standardBody(model: Model): (Vector3?, BasePart?)
+-- The Humanoid and the root part of a living body. Nil for a body that is dead or has no root part.
+local function livingBody(model: Model): (Humanoid?, BasePart?)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 		return nil, nil
 	end
-	-- R6 bodies have no hip height: their legs are 2 studs long.
-	local hip = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
-	return PunchRules.standardMiddle(root.Position, root.Size.Y / 2 + hip, Config.glove), root
+	return humanoid, root
 end
 
 -- Every body that can be hit: the characters of all players, and the tagged dummies.
@@ -92,18 +95,25 @@ function PunchService.start(options: Options?): PunchService
 	local onPunched = if options ~= nil then options.onPunched else nil
 	local targets = if options ~= nil then options.targets else nil
 	local onClash = if options ~= nil then options.onClash else nil
-	local punches = Punches.new(glove, { mayClash = if options ~= nil then options.mayClash else nil })
+	local punches = Punches.new(glove, {
+		mayClash = if options ~= nil then options.mayClash else nil,
+		mayHit = if options ~= nil then options.mayHit else nil,
+	})
 	-- Keep a little more than the forgiveness window, so the oldest sample needed is always there.
 	local history = PositionHistory.new(glove.lagForgiveness + 0.2)
 
 	-- Sends the glove of the body with this id out, straight ahead from where the server sees it. Its direction is
 	-- fixed from now on: turning while the glove is out does not sweep it sideways.
 	local function startPunch(id: number, body: Model): boolean
-		local middle, root = standardBody(body)
-		if middle == nil or root == nil then
+		local humanoid, root = livingBody(body)
+		if humanoid == nil or root == nil then
 			return false
 		end
 		local direction = PunchRules.flatDirection(root.CFrame.LookVector)
+		local middle = AvatarGeometry.punchOrigin(body, humanoid, direction)
+		if middle == nil then
+			return false
+		end
 		local held = PunchRules.heldPosition(middle, direction, glove)
 		return punches.start(id, body, os.clock(), held, direction)
 	end
@@ -125,14 +135,16 @@ function PunchService.start(options: Options?): PunchService
 		local now = os.clock()
 		local bodies: { Punches.Body } = {}
 		for _, model in everyBody() do
-			local middle = standardBody(model)
-			if middle ~= nil then
-				history.record(model, now, middle)
+			local humanoid = livingBody(model)
+			local snapshot = if humanoid ~= nil then AdaptiveHitboxes.capture(model, humanoid) else nil
+			if snapshot ~= nil and #snapshot.boxes > 0 then
+				history.record(model, now, snapshot)
 				if canBeHit == nil or canBeHit(model) then
-					table.insert(
-						bodies,
-						{ model = model, positions = history.since(model, now - glove.lagForgiveness) }
-					)
+					table.insert(bodies, {
+						kind = "Avatar",
+						model = model,
+						snapshots = history.since(model, now - glove.lagForgiveness),
+					})
 				end
 			end
 		end

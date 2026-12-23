@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local ClashRules = require(ReplicatedStorage.Shared.Game.ClashRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CharacterControl = require(script.Parent.CharacterControl)
@@ -58,13 +59,6 @@ type Hop = {
 	mover: AlignPosition,
 }
 
--- How far the feet of a body are below the middle of its root part. R6 bodies have no hip height: their legs are 2
--- studs long.
-local function legHeight(humanoid: Humanoid, root: BasePart): number
-	local hip = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
-	return root.Size.Y / 2 + hip
-end
-
 -- Whether there is floor right under the body's feet.
 local function onFloor(body: Model, humanoid: Humanoid, root: BasePart): boolean
 	local params = RaycastParams.new()
@@ -72,7 +66,7 @@ local function onFloor(body: Model, humanoid: Humanoid, root: BasePart): boolean
 	params.FilterDescendantsInstances = { body }
 	params.RespectCanCollide = true
 	params.IgnoreWater = true
-	local reach = legHeight(humanoid, root) + FLOOR_REACH_STUDS
+	local reach = AvatarGeometry.legHeight(root, humanoid) + FLOOR_REACH_STUDS
 	return Workspace:Raycast(root.Position, -Vector3.yAxis * reach, params) ~= nil
 end
 

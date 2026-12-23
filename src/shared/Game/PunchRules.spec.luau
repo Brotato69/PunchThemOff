@@ -20,7 +20,11 @@ local GLOVE: Config.GloveSettings = {
 	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
+	standardChestDepth = 1,
+	heldChestShare = 0.25,
+	heldMostHeight = 4.3,
 	hitRadius = 1,
+	bodyContactTolerance = 0.15,
 	bodyRadius = 1.5,
 	bodyBelow = 3,
 	bodyAbove = 2.5,
@@ -91,16 +95,6 @@ describe("PunchRules.lockTime", function()
 	it("locks for the whole punch, and longer after a miss", function()
 		expect(PunchRules.lockTime(false, GLOVE)).toBeCloseTo(0.5, 6)
 		expect(PunchRules.lockTime(true, GLOVE)).toBeCloseTo(0.7, 6)
-	end)
-end)
-
-describe("PunchRules.standardMiddle", function()
-	it("puts every body's middle at the same height above its feet, whatever its size", function()
-		-- A standard avatar: feet 3 studs below the middle of its root part.
-		expect(PunchRules.standardMiddle(Vector3.new(1, 13, 2), 3, GLOVE)).toEqual(Vector3.new(1, 13, 2))
-		-- A small avatar, and a tall one, standing on the same floor (y = 10).
-		expect(PunchRules.standardMiddle(Vector3.new(0, 11.5, 0), 1.5, GLOVE)).toEqual(Vector3.new(0, 13, 0))
-		expect(PunchRules.standardMiddle(Vector3.new(0, 15, 0), 5, GLOVE)).toEqual(Vector3.new(0, 13, 0))
 	end)
 end)
 

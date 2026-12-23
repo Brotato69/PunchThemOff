@@ -1,15 +1,15 @@
 # Testing checklist for the owner
 
-22 Dec 2026. This is what needs you: tests with several real players, real phones, controllers, real lag, saving and
+23 Dec 2026. This is what needs you: tests with several real players, real phones, controllers, real lag, saving and
 real Robux purchases. The agent can only play alone in Studio, with test fighters standing in for other players, so it
 cannot run these. Tick each box, and note anything odd (with the device and roughly when) in
 `docs/codex/PLAYTEST-LOG.md`, or tell the agent.
 
 ## What the agent already checked
 
-These passed on 22 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
+These passed on 22 and 23 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 494 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 526 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -17,6 +17,8 @@ These passed on 22 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 - Studio playtests of the glove clash with one player and four test fighters: all eight cases of the design note, the
   player's own clash (the hop, the shake and the Screen Shake switch, punching again after landing) and the analytics
   (see "Glove clashes" below).
+- Studio playtests of hits on real bodies (23 Dec): fighters of 0.7, 1 and 1.85 times the standard size all hit each
+  other, one hit per punch, and Punch Park works with a small and a very tall avatar (see "Hits on the real body").
 
 What the agent cannot check: more than one real player, phones, controllers, lag over the internet, saving to Roblox,
 real Robux purchases and the analytics dashboard.
@@ -90,6 +92,21 @@ analytics as "PutRight".
       right" line, also with lag.
 - [ ] If an honest player is ever put back, note what they were doing: the limits can be loosened in
       `Config.referee`.
+
+## Hits on the real body (new on 23 Dec)
+
+A punch now hits a player's real head, torso, arms and legs, instead of one standard body for everyone (your decision
+in the 23 Dec review file). The glove and its reach are the same for everyone. Two things to know: a head-on punch has
+to come about 0.8 studs closer than before (a real chest is thinner than the old standard body), and a very tall avatar
+holds its glove a bit lower than its chest, so it cannot punch over small players.
+
+- [ ] Play with your own avatar, a very small one and a very large one (friends with unusual avatars are perfect):
+      punches land where they look like landing. A hit that visibly misses, or a miss that visibly touches, is worth
+      noting with the avatar's name.
+- [ ] The reach feels right. If punches seem to fall short, raise `Config.glove.bodyContactTolerance` (now 0.15 studs)
+      a little; if they hit without touching, lower it.
+- [ ] Hats, hair, wings and big accessories never take a hit.
+- [ ] The glove looks good in front of each avatar, also while walking and jumping.
 
 ## Glove clashes (new on 22 Dec)
 

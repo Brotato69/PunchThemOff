@@ -40,6 +40,8 @@ export type PunchPark = {
 	bodies: (window: number) -> { Punches.Body },
 	-- Whether this model is one of the park's targets or its start button.
 	owns: (model: Model) -> boolean,
+	-- Whether a punch by the player (or test fighter) with this id would count on `model` right now.
+	canHit: (attackerId: number, model: Model) -> boolean,
 	-- A punch by the player (or test fighter) with this id hit `model`. Returns whether it counted.
 	hit: (attackerId: number, model: Model) -> boolean,
 	-- Ends the rounds of players who are put into a match (they cannot play on from the arena).
@@ -62,8 +64,7 @@ local FONT = Font.fromEnum(Enum.Font.FredokaOne)
 -- How often the board is brought up to date, in seconds (also right after every round).
 local BOARD_SECONDS = 5
 local BOARD_SIZE = Vector2.new(9, 7)
--- How high the middle of a target (and the start button) is above the floor: the height where every body counts as
--- being punched (see PunchRules.standardMiddle).
+-- How high the middle of a target (and the start button) is above the floor, in studs.
 local HIT_HEIGHT = Config.glove.standardMiddle
 
 local PunchPark = {}
@@ -270,6 +271,16 @@ function PunchPark.start(options: Options): PunchPark
 		return if typeof(until_) == "number" then until_ else nil
 	end
 
+	-- Whether a punch by this player counts on `candidate` at `now`: on the start button for a player who has no round
+	-- running, and on a target that stands up.
+	local function canHit(attackerId: number, candidate: Model, now: number): boolean
+		if candidate == startButton then
+			local player = Players:GetPlayerByUserId(attackerId)
+			return player ~= nil and rounds[player] == nil
+		end
+		return targetIndex(candidate) ~= nil and ParkRules.isUp(downUntil(candidate), now)
+	end
+
 	return {
 		bodies = function(window: number): { Punches.Body }
 			local now = Workspace:GetServerTimeNow()
@@ -285,31 +296,33 @@ function PunchPark.start(options: Options): PunchPark
 					local time = now - window * step / 2
 					table.insert(positions, center + ParkRules.targetOffset(target, time) + Vector3.yAxis * HIT_HEIGHT)
 				end
-				table.insert(list, { model = targetModel, positions = positions })
+				table.insert(list, { kind = "Target", model = targetModel, positions = positions })
 			end
-			table.insert(list, { model = startButton, positions = { startMiddle } })
+			table.insert(list, { kind = "Target", model = startButton, positions = { startMiddle } })
 			return list
 		end,
 		owns = function(candidate: Model): boolean
 			return candidate == startButton or table.find(targetModels, candidate) ~= nil
 		end,
+		canHit = function(attackerId: number, candidate: Model): boolean
+			return canHit(attackerId, candidate, Workspace:GetServerTimeNow())
+		end,
 		hit = function(attackerId: number, candidate: Model): boolean
 			local now = Workspace:GetServerTimeNow()
-			local player = Players:GetPlayerByUserId(attackerId)
-			if candidate == startButton then
-				if player == nil or rounds[player] ~= nil then
-					return false
-				end
-				startRound(player, now)
-				return true
-			end
-			local index = targetIndex(candidate)
-			if index == nil or not ParkRules.isUp(downUntil(candidate), now) then
+			if not canHit(attackerId, candidate, now) then
 				return false
 			end
+			local player = Players:GetPlayerByUserId(attackerId)
+			if candidate == startButton then
+				if player ~= nil then
+					startRound(player, now)
+				end
+				return true
+			end
 			candidate:SetAttribute(ParkRules.DOWN_ATTRIBUTE, now + settings.targetDownSeconds)
+			local index = targetIndex(candidate)
 			local round = if player ~= nil then rounds[player] else nil
-			if player ~= nil and round ~= nil and now < round.endsAt then
+			if index ~= nil and player ~= nil and round ~= nil and now < round.endsAt then
 				round.score += settings.targets[index].points
 				Net.parkRound:fire(player, round.endsAt, round.score)
 			end

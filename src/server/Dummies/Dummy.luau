@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local WaterRules = require(ReplicatedStorage.Shared.Game.WaterRules)
 
@@ -48,7 +49,7 @@ function Dummy.build(options: Options): Model
 	humanoid.DisplayName = look.displayName
 	humanoid.WalkSpeed = 0
 	humanoid.JumpHeight = 0
-	dummy:PivotTo(options.place(humanoid.HipHeight, root.Size.Y))
+	dummy:PivotTo(options.place(AvatarGeometry.hipHeight(humanoid), root.Size.Y))
 	dummy:SetAttribute(Damages.BODY_ID_ATTRIBUTE, options.bodyId)
 	CollectionService:AddTag(dummy, Damages.PUNCHABLE_TAG)
 	dummy.Parent = workspace
@@ -68,7 +69,8 @@ function Dummy.isOut(dummy: Model, waterTop: number): boolean
 	if dummy.Parent == nil or humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 		return true
 	end
-	return WaterRules.touches(WaterRules.feetHeight(root.Position.Y, root.Size.Y, humanoid.HipHeight), waterTop)
+	local hipHeight = AvatarGeometry.hipHeight(humanoid)
+	return WaterRules.touches(WaterRules.feetHeight(root.Position.Y, root.Size.Y, hipHeight), waterTop)
 end
 
 return Dummy

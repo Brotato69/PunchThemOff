@@ -1,7 +1,7 @@
 # Punch Them Off — current design and recommendations
 The full authoritative design is the original repository's docs/design.md, updated 17 Dec 2026 with owner-approved external review changes. This companion summarizes the intended player experience; use the full spec for details and exact rules.
 
-- 2–8 players, octagonal platform over water, spring-loaded glove and last-player-standing. 65 studs, three rings. Move/jump/punch; standard hitbox for all avatars. No bots, power ups, or paid combat advantages.
+- 2–8 players, octagonal platform over water, spring-loaded glove and last-player-standing. 65 studs, three rings. Move/jump/punch; the same glove for everyone, and hits on the avatar's real body parts (owner's decision of 23 Dec 2026). No bots, power ups, or paid combat advantages.
 - 8-stud reach, .25s extend/.25s retract, .2s extra recovery on miss, direction fixed at start, one hit per victim on outward motion. 33% damage each hit, first throw ~10 studs, steep curve near 100%, fixed vertical throw; no damage ceiling. Combo first 1 second then immunity until recovery plus .5s. No infinite chain knockdowns. Server decides.
 - 15s lobby countdown, 3-2-1, fight, winner for 3s, last survivor. Exact simultaneous final elimination is a draw, no random winner. Quit/reset eliminated. Spectate or return to lobby. 60–90s target, actual schedule/finish to verify.
 - Approved three-part collapse: none before 25s, outer ring in paired sections around 25–55s, middle and then center afterward. 3s warning; randomized sections, no entire ring suddenly. Ensure rules for ties, all fall, leftover safe spots and restore at next round.

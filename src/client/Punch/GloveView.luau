@@ -1,13 +1,15 @@
 --!strict
 
 -- Draws a glove in front of every player's character and animates it when they punch, in the glove skin and spring
--- style the player wears (test fighters wear the free defaults). A player who changes either in the Locker gets the new
--- look straight away. A glove that clashed with another springs straight back from where it is drawn. Purely for looks:
--- where the glove is drawn decides nothing (the server decides hits and clashes).
+-- style the player wears (test fighters wear the free defaults). It is held in front of the avatar's own chest, whatever
+-- its size, just where the server lets the punch start (AvatarGeometry). A player who changes either in the Locker gets
+-- the new look straight away. A glove that clashed with another springs straight back from where it is drawn. Purely for
+-- looks: where the glove is drawn decides nothing (the server decides hits and clashes).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
@@ -121,13 +123,10 @@ function GloveView.start(): GloveView
 				continue
 			end
 			local extension = 0
-			local frame = root.CFrame
+			local direction = PunchRules.flatDirection(root.CFrame.LookVector)
 			local punchedAt = entry.punchedAt
 			if punchedAt ~= nil then
-				local direction = entry.direction
-				if direction ~= nil then
-					frame = CFrame.lookAt(root.Position, root.Position + direction)
-				end
+				direction = entry.direction or direction
 				local clashedAt = entry.clashedAt
 				local over: boolean
 				if clashedAt ~= nil then
@@ -144,8 +143,12 @@ function GloveView.start(): GloveView
 					entry.clashedAt = nil
 				end
 			end
-			entry.rig.setVisible(true)
-			entry.rig.pose(frame, extension)
+			-- (A body without a chest, which no Roblox avatar is, holds no glove, and cannot punch either.)
+			local middle = AvatarGeometry.punchOrigin(character, humanoid, direction)
+			entry.rig.setVisible(middle ~= nil)
+			if middle ~= nil then
+				entry.rig.pose(CFrame.lookAt(middle, middle + direction), extension)
+			end
 		end
 	end)
 

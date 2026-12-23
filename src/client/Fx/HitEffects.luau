@@ -13,13 +13,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local ImpactRules = require(ReplicatedStorage.Shared.Game.ImpactRules)
 local Net = require(ReplicatedStorage.Shared.Net)
-local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
 local BurstArt = require(script.Parent.Parent.UI.BurstArt)
 local CameraShake = require(script.Parent.CameraShake)
@@ -183,27 +181,15 @@ local function flash(victim: Model)
 	end)
 end
 
--- Where the glove met the body: on the side of the body that faced the puncher.
-local function impactPoint(attacker: number, position: Vector3): Vector3
-	local body = Bodies.find(attacker)
-	local root = if body ~= nil then body:FindFirstChild("HumanoidRootPart") else nil
-	if root == nil or not root:IsA("BasePart") then
-		return position
-	end
-	local direction = PunchRules.flatDirection(position - root.Position)
-	return position - direction * Config.glove.bodyRadius
-end
-
 -- Starts showing hits. `camera` shakes this player's view (nil: no shake).
 function HitEffects.start(camera: CameraShake.CameraShake?)
 	local random = Random.new()
 	local settings = Config.impact
 	local effects = Config.effects
 
-	Net.hit:connect(function(attacker: number, victim: Model, position: Vector3, damageAfter: number)
+	Net.hit:connect(function(attacker: number, victim: Model, point: Vector3, damageAfter: number)
 		local size = ImpactRules.size(damageAfter, settings)
 		local scale = ImpactRules.drawScale(size)
-		local point = impactPoint(attacker, position)
 
 		-- Drawn in what the puncher wears (a test fighter wears the defaults).
 		local puncher = Players:GetPlayerByUserId(attacker)

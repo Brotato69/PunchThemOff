@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Safely = require(ReplicatedStorage.Shared.Safely)
@@ -51,13 +52,6 @@ local FOOT_RADIUS = 1
 
 local RefereeService = {}
 
--- How far a character's feet are below the middle of its HumanoidRootPart.
-local function legHeight(root: BasePart, humanoid: Humanoid): number
-	-- R6 bodies have no hip height: their legs are 2 studs long.
-	local hip = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
-	return root.Size.Y / 2 + hip
-end
-
 function RefereeService.start(options: Options): RefereeService
 	local settings = options.settings or Config.referee
 	local referee = Referee.new(settings, options.walkSpeed)
@@ -88,7 +82,7 @@ function RefereeService.start(options: Options): RefereeService
 	-- Whether something solid is right under the character's feet. Water never is.
 	local function grounded(character: Model, root: BasePart, humanoid: Humanoid): boolean
 		params.FilterDescendantsInstances = { character }
-		local legs = legHeight(root, humanoid)
+		local legs = AvatarGeometry.legHeight(root, humanoid)
 		local result = Workspace:Spherecast(
 			root.Position,
 			FOOT_RADIUS,

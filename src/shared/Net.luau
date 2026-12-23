@@ -35,8 +35,8 @@ type NetMap = {
 	-- Server -> every other screen: this player (their id) started a punch, so their glove is drawn shooting out. The
 	-- puncher's own screen already drew it when they pressed.
 	punched: Remo.ServerToClient<number>,
-	-- Server -> all screens: this player's glove (their id) hit this character, which was standing here, and the
-	-- damage it has now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks.
+	-- Server -> all screens: this player's glove (their id) hit this character, touching it here, and the damage it has
+	-- now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks.
 	hit: Remo.ServerToClient<number, Model, Vector3, number>,
 	-- Server -> all screens: the gloves of these fighters (their ids) clashed here. Nobody was hit: their gloves spring
 	-- back and they hop back from this place (the server moves them).

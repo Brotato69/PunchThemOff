@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AfkSwitch = require(ReplicatedStorage.Shared.Game.AfkSwitch)
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local Log = require(ReplicatedStorage.Shared.Log)
@@ -180,6 +181,9 @@ end
 punches = PunchService.start({
 	canPunch = canPunch,
 	canBeHit = knockdowns.canBeHit,
+	mayHit = function(attackerId: number, victim: Model): boolean
+		return if park.owns(victim) then park.canHit(attackerId, victim) else mayHit(attackerId, victim)
+	end,
 	targets = park.bodies,
 	onHit = function(attackerId: number, victim: Model, _position: Vector3, direction: Vector3): number?
 		if park.owns(victim) then
@@ -321,7 +325,7 @@ elimination = Elimination.start({
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if humanoid ~= nil and root ~= nil and root:IsA("BasePart") then
-			character:PivotTo(lobby.spawnFrame(humanoid.HipHeight, root.Size.Y))
+			character:PivotTo(lobby.spawnFrame(AvatarGeometry.hipHeight(humanoid), root.Size.Y))
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
 	end,

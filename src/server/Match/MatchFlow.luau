@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Log = require(ReplicatedStorage.Shared.Log)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
@@ -70,7 +71,7 @@ function MatchFlow.new(options: Options): MatchListener.Listener
 		if humanoid == nil or root == nil or not root:IsA("BasePart") then
 			return
 		end
-		character:PivotTo(arena.standOn(spot, humanoid.HipHeight, root.Size.Y))
+		character:PivotTo(arena.standOn(spot, AvatarGeometry.hipHeight(humanoid), root.Size.Y))
 		Log.debug("Match", `{character.Name} stands on start spot {spot}`)
 		-- Whatever speed the player had in the lobby does not come along onto the platform.
 		root.AssemblyLinearVelocity = Vector3.zero

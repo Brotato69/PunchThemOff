@@ -22,7 +22,8 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   and hanging in the air; Robux purchases that wait for their save without piling up requests; weekly wins that are
   retried; data loops that carry on after an error; the pass knowing its season's dates), and the glove clash from the
   owner's design note of 22 Dec (two gloves that meet spring back, and their players hop back unhurt with their arms
-  up). The owner's own tests are in `docs/testing-checklist.md`.
+  up), and the 23 Dec review (punches hit the avatar's real body parts, and every avatar holds the glove in front of its
+  own chest). The owner's own tests are in `docs/testing-checklist.md`.
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
   adapt its parts (see the table in the design document); never paste in bomb-specific code.
 - `AGENTS.md` and `docs/codex/` hold the working agreement and the outside review of 18 Dec 2026. They were written for

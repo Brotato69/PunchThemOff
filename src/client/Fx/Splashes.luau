@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
@@ -149,7 +150,7 @@ local function feetOf(body: Model): (number?, Vector3?)
 	if root == nil or not root:IsA("BasePart") or humanoid == nil then
 		return nil, nil
 	end
-	return WaterRules.feetHeight(root.Position.Y, root.Size.Y, humanoid.HipHeight), root.Position
+	return WaterRules.feetHeight(root.Position.Y, root.Size.Y, AvatarGeometry.hipHeight(humanoid)), root.Position
 end
 
 function Splashes.start()

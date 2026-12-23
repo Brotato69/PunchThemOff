@@ -59,18 +59,32 @@ export type GloveSettings = {
 	runSlack: number,
 	-- A punch that hits nobody keeps the player locked this much longer, in seconds, so timing beats button mashing.
 	missRecovery: number,
-	-- How far in front of the body the glove is held when it is not punching, in studs.
+	-- How far in front of the middle of a standard avatar's body the glove is held when it is not punching, in studs.
+	-- Every avatar holds it as far in front of its own chest (see AvatarGeometry.punchOrigin).
 	heldDistance: number,
-	-- How high above the middle of the body (HumanoidRootPart) the glove is held, in studs.
+	-- How high above the middle the glove is held, in studs.
 	heldHeight: number,
-	-- How big the glove is for hits (its radius), and how wide a body is (also a radius), in studs.
+	-- How deep a standard avatar's chest is, front to back, in studs, and how high on its chest the glove is held (this
+	-- share of the chest's height above its middle). Together they put the glove of a standard avatar where it always
+	-- was, and every other avatar's glove at the same place on its own chest.
+	standardChestDepth: number,
+	heldChestShare: number,
+	-- The middle of the glove is never held higher than this above the floor its owner stands on, in studs. Roblox
+	-- avatars are 4 to 10 studs tall: without this, a tall one would punch right over the head of a small one (and over
+	-- the Punch Park targets). A standard avatar holds its glove lower than this anyway.
+	heldMostHeight: number,
+	-- How big the glove is for hits (the ball of the fist, its radius), in studs. It is the same for every avatar and
+	-- every glove skin.
 	hitRadius: number,
+	-- A body is hit where its real head, torso, arms and legs are (the owner's decision of 23 Dec 2026), and a glove
+	-- this much short of one still counts, in studs, for curved body shapes. A starting value to check against what
+	-- punches look like.
+	bodyContactTolerance: number,
+	-- The Punch Park targets and their start button are no avatars: each counts as a round body of this radius, this far
+	-- below and above its middle, in studs, with its middle this high above the floor.
 	bodyRadius: number,
-	-- How far below and above the middle of a body the glove still hits, in studs (legs and head).
 	bodyBelow: number,
 	bodyAbove: number,
-	-- Every body is hit as the same standard size, whatever the avatar: its middle counts as this high above its feet,
-	-- in studs (where a standard avatar's middle is). Gloves are held at that height too.
 	standardMiddle: number,
 	-- A glove clash: two gloves on their way out touch (their middles are no further apart than two glove radii,
 	-- `hitRadius` each). Nobody is hit, both gloves spring back, and each player hops back from where the gloves met:
@@ -544,7 +558,12 @@ local glove: GloveSettings = {
 	missRecovery = 0.2,
 	heldDistance = 2,
 	heldHeight = 0.5,
+	standardChestDepth = 1,
+	heldChestShare = 0.25,
+	heldMostHeight = 4.3,
 	hitRadius = 1,
+	-- A starting value from the adaptive hitbox handoff of 23 Dec 2026, to check in playtests.
+	bodyContactTolerance = 0.15,
 	bodyRadius = 1.5,
 	bodyBelow = 3,
 	bodyAbove = 2.5,
