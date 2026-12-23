@@ -5,7 +5,9 @@
 -- faster than anyone, jump across the platform or hang in the air over the water. The server cannot stop their
 -- computer, but it sees where the character ends up, and this says what to do about it:
 --
--- 1. Moving while punching: back to where the punch started (the glove locks a player in place).
+-- 1. Moving while punching: back to where they came to a stop for the punch (the glove locks a player in place). The
+--    server sees a body a moment later than its player's button, so for the first moment after a press the body may
+--    still come to where it was pressed; only rule 2 holds then.
 -- 2. A jump nobody can walk (a teleport), or covering ground faster than walking allows: back to where they were.
 -- 3. Hanging in the air with nothing to stand on: the server takes over the character, so it drops.
 --
@@ -63,9 +65,11 @@ type Sighting = { at: number, position: Vector3 }
 type Track = {
 	-- Where they were over the last few seconds of free movement, oldest first.
 	trail: { Sighting },
-	-- Where and when their current punch started.
-	punchFrom: Vector3?,
+	-- Their current punch: when it started, where they came to a stop for it (the latest place while they still may),
+	-- and whether they were on their way up there (they jumped before they pressed).
 	punchAt: number?,
+	punchFrom: Vector3?,
+	punchRising: boolean,
 	-- Seconds in the air (not falling) since they last stood.
 	airSeconds: number,
 	-- When the referee took over their movement, while it holds them.
@@ -80,6 +84,9 @@ type Track = {
 local LONGEST_STEP_SECONDS = 0.5
 -- How long a player's screen gets to hear that they were put back (a slow connection takes this long), in seconds.
 local SETTLE_SECONDS = 0.5
+-- A body that went up this far (studs) since the last look, or goes up this fast (studs per second), is jumping.
+local RISING_STUDS = 0.5
+local RISING_SPEED = 5
 
 local Referee = {}
 
@@ -102,8 +109,9 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 		if track == nil then
 			track = {
 				trail = {},
-				punchFrom = nil,
 				punchAt = nil,
+				punchFrom = nil,
+				punchRising = false,
 				airSeconds = 0,
 				heldSince = nil,
 				settleUntil = 0,
@@ -114,21 +122,31 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 		return track
 	end
 
+	local function forgetPunch(track: Track)
+		track.punchAt = nil
+		track.punchFrom = nil
+		track.punchRising = false
+	end
+
 	-- After being put back to `position`, they are watched from there again once their screen has heard about it. If
-	-- their computer ignores it, the next look sees them far from it: a jump, and they go back again.
+	-- their computer ignores it, the next look sees them far from it: a jump, and they go back again. Their punch is
+	-- forgotten, and they cannot throw a new one for a moment.
 	local function startOver(track: Track, now: number, position: Vector3)
 		track.settleUntil = now + SETTLE_SECONDS
+		track.blockedUntil = now + settings.punchBlockSeconds
 		-- (Where they should be from the moment their screen has heard about it.)
 		track.trail = { { at = track.settleUntil, position = position } }
 		track.airSeconds = 0
+		forgetPunch(track)
 	end
 
 	local self = {} :: Referee
 
 	function self.punched(userId: number, now: number, position: Vector3)
 		local track = trackOf(userId)
-		track.punchFrom = position
 		track.punchAt = now
+		track.punchFrom = position
+		track.punchRising = false
 	end
 
 	function self.mayPunch(userId: number, now: number): boolean
@@ -189,8 +207,7 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 			if seen.serverControlled then
 				track.trail = {}
 				track.airSeconds = 0
-				track.punchFrom = nil
-				track.punchAt = nil
+				forgetPunch(track)
 				continue
 			end
 
@@ -199,27 +216,29 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 				continue
 			end
 
-			-- 1. The glove locks a player in place while it is out (not judged at the very start and end, for lag).
-			local punchFrom, punchAt, lockedUntil = track.punchFrom, track.punchAt, seen.punchLockedUntil
-			if punchFrom ~= nil and punchAt ~= nil and lockedUntil ~= nil and now <= lockedUntil then
-				if now >= punchAt + settings.punchEdgeSeconds and now <= lockedUntil - settings.punchEdgeSeconds then
-					local drift = Referee.flatDistance(punchFrom, position)
-					local rise = position.Y - punchFrom.Y
-					if drift > settings.punchMoveStuds or rise > settings.punchRiseStuds then
-						startOver(track, now, punchFrom)
-						table.insert(verdicts, {
-							userId = userId,
-							action = "PutBack",
-							position = punchFrom,
-							reason = "MovedWhilePunching",
-							details = `moved {studs(drift)} studs and rose {studs(rise)} while punching`,
-						})
-						continue
-					end
+			-- 1. The glove locks a player in place while it is out. They pressed a moment before the server sees them
+			-- there, so first their body comes to a stop, and from then on it stays put until just before the end.
+			local punchAt, punchFrom, lockedUntil = track.punchAt, track.punchFrom, seen.punchLockedUntil
+			if punchAt == nil or punchFrom == nil or lockedUntil == nil or now > lockedUntil then
+				forgetPunch(track)
+			elseif now - punchAt <= settings.punchSettleSeconds then
+				track.punchRising = position.Y - punchFrom.Y > RISING_STUDS or seen.fallSpeed < -RISING_SPEED
+				track.punchFrom = position
+			elseif now <= lockedUntil - settings.punchEdgeSeconds then
+				local drift = Referee.flatDistance(punchFrom, position)
+				local rise = position.Y - punchFrom.Y
+				local jumped = rise > settings.punchRiseStuds and not track.punchRising
+				if drift > settings.punchMoveStuds or jumped then
+					startOver(track, now, punchFrom)
+					table.insert(verdicts, {
+						userId = userId,
+						action = "PutBack",
+						position = punchFrom,
+						reason = "MovedWhilePunching",
+						details = `moved {studs(drift)} studs and rose {studs(rise)} while punching`,
+					})
+					continue
 				end
-			else
-				track.punchFrom = nil
-				track.punchAt = nil
 			end
 
 			-- 2. A jump nobody can walk in a moment: a teleport. (The server sees one smoothed out over a few frames, so
@@ -239,7 +258,6 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 			end
 			if from ~= nil and jump > settings.teleportStuds then
 				startOver(track, now, from.position)
-				track.blockedUntil = now + settings.punchBlockSeconds
 				table.insert(verdicts, {
 					userId = userId,
 					action = "PutBack",
@@ -266,7 +284,6 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 				local speed = walked / seconds
 				if speed > walkSpeed * settings.speedFactor then
 					startOver(track, now, first.position)
-					track.blockedUntil = now + settings.punchBlockSeconds
 					table.insert(verdicts, {
 						userId = userId,
 						action = "PutBack",

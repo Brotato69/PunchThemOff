@@ -14,7 +14,8 @@ local SETTINGS: Config.RefereeSettings = {
 	checkSeconds = 0.1,
 	punchMoveStuds = 2.5,
 	punchRiseStuds = 2.5,
-	punchEdgeSeconds = 0.15,
+	punchSettleSeconds = 0.35,
+	punchEdgeSeconds = 0.05,
 	speedFactor = 1.5,
 	speedWindowSeconds = 2,
 	teleportStuds = 20,
@@ -68,36 +69,117 @@ local function walk(referee: Referee.Referee, from: number, to: number, speed: n
 end
 
 describe("Referee", function()
-	it("puts a fighter who walks while their glove is out back where the punch started", function()
+	-- The heights a jump goes through, 0.1 s apart (Roblox's normal jump: 7.2 studs, up and down in 0.54 s).
+	local JUMP = { 0, 4.3, 6.7, 7.1, 5.5, 2, 0 }
+
+	it("puts a fighter who walks on while their glove is out back to where they should have stopped", function()
 		local referee = Referee.new(SETTINGS, WALK)
 		look(referee, 0, standing(Vector3.zero))
 		referee.punched(ME, 0, Vector3.zero)
-		local verdicts = look(referee, 0.3, standing(Vector3.new(4, 0, 0), 0.7))
+		for step = 1, 4 do
+			expect(#look(referee, 0.1 * step, standing(Vector3.new(1.6 * step, 0, 0), 0.7))).toBe(0)
+		end
+		local verdicts = look(referee, 0.5, standing(Vector3.new(8, 0, 0), 0.7))
 		expect(#verdicts).toBe(1)
 		expect(verdicts[1].action).toBe("PutBack")
 		expect(verdicts[1].reason).toBe("MovedWhilePunching")
+		-- Where they were 0.3 s after the press: an honest player stands still from there on.
+		expect(verdicts[1].position).toEqual(Vector3.new(4.8, 0, 0))
+	end)
+
+	it("lets a fighter who pressed while running come to a stop, however late the server sees it", function()
+		-- Measured in Studio: the server sees the body run on for 0.15 to 0.25 s after the press reached it.
+		for _, runsFor in { 0.1, 0.15, 0.2, 0.25 } do
+			local referee = Referee.new(SETTINGS, WALK)
+			look(referee, 0, standing(Vector3.zero))
+			referee.punched(ME, 0.03, Vector3.new(0.5, 0, 0))
+			for step = 1, 7 do
+				local at = 0.1 * step
+				local x = 0.5 + WALK * math.min(at - 0.03, runsFor)
+				expect(#look(referee, at, standing(Vector3.new(x, 0, 0), 0.73))).toBe(0)
+			end
+		end
+	end)
+
+	it("lets the body of a runner who punched during a hiccup catch up", function()
+		-- Seen in Studio: the server saw the player stand still for a second while they ran, and then all of it at once.
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0.05, Vector3.zero)
+		for step, x in { 0, 10.8, 14.2, 15.6, 15.6, 15.6 } do
+			expect(#look(referee, 0.1 * step, standing(Vector3.new(x, 0, 0), 0.75))).toBe(0)
+		end
+	end)
+
+	it("puts back a fighter who leaps away once they stood still for their punch", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0, Vector3.zero)
+		for step = 1, 3 do
+			expect(#look(referee, 0.1 * step, standing(Vector3.zero, 0.7))).toBe(0)
+		end
+		local verdicts = look(referee, 0.4, standing(Vector3.new(10, 0, 0), 0.7))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("MovedWhilePunching")
 		expect(verdicts[1].position).toEqual(Vector3.zero)
+		-- No new punch for a moment.
+		expect(referee.mayPunch(ME, 1.3)).toBe(false)
+		expect(referee.mayPunch(ME, 1.5)).toBe(true)
+	end)
+
+	it("puts back a teleport right after the press, and only to where they came from", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		referee.punched(ME, 0, Vector3.zero)
+		local verdicts = look(referee, 0.1, standing(Vector3.new(30, 0, 0), 0.7))
+		expect(#verdicts).toBe(1)
+		expect(verdicts[1].reason).toBe("Teleported")
+		expect(verdicts[1].position).toEqual(Vector3.zero)
+		-- Back there, with the punch they threw still going on: nothing more to put right.
+		for step = 2, 8 do
+			expect(#look(referee, 0.1 * step, standing(Vector3.zero, 0.7))).toBe(0)
+		end
 	end)
 
 	it("puts back a fighter who jumps while their glove is out", function()
 		local referee = Referee.new(SETTINGS, WALK)
 		look(referee, 0, standing(Vector3.zero))
 		referee.punched(ME, 0, Vector3.zero)
-		local verdicts = look(referee, 0.3, inAir(Vector3.new(0, 4, 0), -20, 0.7))
+		for step = 1, 3 do
+			expect(#look(referee, 0.1 * step, standing(Vector3.zero, 0.7))).toBe(0)
+		end
+		local verdicts = look(referee, 0.4, inAir(Vector3.new(0, 4.3, 0), -33, 0.7))
 		expect(#verdicts).toBe(1)
 		expect(verdicts[1].reason).toBe("MovedWhilePunching")
 	end)
 
-	it("allows for lag: a little drift, the first and last moment of a punch, and walking once it is over", function()
+	it("lets a jump that started before the punch finish", function()
+		-- The server sees the jump start this long after the press reached it (they jumped, then pressed).
+		for _, startsAt in { 0, 0.1, 0.2, 0.25 } do
+			local referee = Referee.new(SETTINGS, WALK)
+			look(referee, 0, standing(Vector3.zero))
+			referee.punched(ME, 0, Vector3.zero)
+			for step = 1, 7 do
+				local at = 0.1 * step
+				local height = JUMP[math.clamp(math.round((at - startsAt) * 10) + 1, 1, #JUMP)]
+				local before = JUMP[math.clamp(math.round((at - startsAt) * 10), 1, #JUMP)]
+				local seen = inAir(Vector3.new(0, height, 0), (before - height) * 10, 0.7)
+				expect(#look(referee, at, seen)).toBe(0)
+			end
+		end
+	end)
+
+	it("allows a little drift, the last moment of a punch, and walking once it is over", function()
 		local referee = Referee.new(SETTINGS, WALK)
 		look(referee, 0, standing(Vector3.zero))
 		referee.punched(ME, 0, Vector3.zero)
-		-- The press reached the server before the screen's last steps did.
-		expect(#look(referee, 0.1, standing(Vector3.new(3, 0, 0), 0.7))).toBe(0)
+		for step = 1, 3 do
+			expect(#look(referee, 0.1 * step, standing(Vector3.zero, 0.7))).toBe(0)
+		end
 		-- A little drift while it is out.
-		expect(#look(referee, 0.3, standing(Vector3.new(2, 0, 0), 0.7))).toBe(0)
+		expect(#look(referee, 0.5, standing(Vector3.new(2, 0, 0), 0.7))).toBe(0)
 		-- The screen ended the lock a moment before the server did.
-		expect(#look(referee, 0.6, standing(Vector3.new(3, 0, 0), 0.7))).toBe(0)
+		expect(#look(referee, 0.67, standing(Vector3.new(3, 0, 0), 0.7))).toBe(0)
 		-- The punch is over: walking is free again.
 		expect(#look(referee, 0.8, standing(Vector3.new(5, 0, 0), nil))).toBe(0)
 	end)

@@ -178,11 +178,16 @@ export type MatchSettings = {
 export type RefereeSettings = {
 	-- How often the server looks, in seconds.
 	checkSeconds: number,
-	-- While their glove is out, a player may drift this far from where the punch started (along the ground), and rise
-	-- this far, before the server puts them back where they punched from. In studs; a lagging screen drifts a little.
+	-- While their glove is out, a player may drift this far from where they came to a stop (along the ground), and rise
+	-- this far, before the server puts them back there. In studs; a lagging screen drifts a little.
 	punchMoveStuds: number,
 	punchRiseStuds: number,
-	-- The first and the last moment of a punch, in seconds, are not judged: a press and its end reach the server late.
+	-- The server sees a player's body later than their button: a punch pressed while running reaches it about 0.15 to
+	-- 0.25 seconds before the body has come to where it was pressed (measured in Studio on 23 Dec 2026, 3 to 5 studs
+	-- further on; a hiccup in the connection can make it a second late). So for this long after the press, in seconds,
+	-- the body may still come to a stop, and only the limits below hold. Then the place it has to stay in counts.
+	punchSettleSeconds: number,
+	-- The last moment of a punch, in seconds, is not judged either: its end reaches the server late too.
 	punchEdgeSeconds: number,
 	-- Walking: nobody may cover more ground than this many times walking speed, measured over this many seconds. Over a
 	-- long stretch a lag spike evens out: only one longer than half of it could look too fast.
@@ -639,7 +644,8 @@ local referee: RefereeSettings = {
 	checkSeconds = 0.1,
 	punchMoveStuds = 2.5,
 	punchRiseStuds = 2.5,
-	punchEdgeSeconds = 0.15,
+	punchSettleSeconds = 0.35,
+	punchEdgeSeconds = 0.05,
 	speedFactor = 1.5,
 	speedWindowSeconds = 1.5,
 	teleportStuds = 20,

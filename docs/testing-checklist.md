@@ -9,7 +9,7 @@ cannot run these. Tick each box, and note anything odd (with the device and roug
 
 These passed on 22 and 23 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 526 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 531 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -80,13 +80,17 @@ real Robux purchases and the analytics dashboard.
       "Thank you" pop-up; buy two coin bundles quickly one after the other: both are paid once.
 - [ ] The analytics dashboard (Creator Dashboard) shows matches, punches and the referee count ("PutRight").
 
-## The referee (new on 22 Dec)
+## The referee (new on 22 Dec, corrected on 23 Dec)
 
 During a fight the server now watches where every fighter really is, because a player's own computer moves their
 character. It puts back a fighter who moves while their glove is out, runs much faster than walking, jumps across the
 platform, or hangs in the air (the server takes over, so they drop). It never removes anyone. In Studio each
 correction shows in the Output window as "[Referee] Put … right (…)", and the published game counts them in the
 analytics as "PutRight".
+
+The first version (22 Dec) had a bug: it also put honest players back a few studs when they punched while running,
+almost every time. That is fixed: 80 punches in a row while running, turning and jumping, with and without lag, were
+all left alone, and the cheats are still caught.
 
 - [ ] Normal play (walking, jumping, punching, being knocked down, standing up, falling off) never shows a "Put …
       right" line, also with lag.
