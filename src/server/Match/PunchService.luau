@@ -11,10 +11,12 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
 
 local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
 local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -38,10 +40,9 @@ export type Options = {
 	-- Whether the one with this id may hit this body or target right now (see Punches.Options). Nil: always.
 	mayHit: ((attackerId: number, victim: Model) -> boolean)?,
 	-- Told about every hit the server decides on, with the puncher's id (a player's, or a test fighter's) and where the
-	-- glove touched; answers with the damage the victim has now if the hit counted (0 for something without damage, like a
-	-- Punch Park target),
-	-- or nil if it did not. Only a hit that counted is shown on the screens, and only then is the punch no miss. Nil:
-	-- every hit counts, with no damage.
+	-- glove touched; answers with the damage the victim has now if the hit counted (0 for something without damage, like
+	-- a Punch Park target), or nil if it did not. Only a hit that counted is shown on the screens, and only then is the
+	-- punch no miss. Nil: every hit counts, with no damage.
 	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> number?)?,
 	-- Told every time a player's punch starts.
 	onPunched: ((player: Player) -> ())?,
@@ -68,23 +69,13 @@ export type PunchService = {
 	stop: () -> (),
 }
 
--- The Humanoid and the root part of a living body. Nil for a body that is dead or has no root part.
-local function livingBody(model: Model): (Humanoid?, BasePart?)
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = model:FindFirstChild("HumanoidRootPart")
-	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
-		return nil, nil
-	end
-	return humanoid, root
-end
-
 -- A body nobody can hit right now.
 local UNTOUCHABLE = AdaptiveHitboxes.snapshot({})
 
 -- What the server sees of a body that can punch. Nil for one that cannot: it is dead, or has no chest to hold the glove
 -- in front of.
 local function sightingOf(body: Model): PunchAim.Sighting?
-	local humanoid, root = livingBody(body)
+	local humanoid, root = Bodies.living(body)
 	if humanoid == nil or root == nil then
 		return nil
 	end
@@ -99,6 +90,7 @@ local function sightingOf(body: Model): PunchAim.Sighting?
 		facing = facing,
 		held = PunchRules.heldPosition(middle, facing, Config.glove),
 		speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude,
+		rising = velocity.Y,
 		turning = math.abs(root.AssemblyAngularVelocity.Y),
 		steering = humanoid.MoveDirection,
 		air = Airtime.of(humanoid),
@@ -136,7 +128,7 @@ function PunchService.start(options: Options?): PunchService
 		mayHit = if options ~= nil then options.mayHit else nil,
 	})
 	local limiter = RateLimiter.new({ punch = glove.pressLimit })
-	local aims = PunchAim.new(glove, Workspace.Gravity)
+	local aims = PunchAim.new(glove, Workspace.Gravity, StarterPlayer.CharacterWalkSpeed)
 	-- The body each puncher was last seen in.
 	local seenIn: { [number]: Model } = {}
 	-- A punch may be followed anew up to `settleSeconds` after it started, against where everyone was up to
@@ -208,7 +200,7 @@ function PunchService.start(options: Options?): PunchService
 		-- Then everyone who can be hit.
 		local bodies: { Punches.Body } = {}
 		for _, model in everyBody() do
-			local humanoid = livingBody(model)
+			local humanoid = Bodies.living(model)
 			local hittable = humanoid ~= nil and (canBeHit == nil or canBeHit(model))
 			-- Noted also while nobody can hit it, so a punch that is followed anew does not hit it at that time either.
 			local snapshot = if humanoid ~= nil and hittable

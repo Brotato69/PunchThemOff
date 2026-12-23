@@ -6,17 +6,23 @@
 -- That is harder than it sounds. A player's own computer moves their body, and the server sees that movement 0.15 to
 -- 0.3 seconds late, while the press arrives almost at once (measured in Studio on 23 Dec 2026). So when a press
 -- arrives, a runner is still seen about 3 studs back, and someone who just turned still faces the old way. On their own
--- screen a player stops dead when they press. So the server looks again once it has seen where they stopped, and which
--- way they face:
+-- screen a player stops dead when they press. So the server works in two steps:
 --
--- 1. At the press, the glove goes out at once from the body the server sees, and goes along with it. A player who may be
---    turning is the exception: their glove waits, so it never goes the wrong way.
--- 2. As soon as the body has come to a stop (or after Config.glove.settleSeconds), the glove's whole way out is
---    followed again from there (see Punches.aim). For somebody who stood still, nothing changes.
+-- 1. At the press, the glove goes out at once. A runner's goes out from where they are by now: which way they steer is
+--    not late, so the server knows how they went on. It takes the least they can have covered, so running never gives
+--    anybody extra reach. A player who may be turning is the exception: their glove waits, so it never goes the wrong
+--    way.
+-- 2. As soon as the server has seen where the body came to a stop (or after Config.glove.settleSeconds), the glove's
+--    whole way out is followed again from there (see Punches.aim). For somebody who stood still, nothing changes.
 --
--- Three things do arrive almost at once: that a player jumped, that they landed, and which way they steer. A jump always
--- goes up and down the same way, so the height of the glove is worked out from the moment of the jump, instead of from
--- the late body. The glove goes up and down with the body, as every screen draws it.
+-- Three things do arrive almost at once: that a player jumped, that they landed, and which way they steer. A jump goes up
+-- and down in a known way, so the height of the glove is worked out from the moment of the jump, instead of from the late
+-- body. The glove goes up and down with the body, as every screen draws it.
+--
+-- Not every jump is as high as the next, though. On a slow screen (24 frames a second) Roblox pushes most running jumps
+-- for one to three frames too long: those go 9.5, 11.5 or 14 studs up instead of 7.2, and last up to 0.79 seconds instead
+-- of 0.54 (measured on 23 Dec 2026). The server is not told that, but as soon as it sees the body go up, it can tell from
+-- how high that is and how fast it still goes how high it will get.
 --
 -- Plain numbers and positions on the time it is given, so every rule can be tested. PunchService feeds it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,8 +40,10 @@ export type Sighting = {
 	position: Vector3,
 	facing: Vector3,
 	held: Vector3,
-	-- How fast it moves along the ground (studs per second) and turns (radians per second).
+	-- How fast it moves along the ground and goes up (studs per second; below 0 it comes down), and how fast it turns
+	-- (radians per second).
 	speed: number,
+	rising: number,
 	turning: number,
 	-- The way the player steers, and whether they are in the air: these are not late.
 	steering: Vector3,
@@ -56,6 +64,18 @@ export type PunchAim = {
 
 type Seen = { at: number, position: Vector3 }
 
+-- One jump (or fall), as the server hears of it and sees it.
+type Flight = {
+	air: Air,
+	-- How high the middle of the body was when it stood, the highest it was seen since then, and the highest it will get
+	-- by what is seen of it.
+	standing: number,
+	top: number,
+	highest: number,
+	-- When the server heard that they landed.
+	landedAt: number?,
+}
+
 type Punch = {
 	at: number,
 	-- Where the body was seen at the press, and everywhere it was seen from then on.
@@ -66,17 +86,16 @@ type Punch = {
 	-- The player steered a moment ago, so their body may still have to move; and whether it has been seen moving.
 	expecting: boolean,
 	moved: boolean,
-	-- What the glove is aimed by now: the place of the body and the way it faces.
+	-- What the glove is aimed by now: the place where the body comes to a stop, and the way it faces.
 	place: Vector3,
 	direction: Vector3,
+	-- How fast the body ran at the press, and which way (zero if it did not). In the air it slides on a little.
+	velocity: Vector3,
 	-- How often it was aimed anew.
 	aims: number,
-	-- The jump (or fall) the player was in when they pressed, and when they landed.
-	air: Air?,
-	landedAt: number?,
-	-- How high the middle of the body is when it stands, for a player in or just out of the air: the server still sees
-	-- them somewhere on the way. Nil for anyone else: their body is as high as it is seen.
-	standing: number?,
+	-- The jump (or fall) the player was in when they pressed, or had just landed from: the server still sees them
+	-- somewhere on the way. Nil for anyone else: their body is as high as it is seen.
+	flight: Flight?,
 }
 
 type Body = {
@@ -85,7 +104,8 @@ type Body = {
 	steers: { { at: number, way: Vector3 } },
 	-- How high the middle of the body is when it stands: as it was last seen well after any jump.
 	standing: number,
-	landedAt: number,
+	-- The jump (or fall) it is in, or has just landed from.
+	flight: Flight?,
 	punch: Punch?,
 }
 
@@ -93,6 +113,12 @@ local PunchAim = {}
 
 -- The server sees a body at most about this much late, in seconds, while a player just runs, turns and jumps.
 local LATE_SECONDS = 0.25
+-- And at least this much late: a runner has gone on for this long since what the server sees. (0.17 to 0.21 seconds at 60
+-- frames a second and 0.20 to 0.30 at 24, in 113 of 114 punches.)
+local LEAST_LATE_SECONDS = 0.17
+-- On the ground a body stops dead at the press. In the air it slows down evenly and stands still after this many seconds
+-- (0.86 studs further, for a runner), or as soon as it lands.
+local SLIDE_SECONDS = 0.108
 -- A body slower than this (studs and radians per second) has come to a stop, give or take a tenth of a stud.
 local STOPPED_SPEED = 5
 local STOPPED_TURNING = 1
@@ -108,6 +134,11 @@ local MOST_AIMS = 2
 -- Once the glove has hit somebody it still goes out anew, but at most this much to the side, in radians: one punch never
 -- hits people on two sides.
 local MOST_TURN_AFTER_HIT = math.rad(30)
+-- A jump that gets this many studs higher than it should was pushed for longer than usual.
+local HIGHER_STUDS = 0.5
+-- A body that has come down to where it jumped from has landed, though word of that takes a moment. One that must be
+-- further down than this by now, in studs (0.1 seconds later), jumped off an edge and falls on.
+local LANDING_STUDS = 6
 
 local function flat(vector: Vector3): Vector3
 	return Vector3.new(vector.X, 0, vector.Z)
@@ -118,8 +149,9 @@ local function angleBetween(a: Vector3, b: Vector3): number
 	return math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1))
 end
 
--- `gravity`: how fast falling bodies speed up, in studs per second per second.
-function PunchAim.new(glove: Config.GloveSettings, gravity: number): PunchAim
+-- `gravity`: how fast falling bodies speed up, in studs per second per second. `walkSpeed`: how fast a player walks, in
+-- studs per second. Nobody is counted as faster: how fast a body goes is what its player's own computer says.
+function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: number): PunchAim
 	local bodies: { [number]: Body } = {}
 
 	-- Where the body was seen at time `at`: in a straight line between two sightings.
@@ -146,18 +178,52 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number): PunchAim
 		return from + moved.Unit * glove.settleStuds + Vector3.yAxis * (place.Y - from.Y)
 	end
 
+	-- For how long a jump was pushed, in seconds. While it is, the body goes up at full speed, so how much higher it gets
+	-- than usual tells.
+	local function pushedFor(flight: Flight): number
+		local speed = flight.air.speed
+		local higher = flight.highest - flight.standing - speed * speed / (2 * gravity)
+		return if speed > 0 and higher >= HIGHER_STUDS then higher / speed else 0
+	end
+
+	-- When a jump comes down again: as the server heard, or else as it should. Never for somebody who fell off an edge.
+	local function landsAt(flight: Flight): number
+		local landedAt, speed = flight.landedAt, flight.air.speed
+		if landedAt ~= nil then
+			return landedAt
+		elseif speed <= 0 then
+			return math.huge
+		end
+		local pushed = pushedFor(flight)
+		return flight.air.since + pushed + (speed + math.sqrt(speed * speed + 2 * gravity * speed * pushed)) / gravity
+	end
+
 	-- How high the middle of the body is at time `at`, when it is seen at the height of `place`.
 	local function heightAt(punch: Punch, at: number, place: Vector3): number
-		local standing = punch.standing
-		if standing == nil then
+		local flight = punch.flight
+		if flight == nil then
 			return place.Y
 		end
-		local air, landedAt = punch.air, punch.landedAt
-		if air == nil or at <= air.since or (landedAt ~= nil and at >= landedAt) then
+		local standing, landedAt = flight.standing, flight.landedAt
+		local speed, seconds = flight.air.speed, at - flight.air.since
+		if seconds <= 0 or (landedAt ~= nil and at >= landedAt) then
 			return standing
+		elseif speed <= 0 then
+			return standing - gravity * seconds * seconds / 2
 		end
-		local seconds = at - air.since
-		return standing + air.speed * seconds - gravity * seconds * seconds / 2
+		local free = math.max(seconds - pushedFor(flight), 0)
+		local height = speed * seconds - gravity * free * free / 2
+		return standing + if height < 0 and height > -LANDING_STUDS then 0 else height
+	end
+
+	-- How far the body has slid on in the air, `elapsed` seconds after the press.
+	local function slidBy(punch: Punch, elapsed: number): Vector3
+		local flight = punch.flight
+		if flight == nil then
+			return Vector3.zero
+		end
+		local seconds = math.clamp(math.min(elapsed, landsAt(flight) - punch.at), 0, SLIDE_SECONDS)
+		return punch.velocity * (seconds - seconds * seconds / (2 * SLIDE_SECONDS))
 	end
 
 	-- The way out of a glove held as `sighting` shows, by a body that is where `placeOf` says at each moment.
@@ -181,17 +247,42 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number): PunchAim
 					latest = sighting,
 					steers = {},
 					standing = sighting.position.Y,
-					landedAt = -math.huge,
+					flight = nil,
 					punch = nil,
 				}
 				bodies[id] = body
 			end
-			if sighting.air == nil and body.latest.air ~= nil then
-				body.landedAt = now
-			end
 			body.latest = sighting
-			-- Right after a jump, the server still sees the body in the air.
-			if sighting.air == nil and now - body.landedAt >= LATE_SECONDS then
+
+			local air, punch, flight = sighting.air, body.punch, body.flight
+			if air ~= nil and (flight == nil or flight.air.since ~= air.since) then
+				local standing = body.standing
+				flight = { air = air, standing = standing, top = standing, highest = standing, landedAt = nil }
+				if punch ~= nil then
+					-- They jumped just before they pressed: word of it came in a moment after the press.
+					punch.flight = flight
+				end
+			end
+			if flight ~= nil then
+				local height, rising = sighting.position.Y, sighting.rising
+				-- (Before this, the server may still see them come down from the jump before this one.)
+				if now - flight.air.since >= LATE_SECONDS then
+					flight.top = math.max(flight.top, height)
+				end
+				flight.highest = if rising > 0
+					then math.max(flight.top, height + rising * rising / (2 * gravity))
+					else flight.top
+				if air == nil then
+					local landedAt = flight.landedAt or now
+					flight.landedAt = landedAt
+					if now - landedAt >= LATE_SECONDS then
+						-- By now the server sees them on the ground too.
+						flight = nil
+					end
+				end
+			end
+			body.flight = flight
+			if flight == nil then
 				body.standing = sighting.position.Y
 			end
 
@@ -204,16 +295,8 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number): PunchAim
 				table.remove(steers, 1)
 			end
 
-			local punch = body.punch
 			if punch ~= nil then
 				table.insert(punch.trail, { at = now, position = sighting.position })
-				if punch.air == nil and sighting.air ~= nil then
-					-- They jumped just before they pressed: word of it came in a moment after the press.
-					punch.air = sighting.air
-					punch.standing = body.standing
-				elseif punch.air ~= nil and punch.landedAt == nil and sighting.air == nil then
-					punch.landedAt = now
-				end
 			end
 		end,
 		pressed = function(id: number, now: number): Punches.Aim?
@@ -221,31 +304,43 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number): PunchAim
 			if body == nil then
 				return nil
 			end
-			local seen = body.latest
+			local seen, steers = body.latest, body.steers
 			local mayFaceElsewhere = seen.turning > TURNING
-			for _, steer in body.steers do
+			for _, steer in steers do
 				mayFaceElsewhere = mayFaceElsewhere or angleBetween(steer.way, seen.facing) > STEERS_ELSEWHERE
+			end
+			-- How far a runner has come since the moment the server sees them in: they went on for as long as they steered.
+			local velocity, ahead = Vector3.zero, Vector3.zero
+			local running = seen.speed >= STOPPED_SPEED and #steers > 0
+			if running then
+				local last = steers[#steers]
+				velocity = last.way.Unit * math.min(seen.speed, walkSpeed)
+				ahead = velocity * math.clamp(last.at - (now - LEAST_LATE_SECONDS), 0, LEAST_LATE_SECONDS)
 			end
 			local punch: Punch = {
 				at = now,
 				from = seen.position,
 				trail = { { at = now, position = seen.position } },
 				waiting = mayFaceElsewhere,
-				expecting = #body.steers > 0,
+				expecting = #steers > 0,
 				moved = seen.speed >= STOPPED_SPEED or seen.turning >= STOPPED_TURNING,
 				place = seen.position,
 				direction = seen.facing,
+				velocity = velocity,
 				aims = 0,
-				air = seen.air,
-				landedAt = nil,
-				standing = if seen.air ~= nil or now - body.landedAt < LATE_SECONDS then body.standing else nil,
+				flight = body.flight,
 			}
 			body.punch = punch
 			if punch.waiting then
 				return nil
+			elseif not running then
+				return aimFrom(punch, seen, function(at: number): Vector3
+					return placeAt(punch.trail, at)
+				end)
 			end
+			punch.place = seen.position + ahead + slidBy(punch, math.huge)
 			return aimFrom(punch, seen, function(at: number): Vector3
-				return placeAt(punch.trail, at)
+				return punch.from + ahead + slidBy(punch, at - punch.at)
 			end)
 		end,
 		look = function(id: number, now: number, hasHit: boolean): Punches.Aim?
@@ -278,8 +373,8 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number): PunchAim
 			punch.aims += 1
 			punch.place = seen.position
 			punch.direction = seen.facing
-			return aimFrom(punch, seen, function(_at: number): Vector3
-				return seen.position
+			return aimFrom(punch, seen, function(at: number): Vector3
+				return seen.position - slidBy(punch, math.huge) + slidBy(punch, at - punch.at)
 			end)
 		end,
 		forget = function(id: number)
