@@ -1,13 +1,17 @@
 --!strict
 
--- The server side of punching. A player's screen only says "I pressed punch"; the server checks they may punch, sends
--- the glove out from where it sees them, and decides on its own what the glove hits, and when two gloves clash. Avatars
--- keep the size and shape their players chose: they are hit where their real body parts are (see AdaptiveHitboxes), and
--- hold their glove in front of their own chest (see AvatarGeometry). The glove and its reach are the same for everyone.
+-- The server side of punching. A player's screen only says "I pressed punch"; the server checks they may punch, works
+-- out where their glove goes from what it sees of them (see PunchAim), and decides on its own what the glove hits, and
+-- when two gloves clash. A punch that is not allowed, or is stopped, is taken back on the puncher's screen.
+--
+-- Avatars keep the size and shape their players chose: they are hit where their real body parts are (see
+-- AdaptiveHitboxes), and hold their glove in front of their own chest (see AvatarGeometry). The glove and its reach are
+-- the same for everyone.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
 local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
@@ -15,7 +19,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
+local RateLimiter = require(ReplicatedStorage.Shared.Game.RateLimiter)
+local Airtime = require(script.Parent.Airtime)
 local PositionHistory = require(script.Parent.PositionHistory)
+local PunchAim = require(script.Parent.PunchAim)
 local Punches = require(script.Parent.Punches)
 
 local PunchService = {}
@@ -43,14 +50,16 @@ export type Options = {
 	mayClash: ((a: number, b: number) -> boolean)?,
 	-- Told about every glove clash the server decides on (nobody is hit; see Punches.Clash), before every screen is.
 	onClash: ((clash: Punches.Clash) -> ())?,
-	-- Things that are no character but can be punched right now (Punch Park's targets), each with where it was over
-	-- the last `window` seconds. Nil: none.
-	targets: ((window: number) -> { Punches.Body })?,
+	-- Things that are no character but can be punched right now (Punch Park's targets). Nil: none.
+	targets: (() -> { Punches.Body })?,
 }
 
 export type PunchService = {
 	-- Stops the punch this player (or test fighter) has out, if any (they were knocked down while throwing it).
 	cancel: (userId: number) -> (),
+	-- The referee put this player right: the punch they have out hits nothing more (their screen hears so), and where
+	-- they were seen before is forgotten, so nothing is judged by a place they should never have been in.
+	callOff: (player: Player) -> (),
 	-- Until when this player's latest punch keeps them in place (os.clock()), or nil before their first.
 	lockedUntil: (userId: number) -> number?,
 	-- Studio tests only: makes a body that is no player (a test fighter with this id) throw a punch, as if it had
@@ -67,6 +76,33 @@ local function livingBody(model: Model): (Humanoid?, BasePart?)
 		return nil, nil
 	end
 	return humanoid, root
+end
+
+-- A body nobody can hit right now.
+local UNTOUCHABLE = AdaptiveHitboxes.snapshot({})
+
+-- What the server sees of a body that can punch. Nil for one that cannot: it is dead, or has no chest to hold the glove
+-- in front of.
+local function sightingOf(body: Model): PunchAim.Sighting?
+	local humanoid, root = livingBody(body)
+	if humanoid == nil or root == nil then
+		return nil
+	end
+	local facing = PunchRules.flatDirection(root.CFrame.LookVector)
+	local middle = AvatarGeometry.punchOrigin(body, humanoid, facing)
+	if middle == nil then
+		return nil
+	end
+	local velocity = root.AssemblyLinearVelocity
+	return {
+		position = root.Position,
+		facing = facing,
+		held = PunchRules.heldPosition(middle, facing, Config.glove),
+		speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude,
+		turning = math.abs(root.AssemblyAngularVelocity.Y),
+		steering = humanoid.MoveDirection,
+		air = Airtime.of(humanoid),
+	}
 end
 
 -- Every body that can be hit: the characters of all players, and the tagged dummies.
@@ -99,58 +135,99 @@ function PunchService.start(options: Options?): PunchService
 		mayClash = if options ~= nil then options.mayClash else nil,
 		mayHit = if options ~= nil then options.mayHit else nil,
 	})
-	-- Keep a little more than the forgiveness window, so the oldest sample needed is always there.
-	local history = PositionHistory.new(glove.lagForgiveness + 0.2)
+	local limiter = RateLimiter.new({ punch = glove.pressLimit })
+	local aims = PunchAim.new(glove, Workspace.Gravity)
+	-- The body each puncher was last seen in.
+	local seenIn: { [number]: Model } = {}
+	-- A punch may be followed anew up to `settleSeconds` after it started, against where everyone was up to
+	-- `lagForgiveness` before that. A little more is kept, so the oldest sample needed is always there.
+	local history = PositionHistory.new(glove.settleSeconds + glove.lagForgiveness + 0.1)
 
-	-- Sends the glove of the body with this id out, straight ahead from where the server sees it. Its direction is
-	-- fixed from now on: turning while the glove is out does not sweep it sideways.
-	local function startPunch(id: number, body: Model): boolean
-		local humanoid, root = livingBody(body)
-		if humanoid == nil or root == nil then
-			return false
+	-- Notes what the server sees now of the body of the player (or test fighter) with this id.
+	local function see(id: number, body: Model, now: number, sighting: PunchAim.Sighting)
+		if seenIn[id] ~= body then
+			-- A new body: the punch of the old one is over.
+			punches.cancel(id)
+			aims.forget(id)
+			seenIn[id] = body
 		end
-		local direction = PunchRules.flatDirection(root.CFrame.LookVector)
-		local middle = AvatarGeometry.punchOrigin(body, humanoid, direction)
-		if middle == nil then
-			return false
-		end
-		local held = PunchRules.heldPosition(middle, direction, glove)
-		return punches.start(id, body, os.clock(), held, direction)
+		aims.see(id, now, sighting)
 	end
 
-	local stopPunch = Net.punch:connect(function(player: Player)
-		local character = player.Character
-		if character == nil or (canPunch ~= nil and not canPunch(player)) then
+	-- Sends the glove of the body with this id out. `press`: the number its player's screen gave the punch (nil for a
+	-- test fighter). Returns whether the punch started.
+	local function startPunch(id: number, body: Model, press: number?): boolean
+		local now = os.clock()
+		local sighting = sightingOf(body)
+		if sighting == nil then
+			return false
+		end
+		see(id, body, now, sighting)
+		if not punches.start(id, body, now, press) then
+			return false
+		end
+		local aim = aims.pressed(id, now)
+		if aim ~= nil then
+			punches.aim(id, aim)
+		end
+		return true
+	end
+
+	local stopPunch = Net.punch:connect(function(player: Player, press: number)
+		-- (No real screen presses this often, so nobody is told.)
+		if not limiter.allow(player.UserId, "punch", os.clock()) then
 			return
 		end
-		if startPunch(player.UserId, character) then
-			Net.punched:fireAllExcept(player, player.UserId)
-			if onPunched ~= nil then
-				onPunched(player)
-			end
+		local character = player.Character
+		local allowed = character ~= nil and (canPunch == nil or canPunch(player))
+		if character == nil or not allowed or not startPunch(player.UserId, character, press) then
+			Net.punchStopped:fire(player, press)
+			return
+		end
+		Net.punched:fireAllExcept(player, player.UserId)
+		if onPunched ~= nil then
+			onPunched(player)
 		end
 	end)
 
 	local heartbeat = RunService.Heartbeat:Connect(function()
 		local now = os.clock()
+		-- First the punchers: a glove may turn out to go out from another place, or another way.
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local sighting = if character ~= nil then sightingOf(character) else nil
+			if character ~= nil and sighting ~= nil then
+				see(player.UserId, character, now, sighting)
+				local aim = aims.look(player.UserId, now, punches.hasHit(player.UserId))
+				if aim ~= nil then
+					punches.aim(player.UserId, aim)
+				end
+			end
+		end
+
+		-- Then everyone who can be hit.
 		local bodies: { Punches.Body } = {}
 		for _, model in everyBody() do
 			local humanoid = livingBody(model)
-			local snapshot = if humanoid ~= nil then AdaptiveHitboxes.capture(model, humanoid) else nil
-			if snapshot ~= nil and #snapshot.boxes > 0 then
-				history.record(model, now, snapshot)
-				if canBeHit == nil or canBeHit(model) then
-					table.insert(bodies, {
-						kind = "Avatar",
-						model = model,
-						snapshots = history.since(model, now - glove.lagForgiveness),
-					})
-				end
+			local hittable = humanoid ~= nil and (canBeHit == nil or canBeHit(model))
+			-- Noted also while nobody can hit it, so a punch that is followed anew does not hit it at that time either.
+			local snapshot = if humanoid ~= nil and hittable
+				then AdaptiveHitboxes.capture(model, humanoid)
+				else UNTOUCHABLE
+			history.record(model, now, snapshot)
+			if #snapshot.boxes > 0 then
+				table.insert(bodies, {
+					kind = "Avatar",
+					model = model,
+					during = function(from: number, to: number): { AdaptiveHitboxes.Snapshot }
+						return history.during(model, from, to)
+					end,
+				})
 			end
 		end
 		history.prune(now)
 		if targets ~= nil then
-			for _, target in targets(glove.lagForgiveness) do
+			for _, target in targets() do
 				table.insert(bodies, target)
 			end
 		end
@@ -160,23 +237,38 @@ function PunchService.start(options: Options?): PunchService
 			local damage = if onHit ~= nil then onHit(hit.attacker, hit.victim, hit.position, hit.direction) else 0
 			if damage ~= nil then
 				punches.landed(hit.attacker)
-				Net.hit:fireAll(hit.attacker, hit.victim, hit.position, damage)
+				Net.hit:fireAll(hit.attacker, hit.victim, hit.position, damage, hit.press)
 			end
 		end
 		for _, clash in clashes do
 			if onClash ~= nil then
 				onClash(clash)
 			end
-			Net.clash:fireAll(clash.attackers, clash.point)
+			Net.clash:fireAll(clash.attackers, clash.point, clash.presses)
 		end
 	end)
 
 	local leaving = Players.PlayerRemoving:Connect(function(player: Player)
 		punches.forget(player.UserId)
+		aims.forget(player.UserId)
+		limiter.forget(player.UserId)
+		seenIn[player.UserId] = nil
 	end)
 
 	return {
-		cancel = punches.cancel,
+		cancel = function(userId: number)
+			punches.cancel(userId)
+		end,
+		callOff = function(player: Player)
+			local press = punches.cancel(player.UserId)
+			if press ~= nil then
+				Net.punchStopped:fire(player, press)
+			end
+			aims.forget(player.UserId)
+			if player.Character ~= nil then
+				history.forget(player.Character)
+			end
+		end,
 		lockedUntil = punches.lockedUntil,
 		punchAs = function(id: number, body: Model): boolean
 			if not startPunch(id, body) then

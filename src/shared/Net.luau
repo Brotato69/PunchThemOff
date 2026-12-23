@@ -29,18 +29,24 @@ type NetMap = {
 	ready: Remo.ClientToServer<>,
 	-- Server -> screen: game state updates (Charm Sync payloads).
 	sync: Remo.ServerToClient<{ SyncPayload }>,
-	-- Screen -> server: "I pressed punch". Nothing else is sent: the server decides where the glove goes and what it
-	-- hits, so asking is harmless.
-	punch: Remo.ClientToServer<>,
+	-- Screen -> server: "I pressed punch", with a number the screen gives this punch. The number decides nothing: it only
+	-- comes back with what is said about this punch, so the screen knows which one is meant. The server decides where the
+	-- glove goes and what it hits, so asking is harmless.
+	punch: Remo.ClientToServer<number>,
+	-- Server -> one screen: your punch with this number does not count (it was not allowed, or it was stopped), so its
+	-- glove springs back and the player can walk again. A punch that does start gets no answer.
+	punchStopped: Remo.ServerToClient<number>,
 	-- Server -> every other screen: this player (their id) started a punch, so their glove is drawn shooting out. The
 	-- puncher's own screen already drew it when they pressed.
 	punched: Remo.ServerToClient<number>,
 	-- Server -> all screens: this player's glove (their id) hit this character, touching it here, and the damage it has
-	-- now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks.
-	hit: Remo.ServerToClient<number, Model, Vector3, number>,
+	-- now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks. Last comes the
+	-- number the puncher's screen gave the punch (0 for a test fighter).
+	hit: Remo.ServerToClient<number, Model, Vector3, number, number>,
 	-- Server -> all screens: the gloves of these fighters (their ids) clashed here. Nobody was hit: their gloves spring
-	-- back and they hop back from this place (the server moves them).
-	clash: Remo.ServerToClient<{ number }, Vector3>,
+	-- back and they hop back from this place (the server moves them). Last come the numbers their screens gave their
+	-- punches, in the same order.
+	clash: Remo.ServerToClient<{ number }, Vector3, { number }>,
 	-- Server -> all screens: a fighter went out of the match (for the knock-off feed).
 	feed: Remo.ServerToClient<Feed.Event>,
 	-- Screen -> server: "remember this switch from my settings window". The screen already follows it by itself.
@@ -86,13 +92,20 @@ local function isItemId(value: unknown): boolean
 end
 local isCategory = t.valueOf(Catalogue.CATEGORIES)
 
+-- The number a screen gives a punch: a whole number from 1. Nobody ever gets near the largest one.
+local MAX_PRESS = 2 ^ 31
+local function isPress(value: unknown): boolean
+	return typeof(value) == "number" and value >= 1 and value <= MAX_PRESS and value % 1 == 0
+end
+
 local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	ready = Remo.remote(),
 	sync = Remo.remote(t.array(t.interface({ type = t.string, data = t.table }))),
-	punch = Remo.remote(),
+	punch = Remo.remote(isPress),
+	punchStopped = Remo.remote(t.number),
 	punched = Remo.remote(t.number),
-	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3, t.number),
-	clash = Remo.remote(t.array(t.number), t.Vector3),
+	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3, t.number, t.number),
+	clash = Remo.remote(t.array(t.number), t.Vector3, t.array(t.number)),
 	feed = Remo.remote(t.interface({
 		kind = t.literal("KnockedOff", "Fell", "Left"),
 		victimId = t.number,

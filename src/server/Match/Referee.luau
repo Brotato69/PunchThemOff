@@ -54,8 +54,9 @@ export type Referee = {
 	-- Looks at every fighter being judged, and says what to do. A fighter missing from `observations` is no longer
 	-- judged and is forgotten (and given back, if the referee was holding them).
 	check: (now: number, observations: { [number]: Observation }) -> { Verdict },
-	-- Whether this fighter may start a punch now: not just after being put back, and not while held in the air.
-	mayPunch: (userId: number, now: number) -> boolean,
+	-- Whether this fighter, seen at `position`, may start a punch now: not just after being put back, not while held in
+	-- the air, and not right after a jump nobody can walk (the next check puts them back for it).
+	mayPunch: (userId: number, now: number, position: Vector3) -> boolean,
 	-- Whether the referee holds this fighter (they hung in the air).
 	isHolding: (userId: number) -> boolean,
 }
@@ -97,6 +98,33 @@ end
 
 local function studs(value: number): string
 	return string.format("%.1f", value)
+end
+
+-- Where someone was seen in the last moment, if nobody can have walked from there to `position` since: a teleport. Also
+-- returns how far that is, in studs. (The server sees a teleport smoothed out over a few frames, so every place they
+-- were at in the last moment counts, not only the last look.) Nil if they can have walked.
+local function leapTo(
+	trail: { Sighting },
+	now: number,
+	position: Vector3,
+	settings: Config.RefereeSettings
+): (Sighting?, number)
+	local from: Sighting? = nil
+	local leap = 0
+	for index = #trail, 1, -1 do
+		local sighting = trail[index]
+		if sighting.at < now - settings.teleportSeconds then
+			break
+		end
+		local distance = Referee.flatDistance(sighting.position, position)
+		if distance > leap then
+			from, leap = sighting, distance
+		end
+	end
+	if leap > settings.teleportStuds then
+		return from, leap
+	end
+	return nil, leap
 end
 
 -- `walkSpeed`: how fast a fighter walks, in studs per second (the speed limit is a multiple of it).
@@ -149,9 +177,14 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 		track.punchRising = false
 	end
 
-	function self.mayPunch(userId: number, now: number): boolean
-		local track = tracks[userId]
-		return track == nil or (track.heldSince == nil and now >= track.blockedUntil)
+	function self.mayPunch(userId: number, now: number, position: Vector3): boolean
+		local track: Track? = tracks[userId]
+		if track == nil then
+			return true
+		end
+		return track.heldSince == nil
+			and now >= track.blockedUntil
+			and leapTo(track.trail, now, position, settings) == nil
 	end
 
 	function self.isHolding(userId: number): boolean
@@ -241,22 +274,10 @@ function Referee.new(settings: Config.RefereeSettings, walkSpeed: number): Refer
 				end
 			end
 
-			-- 2. A jump nobody can walk in a moment: a teleport. (The server sees one smoothed out over a few frames, so
-			-- every place they were at in the last moment counts, not only the last look.)
+			-- 2. A jump nobody can walk in a moment: a teleport.
 			local trail = track.trail
-			local from: Sighting? = nil
-			local jump = 0
-			for index = #trail, 1, -1 do
-				local sighting = trail[index]
-				if sighting.at < now - settings.teleportSeconds then
-					break
-				end
-				local distance = Referee.flatDistance(sighting.position, position)
-				if distance > jump then
-					from, jump = sighting, distance
-				end
-			end
-			if from ~= nil and jump > settings.teleportStuds then
+			local from, jump = leapTo(trail, now, position, settings)
+			if from ~= nil then
 				startOver(track, now, from.position)
 				table.insert(verdicts, {
 					userId = userId,

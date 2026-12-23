@@ -3,8 +3,9 @@
 -- Draws a glove in front of every player's character and animates it when they punch, in the glove skin and spring
 -- style the player wears (test fighters wear the free defaults). It is held in front of the avatar's own chest, whatever
 -- its size, just where the server lets the punch start (AvatarGeometry). A player who changes either in the Locker gets
--- the new look straight away. A glove that clashed with another springs straight back from where it is drawn. Purely for
--- looks: where the glove is drawn decides nothing (the server decides hits and clashes).
+-- the new look straight away. A glove that clashed with another, or whose punch the server stopped, springs straight
+-- back from where it is drawn. Purely for looks: where the glove is drawn decides nothing (the server decides hits and
+-- clashes).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,8 +23,9 @@ local GloveView = {}
 export type GloveView = {
 	-- Shoots this character's glove out now.
 	punch: (character: Model) -> (),
-	-- This character's glove clashed with another: it springs straight back now, from where it is drawn.
-	clash: (character: Model) -> (),
+	-- This character's glove springs straight back now, from where it is drawn (it clashed with another, or the server
+	-- stopped the punch).
+	springBack: (character: Model) -> (),
 	destroy: () -> (),
 }
 
@@ -34,11 +36,13 @@ type Entry = {
 	gloveId: string,
 	springId: string,
 	punchedAt: number?,
-	-- Where the punch goes, fixed when it starts (as on the server): turning while the glove is out does not swing it.
+	-- Where this player's own punch goes, fixed when they press. Nil for everyone else's: their punch reaches this screen
+	-- a little before the last bit of their movement does, so their glove goes where their body faces, and it is right
+	-- once the body has come to a stop. (The server aims a punch the same way: see PunchAim.)
 	direction: Vector3?,
-	-- When the punch clashed, and how far out the glove was drawn then. Nil while it did not.
-	clashedAt: number?,
-	clashedFrom: number,
+	-- When the glove started to spring back early, and how far out it was drawn then. Nil while it did not.
+	backAt: number?,
+	backFrom: number,
 }
 
 function GloveView.start(): GloveView
@@ -71,8 +75,8 @@ function GloveView.start(): GloveView
 				springId = springId,
 				punchedAt = nil,
 				direction = nil,
-				clashedAt = nil,
-				clashedFrom = 0,
+				backAt = nil,
+				backFrom = 0,
 			}
 		end
 	end
@@ -119,7 +123,7 @@ function GloveView.start(): GloveView
 				entry.rig.setVisible(false)
 				entry.punchedAt = nil
 				entry.direction = nil
-				entry.clashedAt = nil
+				entry.backAt = nil
 				continue
 			end
 			local extension = 0
@@ -127,11 +131,11 @@ function GloveView.start(): GloveView
 			local punchedAt = entry.punchedAt
 			if punchedAt ~= nil then
 				direction = entry.direction or direction
-				local clashedAt = entry.clashedAt
+				local backAt = entry.backAt
 				local over: boolean
-				if clashedAt ~= nil then
-					extension = PunchRules.springBack(entry.clashedFrom, now - clashedAt, Config.glove)
-					over = now - clashedAt >= Config.glove.retractTime
+				if backAt ~= nil then
+					extension = PunchRules.springBack(entry.backFrom, now - backAt, Config.glove)
+					over = now - backAt >= Config.glove.retractTime
 				else
 					local elapsed = now - punchedAt
 					extension = PunchRules.extension(elapsed, Config.glove)
@@ -140,7 +144,7 @@ function GloveView.start(): GloveView
 				if over then
 					entry.punchedAt = nil
 					entry.direction = nil
-					entry.clashedAt = nil
+					entry.backAt = nil
 				end
 			end
 			-- (A body without a chest, which no Roblox avatar is, holds no glove, and cannot punch either.)
@@ -157,21 +161,23 @@ function GloveView.start(): GloveView
 			track(character)
 			local entry = entries[character]
 			entry.punchedAt = os.clock()
-			entry.clashedAt = nil
+			entry.backAt = nil
 			local root = character:FindFirstChild("HumanoidRootPart")
-			entry.direction = if root ~= nil and root:IsA("BasePart")
+			entry.direction = if entry.owner == Players.LocalPlayer
+					and root ~= nil
+					and root:IsA("BasePart")
 				then PunchRules.flatDirection(root.CFrame.LookVector)
 				else nil
 		end,
-		clash = function(character: Model)
+		springBack = function(character: Model)
 			local entry = entries[character]
 			local punchedAt = if entry ~= nil then entry.punchedAt else nil
-			if entry == nil or punchedAt == nil or entry.clashedAt ~= nil then
+			if entry == nil or punchedAt == nil or entry.backAt ~= nil then
 				return
 			end
 			local now = os.clock()
-			entry.clashedFrom = PunchRules.extension(now - punchedAt, Config.glove)
-			entry.clashedAt = now
+			entry.backFrom = PunchRules.extension(now - punchedAt, Config.glove)
+			entry.backAt = now
 		end,
 		destroy = function()
 			RunService:UnbindFromRenderStep(renderName)

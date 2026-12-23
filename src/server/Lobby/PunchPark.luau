@@ -35,9 +35,8 @@ export type Options = {
 }
 
 export type PunchPark = {
-	-- What can be punched right now (the targets that are up, and the start button), each with where it was over the
-	-- last `window` seconds, for PunchService.
-	bodies: (window: number) -> { Punches.Body },
+	-- What can be punched right now (the targets that are up, and the start button), for PunchService.
+	bodies: () -> { Punches.Body },
 	-- Whether this model is one of the park's targets or its start button.
 	owns: (model: Model) -> boolean,
 	-- Whether a punch by the player (or test fighter) with this id would count on `model` right now.
@@ -282,23 +281,41 @@ function PunchPark.start(options: Options): PunchPark
 	end
 
 	return {
-		bodies = function(window: number): { Punches.Body }
+		bodies = function(): { Punches.Body }
 			local now = Workspace:GetServerTimeNow()
+			-- Punches are timed on the server's own clock, the targets on the clock every screen shares.
+			local ahead = now - os.clock()
 			local center = ParkRules.center(Config.lobby)
 			local list: { Punches.Body } = {}
 			for index, target in settings.targets do
 				local targetModel = targetModels[index]
-				if not ParkRules.isUp(downUntil(targetModel), now) then
+				local lastDown = downUntil(targetModel)
+				if not ParkRules.isUp(lastDown, now) then
 					continue
 				end
-				local positions: { Vector3 } = {}
-				for step = 0, 2 do
-					local time = now - window * step / 2
-					table.insert(positions, center + ParkRules.targetOffset(target, time) + Vector3.yAxis * HIT_HEIGHT)
-				end
-				table.insert(list, { kind = "Target", model = targetModel, positions = positions })
+				table.insert(list, {
+					kind = "Target",
+					model = targetModel,
+					during = function(from: number, to: number): { Vector3 }
+						local places: { Vector3 } = {}
+						for step = 0, 2 do
+							local time = to + (from - to) * step / 2 + ahead
+							if ParkRules.isUp(lastDown, time) then
+								local place = center + ParkRules.targetOffset(target, time)
+								table.insert(places, place + Vector3.yAxis * HIT_HEIGHT)
+							end
+						end
+						return places
+					end,
+				})
 			end
-			table.insert(list, { kind = "Target", model = startButton, positions = { startMiddle } })
+			table.insert(list, {
+				kind = "Target",
+				model = startButton,
+				during = function(_from: number, _to: number): { Vector3 }
+					return { startMiddle }
+				end,
+			})
 			return list
 		end,
 		owns = function(candidate: Model): boolean

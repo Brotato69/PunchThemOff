@@ -131,28 +131,19 @@ function PunchRules.glovesTouch(
 	return closest <= 2 * glove.hitRadius, closest
 end
 
--- Whether the glove, moving from `fromExtension` to `toExtension` studs out from `held` along `direction`, touches a
--- Punch Park target (or its start button) whose middle is at `body`: a round body of `bodyRadius`. Avatars are hit where
--- their real body parts are instead (AdaptiveHitboxes).
-function PunchRules.hits(
-	held: Vector3,
-	direction: Vector3,
-	fromExtension: number,
-	toExtension: number,
-	body: Vector3,
-	glove: Config.GloveSettings
-): boolean
+-- Whether the glove, moving straight from `from` to `to`, touches a Punch Park target (or its start button) whose middle
+-- is at `body`: a round body of `bodyRadius`. Avatars are hit where their real body parts are instead
+-- (AdaptiveHitboxes).
+function PunchRules.hits(from: Vector3, to: Vector3, body: Vector3, glove: Config.GloveSettings): boolean
 	-- Height: the glove must be between the body's feet and the top of its head.
-	local height = held.Y - body.Y
+	local height = to.Y - body.Y
 	if height < -glove.bodyBelow or height > glove.bodyAbove then
 		return false
 	end
 	-- Seen from above: how close the body comes to the stretch the glove swept.
-	local flatHeld = Vector3.new(held.X, 0, held.Z)
-	local flatBody = Vector3.new(body.X, 0, body.Z)
-	local along = math.clamp((flatBody - flatHeld):Dot(direction), fromExtension, toExtension)
-	local closest = flatHeld + direction * along
-	return (flatBody - closest).Magnitude <= glove.hitRadius + glove.bodyRadius
+	local ground = Vector3.new(1, 0, 1)
+	local closest = PunchRules.distanceToStretch(body * ground, from * ground, to * ground)
+	return closest <= glove.hitRadius + glove.bodyRadius
 end
 
 return PunchRules

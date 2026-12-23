@@ -15,6 +15,8 @@ local GLOVE: Config.GloveSettings = {
 	extendTime = 0.25,
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
+	settleSeconds = 0.35,
+	settleStuds = 5.5,
 	startSlack = 0.1,
 	runSlack = 0.5,
 	missRecovery = 0.2,
@@ -32,6 +34,7 @@ local GLOVE: Config.GloveSettings = {
 	clashHopDistance = 2.5,
 	clashHopHeight = 1.5,
 	clashHopSeconds = 0.35,
+	pressLimit = { burst = 5, perSecond = 5 },
 }
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -114,38 +117,44 @@ end)
 describe("PunchRules.hits", function()
 	local held = PunchRules.heldPosition(Vector3.zero, FORWARD, GLOVE)
 
+	-- Whether a glove going from `reached` to `reaches` studs out touches a target at `target`.
+	local function hits(reached: number, reaches: number, target: Vector3): boolean
+		local from = PunchRules.glovePosition(held, FORWARD, reached)
+		return PunchRules.hits(from, PunchRules.glovePosition(held, FORWARD, reaches), target, GLOVE)
+	end
+
 	it("holds the glove in front of the chest", function()
 		expect(held).toEqual(Vector3.new(0, 0.5, -2))
 	end)
 
 	it("hits a body straight ahead within reach", function()
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 0, -9), GLOVE)).toBe(true)
+		expect(hits(0, 8, Vector3.new(0, 0, -9))).toBe(true)
 	end)
 
 	it("misses a body beyond reach", function()
 		-- The glove reaches 2 + 8 = 10 studs, plus its size and the body's: up to 12.5 studs away.
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 0, -12.4), GLOVE)).toBe(true)
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 0, -12.6), GLOVE)).toBe(false)
+		expect(hits(0, 8, Vector3.new(0, 0, -12.4))).toBe(true)
+		expect(hits(0, 8, Vector3.new(0, 0, -12.6))).toBe(false)
 	end)
 
 	it("misses a body to the side", function()
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(3, 0, -6), GLOVE)).toBe(false)
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(2, 0, -6), GLOVE)).toBe(true)
+		expect(hits(0, 8, Vector3.new(3, 0, -6))).toBe(false)
+		expect(hits(0, 8, Vector3.new(2, 0, -6))).toBe(true)
 	end)
 
 	it("only hits what the glove passed this step", function()
-		expect(PunchRules.hits(held, FORWARD, 0, 2, Vector3.new(0, 0, -9), GLOVE)).toBe(false)
-		expect(PunchRules.hits(held, FORWARD, 4, 8, Vector3.new(0, 0, -9), GLOVE)).toBe(true)
+		expect(hits(0, 2, Vector3.new(0, 0, -9))).toBe(false)
+		expect(hits(4, 8, Vector3.new(0, 0, -9))).toBe(true)
 	end)
 
 	it("misses a body far above or below", function()
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 4, -6), GLOVE)).toBe(false)
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, -3, -6), GLOVE)).toBe(false)
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 2, -6), GLOVE)).toBe(true)
+		expect(hits(0, 8, Vector3.new(0, 4, -6))).toBe(false)
+		expect(hits(0, 8, Vector3.new(0, -3, -6))).toBe(false)
+		expect(hits(0, 8, Vector3.new(0, 2, -6))).toBe(true)
 	end)
 
 	it("misses a body behind the puncher", function()
-		expect(PunchRules.hits(held, FORWARD, 0, 8, Vector3.new(0, 0, 4), GLOVE)).toBe(false)
+		expect(hits(0, 8, Vector3.new(0, 0, 4))).toBe(false)
 	end)
 end)
 

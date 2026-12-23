@@ -51,7 +51,7 @@ start("Match sounds", function()
 	MatchSounds.start(store, role)
 end)
 start("The punch", function()
-	PunchClient.start(PunchSounds.play)
+	PunchClient.start({ onGlove = PunchSounds.play, onStopped = PunchSounds.stop })
 end)
 -- One screen shake for hits and glove clashes, so a small one never cuts a bigger one short. If it cannot start, hits and
 -- clashes still show, without it.

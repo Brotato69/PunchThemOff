@@ -136,7 +136,8 @@ describe("avatars of every size Roblox allows", function()
 			local puncher, humanoid = avatarOf(height, Vector3.zero, FORWARD)
 			local held = heldBy(puncher, humanoid)
 			local target = FORWARD * 8 + Vector3.yAxis * Config.glove.standardMiddle
-			expect(PunchRules.hits(held, FORWARD, 0, Config.glove.reach, target, Config.glove)).toBe(true)
+			local out = PunchRules.glovePosition(held, FORWARD, Config.glove.reach)
+			expect(PunchRules.hits(held, out, target, Config.glove)).toBe(true)
 			puncher:Destroy()
 		end
 	end)

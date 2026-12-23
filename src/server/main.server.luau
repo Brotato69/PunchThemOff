@@ -55,6 +55,7 @@ local MatchService = require(script.Parent.Match.MatchService)
 local PayoutService = require(script.Parent.Match.PayoutService)
 local PunchService = require(script.Parent.Match.PunchService)
 local Punches = require(script.Parent.Match.Punches)
+local Referee = require(script.Parent.Match.Referee)
 local RefereeService = require(script.Parent.Match.RefereeService)
 local ProgressService = require(script.Parent.Progress.ProgressService)
 local CosmeticsService = require(script.Parent.Shop.CosmeticsService)
@@ -156,7 +157,7 @@ local function canPunch(player: Player): boolean
 		and not knockdowns.isDown(character)
 		and not hops.isHopping(character)
 		and character:GetAttribute(Phase.LOCKED_ATTRIBUTE) ~= true
-		and referee.mayPunch(player.UserId)
+		and referee.mayPunch(player)
 end
 
 -- Who may hit whom: anyone may punch the training dummy. Fighters can only be hit by other fighters, during the fight.
@@ -312,7 +313,11 @@ referee = RefereeService.start({
 	end,
 	lockedUntil = punches.lockedUntil,
 	walkSpeed = StarterPlayer.CharacterWalkSpeed,
-	onPutRight = analytics.putRight,
+	onPutRight = function(player: Player, reason: Referee.Reason)
+		-- Whatever punch they had out was thrown from the wrong place.
+		punches.callOff(player)
+		analytics.putRight(player, reason)
+	end,
 })
 
 elimination = Elimination.start({

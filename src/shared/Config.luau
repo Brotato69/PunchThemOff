@@ -50,6 +50,12 @@ export type GloveSettings = {
 	-- How much late a hit may arrive and still count, to make up for lag, in seconds. The server checks the glove
 	-- against where the other players were this long ago, as well as where they are now.
 	lagForgiveness: number,
+	-- The server sees a player's body later than their button: 0.15 to 0.3 seconds, measured in Studio on 23 Dec 2026. So
+	-- someone who punches while running, turning or jumping is still on their way when the press arrives. For this long
+	-- after it, in seconds, the server looks where they came to a stop and which way they face, and sends the glove from
+	-- there (see PunchAim), but never further than this many studs from where it saw them at the press.
+	settleSeconds: number,
+	settleStuds: number,
 	-- How much earlier than the glove is back a new punch may be asked for, in seconds, so a player pressing right
 	-- away is not refused because their message arrived a moment early.
 	startSlack: number,
@@ -93,6 +99,8 @@ export type GloveSettings = {
 	clashHopDistance: number,
 	clashHopHeight: number,
 	clashHopSeconds: number,
+	-- How often a player's screen may say that punch was pressed. A real screen never comes near this.
+	pressLimit: RequestLimit,
 }
 
 export type DamageSettings = {
@@ -558,6 +566,8 @@ local glove: GloveSettings = {
 	extendTime = 0.25,
 	retractTime = 0.25,
 	lagForgiveness = 0.1,
+	settleSeconds = 0.35,
+	settleStuds = 5.5,
 	startSlack = 0.1,
 	runSlack = 0.5,
 	missRecovery = 0.2,
@@ -577,6 +587,7 @@ local glove: GloveSettings = {
 	clashHopDistance = 2.5,
 	clashHopHeight = 1.5,
 	clashHopSeconds = 0.35,
+	pressLimit = { burst = 5, perSecond = 5 },
 }
 
 -- With 33% per punch: the first punch throws about 10 studs, so it feels strong and is dangerous near the edge; the

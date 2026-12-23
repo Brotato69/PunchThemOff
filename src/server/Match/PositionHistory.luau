@@ -1,9 +1,12 @@
 --!strict
 
 -- Remembers where the body parts of every body were over the last moment, so a hit can be checked against where a
--- player was a little while ago (lag forgiveness): what the puncher saw on their screen is slightly behind what the
--- server sees now. A body that was put back by the referee, or moved by the server (onto its start spot, back to the
--- lobby), is forgotten at once, so nobody can be hit where they no longer are.
+-- player was a little while ago: a hit still counts a moment late (lag forgiveness), and a punch thrown while running or
+-- turning is followed again once the server has seen where its player stood (see PunchAim).
+--
+-- A body the referee puts back is forgotten at once, so nobody can be hit where they never should have been. Moving
+-- somewhere else on purpose needs nothing here: a fighter on their start spot cannot be hit for 3 seconds, far longer
+-- than anything is remembered, and a player who goes back to the lobby gets a new body.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
@@ -13,10 +16,11 @@ local PositionHistory = {}
 type Sample = { at: number, snapshot: AdaptiveHitboxes.Snapshot }
 
 export type PositionHistory = {
-	-- Notes where the body parts of `body` are at time `at`.
+	-- Notes where the body parts of `body` are at time `at`. One without body parts is a body nobody can hit then.
 	record: (body: Model, at: number, snapshot: AdaptiveHitboxes.Snapshot) -> (),
-	-- Every snapshot noted for `body` from time `since` on, newest first.
-	since: (body: Model, since: number) -> { AdaptiveHitboxes.Snapshot },
+	-- Where `body` was from time `from` to `to`, newest first. If nothing was noted in that time (the server was busy for
+	-- a moment, or the body was just put back), the nearest note counts: the last one before it, or else the first after.
+	during: (body: Model, from: number, to: number) -> { AdaptiveHitboxes.Snapshot },
 	-- Forgets everything noted for `body`.
 	forget: (body: Model) -> (),
 	-- Forgets everything older than `keepSeconds` before `now`, and bodies that are gone.
@@ -24,7 +28,7 @@ export type PositionHistory = {
 }
 
 -- The most snapshots kept for one body, whatever happens (a server step is about 1/60 of a second).
-local MOST_SAMPLES = 32
+local MOST_SAMPLES = 48
 
 function PositionHistory.new(keepSeconds: number): PositionHistory
 	-- Weak keys, so a removed body is forgotten by itself.
@@ -42,17 +46,25 @@ function PositionHistory.new(keepSeconds: number): PositionHistory
 				table.remove(list, 1)
 			end
 		end,
-		since = function(body: Model, since: number): { AdaptiveHitboxes.Snapshot }
+		during = function(body: Model, from: number, to: number): { AdaptiveHitboxes.Snapshot }
 			local found: { AdaptiveHitboxes.Snapshot } = {}
 			local list = samples[body]
-			if list ~= nil then
-				for index = #list, 1, -1 do
-					local sample = list[index]
-					if sample.at < since then
-						break
+			if list == nil then
+				return found
+			end
+			for index = #list, 1, -1 do
+				local sample = list[index]
+				if sample.at < from then
+					if #found == 0 then
+						table.insert(found, sample.snapshot)
 					end
+					break
+				elseif sample.at <= to then
 					table.insert(found, sample.snapshot)
 				end
+			end
+			if #found == 0 and #list > 0 then
+				table.insert(found, list[1].snapshot)
 			end
 			return found
 		end,

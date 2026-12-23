@@ -6,7 +6,12 @@
 -- A glove on its way out hits the bodies it reaches. When it touches another glove on its way out first, both punches
 -- end in a clash (see the design note of 22 Dec 2026): nobody is hit, both gloves spring back and can hit nothing more,
 -- and every player whose glove was in it hops back (PunchService and ClashHops see to that). Whatever a glove touches
--- first decides: within one step of the server, a body counts first.
+-- first decides: within one slice of time (a step of the server, or part of a long one), a body counts first.
+--
+-- Where a glove goes out from, and which way, is PunchAim's: a punch touches nothing until it is aimed. Someone who
+-- punches while running or turning is seen in the wrong place at first. Once the server has seen where they really
+-- stood, their glove is aimed again: its whole way out is followed anew, slice by slice, against where everyone was at
+-- the time.
 --
 -- Avatars are hit where their real body parts are (AdaptiveHitboxes); Punch Park's targets are round bodies of a fixed
 -- size (PunchRules.hits).
@@ -18,26 +23,35 @@ local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 
 local Punches = {}
 
--- An avatar that can be hit (a player, a test fighter or the training dummy), with its body parts as they were over the
--- lag forgiveness window, newest first (any of those moments counts). One without body parts cannot be hit.
+-- An avatar that can be hit (a player, a test fighter or the training dummy). `during` gives its body parts from one
+-- moment to another, newest first (any of those moments counts). One without body parts cannot be hit.
 export type Avatar = {
 	kind: "Avatar",
 	model: Model,
-	snapshots: { AdaptiveHitboxes.Snapshot },
+	during: (from: number, to: number) -> { AdaptiveHitboxes.Snapshot },
 }
 
--- Something that is no avatar but can be punched (a Punch Park target), and the places its middle was at over the lag
--- forgiveness window (any of them counts).
+-- Something that is no avatar but can be punched (a Punch Park target). `during` gives the places its middle was at from
+-- one moment to another (any of them counts).
 export type Target = {
 	kind: "Target",
 	model: Model,
-	positions: { Vector3 },
+	during: (from: number, to: number) -> { Vector3 },
 }
 
 export type Body = Avatar | Target
 
+-- How a punch goes out: which way, and where the glove is held this many seconds after the punch started (it goes along
+-- with the body that holds it).
+export type Aim = {
+	direction: Vector3,
+	heldAt: (elapsed: number) -> Vector3,
+}
+
 export type Hit = {
 	attacker: number,
+	-- The number the attacker's screen gave this punch.
+	press: number,
 	victim: Model,
 	-- Where the glove touched the victim, and the way the glove was going.
 	position: Vector3,
@@ -46,8 +60,10 @@ export type Hit = {
 
 -- Two or more gloves on their way out touched. Every glove that touched one of them is in it too.
 export type Clash = {
-	-- Everyone whose glove was in it (their ids, smallest first), and each one's body.
+	-- Everyone whose glove was in it (their ids, smallest first), the number each one's screen gave their punch (in the
+	-- same order), and each one's body.
 	attackers: { number },
+	presses: { number },
 	bodies: { [number]: Model },
 	-- Where the gloves met: the middle of all of them.
 	point: Vector3,
@@ -65,23 +81,31 @@ export type Options = {
 }
 
 type Punch = {
-	attacker: number,
 	-- The attacker's own body, which their glove never hits.
 	own: Model,
+	-- The number the attacker's screen gave this punch, to tell it apart from their other ones.
+	press: number,
 	startedAt: number,
-	held: Vector3,
-	direction: Vector3,
-	-- How far out the glove had got at the last step.
-	reached: number,
+	-- How the glove goes out. Nil until that is known: it touches nothing before.
+	aim: Aim?,
+	-- Up to what time the glove has been followed on its way out.
+	followedTo: number,
 	hit: { [Model]: boolean },
 }
 
 export type Punches = {
 	-- Starts a punch for `attacker` if their last one is over (a moment later when it missed). Returns whether it
-	-- started.
-	start: (attacker: number, own: Model, now: number, held: Vector3, direction: Vector3) -> boolean,
+	-- started. Its glove touches nothing until it is aimed. `press`: the number their screen gave it (nil: 0, for a test
+	-- fighter).
+	start: (attacker: number, own: Model, now: number, press: number?) -> boolean,
+	-- `attacker`'s glove goes out this way, from the start of their punch. If it was aimed before, they turn out to have
+	-- punched from another place or another way: the next step follows the whole way out anew, against where everyone was
+	-- at the time. Nobody is hit twice by one punch, and what it hit before stays hit.
+	aim: (attacker: number, aim: Aim) -> (),
 	-- A hit by `attacker`'s current punch counted, so it is no miss.
 	landed: (attacker: number) -> (),
+	-- Whether `attacker`'s current punch has touched anybody yet.
+	hasHit: (attacker: number) -> boolean,
 	-- Whether `attacker` has a punch out right now.
 	isPunching: (attacker: number, now: number) -> boolean,
 	-- Until when `attacker`'s latest punch keeps them in place: out and back, and a moment longer while it has hit
@@ -90,9 +114,10 @@ export type Punches = {
 	lockedUntil: (attacker: number) -> number?,
 	-- Moves every glove on to `now` and returns what they hit since the last step, and the gloves that clashed.
 	step: (now: number, bodies: { Body }) -> ({ Hit }, { Clash }),
-	-- Stops the punch `attacker` has out, if any: it hits nothing more (they were knocked down while throwing it).
-	cancel: (attacker: number) -> (),
-	-- Forgets a player (they left, or their character was removed).
+	-- Stops the punch `attacker` has out, if any: it hits nothing more (they were knocked down while throwing it, or the
+	-- referee put them back). Returns the number of the punch that was stopped.
+	cancel: (attacker: number) -> number?,
+	-- Forgets a player (they left).
 	forget: (attacker: number) -> (),
 }
 
@@ -101,20 +126,36 @@ type GloveSpot = { now: Vector3, from: Vector3 }
 
 type Touch = { a: number, b: number, distance: number }
 
--- Where a glove, moving from `from` to `to` studs out on this punch, first touches `body`. Nil if it does not.
-local function contactOf(punch: Punch, from: number, to: number, body: Body, glove: Config.GloveSettings): Vector3?
+-- Gloves are followed in slices of at most this long, in seconds, so what a glove touches first counts even when the
+-- server takes a long step or follows a glove's whole way out at once.
+local SLICE_SECONDS = 1 / 30
+
+-- Where a glove aimed like this is, `elapsed` seconds after the punch started. It stays all the way out once it is there:
+-- only its way out counts.
+local function gloveAt(aim: Aim, elapsed: number, glove: Config.GloveSettings): Vector3
+	local out = math.clamp(elapsed, 0, glove.extendTime)
+	return PunchRules.glovePosition(aim.heldAt(out), aim.direction, PunchRules.outward(out, glove))
+end
+
+-- Where a glove, moving from `from` to `to`, first touches a body that could be hit where it was from time `since` to
+-- `now`. Nil if it does not.
+local function contactOf(
+	from: Vector3,
+	to: Vector3,
+	direction: Vector3,
+	body: Body,
+	since: number,
+	now: number,
+	glove: Config.GloveSettings
+): Vector3?
 	if body.kind == "Avatar" then
-		return AdaptiveHitboxes.firstContact(
-			PunchRules.glovePosition(punch.held, punch.direction, from),
-			PunchRules.glovePosition(punch.held, punch.direction, to),
-			body.snapshots,
-			glove.hitRadius + glove.bodyContactTolerance
-		)
+		local radius = glove.hitRadius + glove.bodyContactTolerance
+		return AdaptiveHitboxes.firstContact(from, to, body.during(since, now), radius)
 	end
-	for _, position in body.positions do
-		if PunchRules.hits(punch.held, punch.direction, from, to, position, glove) then
+	for _, position in body.during(since, now) do
+		if PunchRules.hits(from, to, position, glove) then
 			-- The side of the target that faced the puncher.
-			return position - punch.direction * glove.bodyRadius
+			return position - direction * glove.bodyRadius
 		end
 	end
 	return nil
@@ -123,6 +164,8 @@ end
 function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 	local mayClash = if options ~= nil then options.mayClash else nil
 	local mayHit = if options ~= nil then options.mayHit else nil
+	-- Every punch whose glove is on its way out, or was a moment ago: another glove that is aimed again may turn out to
+	-- have met it.
 	local active: { [number]: Punch } = {}
 	local lastStart: { [number]: number } = {}
 	-- When each attacker's last punch was due: never sooner than the one before it plus its lock time. A press may come
@@ -143,10 +186,12 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 		return PunchRules.lockTime(not hitLast[attacker], glove)
 	end
 
-	-- Which of these gloves touched: every glove against every other, except those that hit a body this step (a body
-	-- counts first) and those whose owner was hit this step (they go down, and their punch ends).
+	-- Which of these gloves touched: every glove against every other, except those that hit a body in this slice (a body
+	-- counts first), those whose owner was hit in it (they go down, and their punch ends), and two that were both
+	-- followed through this slice before.
 	local function findTouches(
 		spots: { [number]: GloveSpot },
+		followed: { [number]: boolean },
 		hitBody: { [number]: boolean },
 		struck: { [Model]: boolean }
 	): { Touch }
@@ -163,7 +208,7 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 			local a = attackers[first]
 			for second = first + 1, #attackers do
 				local b = attackers[second]
-				if mayClash ~= nil and not mayClash(a, b) then
+				if not (followed[a] or followed[b]) or (mayClash ~= nil and not mayClash(a, b)) then
 					continue
 				end
 				local touching, distance =
@@ -178,7 +223,7 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 
 	-- Groups the gloves that touched into clashes (a glove that touched two others brings both into its clash), and ends
 	-- those punches: they hit nothing more, count as no miss, and keep the player locked until the glove is back and the
-	-- hop has landed.
+	-- hop has landed (both start `now`).
 	local function clash(now: number, spots: { [number]: GloveSpot }, touches: { Touch }): { Clash }
 		local leader: { [number]: number } = {}
 		local function find(attacker: number): number
@@ -214,10 +259,12 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 			local attackers = groups[group]
 			table.sort(attackers)
 			local middle = Vector3.zero
+			local presses: { number } = {}
 			local bodies: { [number]: Model } = {}
 			local inIt: { [number]: boolean } = {}
 			for _, attacker in attackers do
 				middle += spots[attacker].now
+				table.insert(presses, active[attacker].press)
 				bodies[attacker] = active[attacker].own
 				inIt[attacker] = true
 			end
@@ -241,6 +288,7 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 			end
 			table.insert(clashes, {
 				attackers = attackers,
+				presses = presses,
 				bodies = bodies,
 				point = middle / #attackers,
 				partners = partners,
@@ -249,8 +297,78 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 		return clashes
 	end
 
+	-- Follows every glove that is on its way out through one slice of time, from `from` to `to`, and adds what they hit
+	-- and which of them clashed. `order`: who has a punch, in the order they are looked at. `down`: the bodies that were
+	-- hit in an earlier slice of this step, whose own punches have stopped.
+	local function follow(
+		order: { number },
+		from: number,
+		to: number,
+		now: number,
+		bodies: { Body },
+		down: { [Model]: boolean },
+		hits: { Hit },
+		clashes: { Clash }
+	)
+		-- Where each glove is at the end of the slice, which ones were followed through it only now, which of them hit a
+		-- body in it, and whose bodies were hit.
+		local spots: { [number]: GloveSpot } = {}
+		local followed: { [number]: boolean } = {}
+		local hitBody: { [number]: boolean } = {}
+		local struck: { [Model]: boolean } = {}
+		for _, attacker in order do
+			local punch: Punch? = active[attacker]
+			local aim = if punch ~= nil then punch.aim else nil
+			if punch == nil or aim == nil or down[punch.own] then
+				continue
+			end
+			-- A glove only touches anything on its way out.
+			if punch.startedAt >= to or from - punch.startedAt >= glove.extendTime then
+				continue
+			end
+			local elapsed = to - punch.startedAt
+			local reaches = gloveAt(aim, elapsed, glove)
+			spots[attacker] = { now = reaches, from = gloveAt(aim, elapsed - glove.lagForgiveness, glove) }
+			if punch.followedTo >= to then
+				continue
+			end
+			followed[attacker] = true
+			local reached = gloveAt(aim, punch.followedTo - punch.startedAt, glove)
+			for _, body in bodies do
+				if body.model == punch.own or punch.hit[body.model] then
+					continue
+				end
+				if mayHit ~= nil and not mayHit(attacker, body.model) then
+					continue
+				end
+				local since = to - glove.lagForgiveness
+				local contact = contactOf(reached, reaches, aim.direction, body, since, to, glove)
+				if contact == nil then
+					continue
+				end
+				punch.hit[body.model] = true
+				hitBody[attacker] = true
+				struck[body.model] = true
+				table.insert(hits, {
+					attacker = attacker,
+					press = punch.press,
+					victim = body.model,
+					position = contact,
+					direction = aim.direction,
+				})
+			end
+			punch.followedTo = to
+		end
+		for _, found in clash(now, spots, findTouches(spots, followed, hitBody, struck)) do
+			table.insert(clashes, found)
+		end
+		for body in struck do
+			down[body] = true
+		end
+	end
+
 	return {
-		start = function(attacker: number, own: Model, now: number, held: Vector3, direction: Vector3): boolean
+		start = function(attacker: number, own: Model, now: number, press: number?): boolean
 			local last = lastStart[attacker]
 			local lock = if last ~= nil then lockOf(attacker) else 0
 			if not PunchRules.mayStartAfter(if last ~= nil then now - last else nil, lock, glove) then
@@ -265,20 +383,30 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 			hitLast[attacker] = false
 			clashLock[attacker] = nil
 			active[attacker] = {
-				attacker = attacker,
 				own = own,
+				press = press or 0,
 				startedAt = now,
-				held = held,
-				direction = direction,
-				reached = 0,
+				aim = nil,
+				followedTo = now,
 				hit = {},
 			}
 			return true
+		end,
+		aim = function(attacker: number, aim: Aim)
+			local punch: Punch? = active[attacker]
+			if punch ~= nil then
+				punch.aim = aim
+				punch.followedTo = punch.startedAt
+			end
 		end,
 		landed = function(attacker: number)
 			if lastStart[attacker] ~= nil then
 				hitLast[attacker] = true
 			end
+		end,
+		hasHit = function(attacker: number): boolean
+			local punch: Punch? = active[attacker]
+			return punch ~= nil and next(punch.hit) ~= nil
 		end,
 		isPunching = function(attacker: number, now: number): boolean
 			local last = lastStart[attacker]
@@ -293,57 +421,37 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 		end,
 		step = function(now: number, bodies: { Body }): ({ Hit }, { Clash })
 			local hits: { Hit } = {}
-			-- Where each glove is now, which gloves hit a body this step, and whose bodies were hit.
-			local spots: { [number]: GloveSpot } = {}
-			local hitBody: { [number]: boolean } = {}
-			local struck: { [Model]: boolean } = {}
-			local over: { number } = {}
+			local clashes: { Clash } = {}
+			-- From the first moment some glove still has to be followed from, to the moment the last one is all the way out.
+			local order: { number } = {}
+			local from, last = now, -math.huge
 			for attacker, punch in active do
-				local elapsed = now - punch.startedAt
-				local reached = PunchRules.outward(elapsed, glove)
-				for _, body in bodies do
-					if body.model == punch.own or punch.hit[body.model] then
-						continue
-					end
-					if mayHit ~= nil and not mayHit(attacker, body.model) then
-						continue
-					end
-					local contact = contactOf(punch, punch.reached, reached, body, glove)
-					if contact == nil then
-						continue
-					end
-					punch.hit[body.model] = true
-					hitBody[attacker] = true
-					struck[body.model] = true
-					table.insert(hits, {
-						attacker = attacker,
-						victim = body.model,
-						position = contact,
-						direction = punch.direction,
-					})
-				end
-				punch.reached = reached
-				spots[attacker] = {
-					now = PunchRules.glovePosition(punch.held, punch.direction, reached),
-					from = PunchRules.glovePosition(
-						punch.held,
-						punch.direction,
-						PunchRules.outward(elapsed - glove.lagForgiveness, glove)
-					),
-				}
-				-- The glove only hits on its way out; after that, the punch has nothing more to check.
-				if elapsed >= glove.extendTime then
-					table.insert(over, attacker)
+				table.insert(order, attacker)
+				local outAt = punch.startedAt + glove.extendTime
+				if punch.aim ~= nil and punch.followedTo < outAt then
+					from = math.min(from, punch.followedTo)
+					last = math.max(last, outAt)
 				end
 			end
-			local clashes = clash(now, spots, findTouches(spots, hitBody, struck))
-			for _, attacker in over do
-				active[attacker] = nil
+			table.sort(order)
+			local down: { [Model]: boolean } = {}
+			while from < math.min(now, last) do
+				local to = math.min(from + SLICE_SECONDS, now)
+				follow(order, from, to, now, bodies, down, hits, clashes)
+				from = to
+			end
+			-- After this, a punch cannot be aimed again, and no glove can still turn out to have met it.
+			for attacker, punch in active do
+				if now - punch.startedAt >= math.max(glove.extendTime, glove.settleSeconds) then
+					active[attacker] = nil
+				end
 			end
 			return hits, clashes
 		end,
-		cancel = function(attacker: number)
+		cancel = function(attacker: number): number?
+			local punch: Punch? = active[attacker]
 			active[attacker] = nil
+			return if punch ~= nil then punch.press else nil
 		end,
 		forget = function(attacker: number)
 			active[attacker] = nil

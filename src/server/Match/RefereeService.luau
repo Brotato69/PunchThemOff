@@ -35,8 +35,9 @@ export type Options = {
 export type RefereeService = {
 	-- This player's punch just started: where they stand now is where they stay while the glove is out.
 	punched: (player: Player) -> (),
-	-- Whether this player may start a punch now: not just after being put back, nor while dropped from the air.
-	mayPunch: (userId: number) -> boolean,
+	-- Whether this player may start a punch now: not just after being put back, not while dropped from the air, and not
+	-- right after a jump across the platform that the next look will put right.
+	mayPunch: (player: Player) -> boolean,
 	stop: () -> (),
 }
 
@@ -153,8 +154,9 @@ function RefereeService.start(options: Options): RefereeService
 				referee.punched(player.UserId, os.clock(), root.Position)
 			end
 		end,
-		mayPunch = function(userId: number): boolean
-			return referee.mayPunch(userId, os.clock())
+		mayPunch = function(player: Player): boolean
+			local _, root = bodyOf(player)
+			return root ~= nil and referee.mayPunch(player.UserId, os.clock(), root.Position)
 		end,
 		stop = function()
 			task.cancel(loop)

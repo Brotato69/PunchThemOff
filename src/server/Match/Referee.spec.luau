@@ -123,8 +123,8 @@ describe("Referee", function()
 		expect(verdicts[1].reason).toBe("MovedWhilePunching")
 		expect(verdicts[1].position).toEqual(Vector3.zero)
 		-- No new punch for a moment.
-		expect(referee.mayPunch(ME, 1.3)).toBe(false)
-		expect(referee.mayPunch(ME, 1.5)).toBe(true)
+		expect(referee.mayPunch(ME, 1.3, Vector3.zero)).toBe(false)
+		expect(referee.mayPunch(ME, 1.5, Vector3.zero)).toBe(true)
 	end)
 
 	it("puts back a teleport right after the press, and only to where they came from", function()
@@ -201,7 +201,7 @@ describe("Referee", function()
 		end
 		-- Standing again, far from where they were: no teleport.
 		expect(#look(referee, 3.1, standing(Vector3.new(40, 0, 0)))).toBe(0)
-		expect(referee.mayPunch(ME, 3.1)).toBe(true)
+		expect(referee.mayPunch(ME, 3.1, Vector3.new(40, 0, 0))).toBe(true)
 	end)
 
 	it("puts a teleport back at once, and blocks punching for a moment", function()
@@ -211,8 +211,20 @@ describe("Referee", function()
 		expect(#verdicts).toBe(1)
 		expect(verdicts[1].reason).toBe("Teleported")
 		expect(verdicts[1].position).toEqual(Vector3.zero)
-		expect(referee.mayPunch(ME, 0.5)).toBe(false)
-		expect(referee.mayPunch(ME, 1.2)).toBe(true)
+		expect(referee.mayPunch(ME, 0.5, Vector3.zero)).toBe(false)
+		expect(referee.mayPunch(ME, 1.2, Vector3.zero)).toBe(true)
+	end)
+
+	it("lets nobody punch right after a teleport, even before the next look puts them back", function()
+		local referee = Referee.new(SETTINGS, WALK)
+		look(referee, 0, standing(Vector3.zero))
+		expect(referee.mayPunch(ME, 0.05, Vector3.new(30, 0, 0))).toBe(false)
+		-- As far as anyone may be seen to move in a moment (a bad connection) is fine.
+		expect(referee.mayPunch(ME, 0.05, Vector3.new(19, 0, 0))).toBe(true)
+		-- Asking changes nothing about what the next look sees.
+		expect(#look(referee, 0.1, standing(Vector3.new(1.6, 0, 0)))).toBe(0)
+		-- Somebody nobody judges (in the lobby) may punch from anywhere.
+		expect(referee.mayPunch(2, 0.1, Vector3.new(500, 0, 0))).toBe(true)
 	end)
 
 	it("puts back a teleport that the server sees smoothed out over a few frames", function()
@@ -264,7 +276,7 @@ describe("Referee", function()
 		expect(held).never.toBeNil()
 		expect((held :: Referee.Verdict).action).toBe("Hold")
 		expect(referee.isHolding(ME)).toBe(true)
-		expect(referee.mayPunch(ME, 2.6)).toBe(false)
+		expect(referee.mayPunch(ME, 2.6, Vector3.new(40, 0, 0))).toBe(false)
 
 		-- The server drops them onto a tile.
 		local verdicts = look(referee, 2.7, standing(Vector3.new(40, -5, 0)))
