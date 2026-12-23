@@ -80,7 +80,7 @@ A punch is one button press: a spring with a boxing glove shoots out in a straig
 
 ### Who decides a hit
 
-The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. When two players punch each other at the same moment and their gloves meet, the punches end in a glove clash (below); gloves that miss each other still hit both bodies. Punches at the same moment are tested with simulated lag.
+The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. The server sees a moving player a moment late, so it works out by itself where a player really stood and which way they faced when they pressed; their computer only says that punch was pressed (23 December 2026). A punch the server refuses or ends springs back at once, and its player can move again. When two players punch each other at the same moment and their gloves meet, the punches end in a glove clash (below); gloves that miss each other still hit both bodies. Punches at the same moment are tested with simulated lag.
 
 All timing and reach numbers live in the config file so they can be tuned while playing.
 
@@ -118,7 +118,7 @@ Bombastic already contains a damage percentage and a server-side ragdoll throw t
 The arena is one octagonal platform floating in water, about 65 studs across. It is built from 3 concentric octagon rings of tiles, in the same spirit as Bombastic's hex arena, so the agent can reuse its way of building and removing tiles.
 
 - **Start spots.** There are 8 spots evenly spaced on the outer rim, one per side, each facing the centre. With fewer than 8 players the spots are spread as far apart as possible; with 2 players they stand opposite each other.
-- **Water.** Water surrounds the platform. Touching it eliminates the player.
+- **Water.** Water surrounds the platform. Touching it eliminates the player. Nobody can hang on the edge or climb back up; only a player who is barely over it can still step back (23 December 2026).
 - **Camera.** Roblox's normal camera is used, so the arena needs no fixed viewpoint.
 - **Falling tiles.** Tiles fall away while the match runs, so the platform shrinks and every fight ends. The arena is modular, with tiles that can be removed one by one from a simple schedule in the config file.
 - **Sections, not whole rings.** Tiles fall in small sections of neighbouring tiles, never a whole ring at once. Players can use a collapsing section: corner an opponent on it, or push them toward it.

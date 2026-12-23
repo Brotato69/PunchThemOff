@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local Config = require(script.Parent.Parent.Config)
+local Climbing = require(script.Parent.Climbing)
 local Ragdoll = require(script.Parent.Ragdoll)
 
 local afterEach = JestGlobals.afterEach
@@ -207,6 +208,14 @@ describe("Ragdoll", function()
 		Ragdoll.standUp(character, settings)
 		expect(humanoid:GetStateEnabled(Enum.HumanoidStateType.Running)).toBe(true)
 		expect(humanoid:GetStateEnabled(Enum.HumanoidStateType.Landed)).toBe(true)
+	end)
+
+	it("does not let a character that may not climb do so after a knock-down", function()
+		Climbing.switchOff(humanoid)
+		Ragdoll.knock(character, Vector3.zero, settings)
+		Ragdoll.standUp(character, settings)
+		expect(humanoid:GetStateEnabled(Enum.HumanoidStateType.Climbing)).toBe(false)
+		expect(humanoid:GetStateEnabled(Enum.HumanoidStateType.Running)).toBe(true)
 	end)
 
 	it("lets a limp character still die, so landing in the water puts it out", function()

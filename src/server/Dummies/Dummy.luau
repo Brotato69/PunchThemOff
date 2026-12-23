@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
+local Climbing = require(ReplicatedStorage.Shared.Character.Climbing)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local WaterRules = require(ReplicatedStorage.Shared.Game.WaterRules)
 
@@ -49,6 +50,7 @@ function Dummy.build(options: Options): Model
 	humanoid.DisplayName = look.displayName
 	humanoid.WalkSpeed = 0
 	humanoid.JumpHeight = 0
+	Climbing.switchOff(humanoid)
 	dummy:PivotTo(options.place(AvatarGeometry.hipHeight(humanoid), root.Size.Y))
 	dummy:SetAttribute(Damages.BODY_ID_ATTRIBUTE, options.bodyId)
 	CollectionService:AddTag(dummy, Damages.PUNCHABLE_TAG)

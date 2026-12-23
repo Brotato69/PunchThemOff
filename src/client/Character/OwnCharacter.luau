@@ -1,21 +1,24 @@
 --!strict
 
--- Keeps the player's own character from falling over stiffly right after it stood up from a knock-down.
+-- Sets what the player's own character does by itself. The server sets the same on its copy of the character, but Roblox
+-- does not pass that on, and the computer that moves a character is the one that decides.
 --
--- The server does the standing up and switches the "fall over" state off on its copy of the character. That switch is not
--- passed on to the player's computer, and once the server gives the character back it is this computer that decides how
--- the character reacts to landing. So the server marks the character while it is standing up and settling (see
--- `Ragdoll.RECOVERING_ATTRIBUTE`), and this keeps the state switched off here for as long as the mark is there.
+-- 1. It never climbs (see Climbing).
+-- 2. It does not fall over stiffly right after it stood up from a knock-down. The server does the standing up, and once
+--    it gives the character back it is this computer that decides how the character reacts to landing. So the server
+--    marks the character while it is standing up and settling (see `Ragdoll.RECOVERING_ATTRIBUTE`), and falling over
+--    stays switched off here for as long as the mark is there.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Climbing = require(ReplicatedStorage.Shared.Character.Climbing)
 local Ragdoll = require(ReplicatedStorage.Shared.Character.Ragdoll)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 
-local StandUpGuard = {}
+local OwnCharacter = {}
 
 -- Starts watching. Returns a function that stops it.
-function StandUpGuard.start(): () -> ()
+function OwnCharacter.start(): () -> ()
 	local trove = Trove.new()
 	local player = Players.LocalPlayer
 
@@ -24,6 +27,7 @@ function StandUpGuard.start(): () -> ()
 		if humanoid == nil or not humanoid:IsA("Humanoid") then
 			return
 		end
+		Climbing.switchOff(humanoid)
 
 		local watching = Trove.new()
 		trove:Add(watching)
@@ -49,4 +53,4 @@ function StandUpGuard.start(): () -> ()
 	end
 end
 
-return StandUpGuard
+return OwnCharacter

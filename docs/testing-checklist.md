@@ -9,7 +9,7 @@ cannot run these. Tick each box, and note anything odd (with the device and roug
 
 These passed on 22 and 23 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 531 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 616 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -19,6 +19,9 @@ These passed on 22 and 23 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
   (see "Glove clashes" below).
 - Studio playtests of hits on real bodies (23 Dec): fighters of 0.7, 1 and 1.85 times the standard size all hit each
   other, one hit per punch, and Punch Park works with a small and a very tall avatar (see "Hits on the real body").
+- About 350 of the player's own punches in Studio (23 Dec), comparing the glove on the screen with what the server
+  counted: running, turning, jumping and standing, without lag and with Studio's 4G and 3G simulation (see "Punches on
+  the run").
 
 What the agent cannot check: more than one real player, phones, controllers, lag over the internet, saving to Roblox,
 real Robux purchases and the analytics dashboard.
@@ -111,6 +114,21 @@ holds its glove a bit lower than its chest, so it cannot punch over small player
       a little; if they hit without touching, lower it.
 - [ ] Hats, hair, wings and big accessories never take a hit.
 - [ ] The glove looks good in front of each avatar, also while walking and jumping.
+
+## Punches on the run (new on 23 Dec)
+
+The server sees a moving player a moment late. Because of that, most punches thrown while running, or right after a
+turn, did not count although they touched on the player's own screen, and some punches in a jump hit without touching.
+The server now works out where the player really stood and faced. In the agent's test every punch that clearly touched
+counted (72 of 72, and 53 of 53 on a 4G line), and none that clearly missed did.
+
+- [ ] With a friend: run at each other, turn, jump and punch. What touches on your own screen counts, and what misses
+      does not.
+- [ ] Known limits, only worth a note if they spoil a fight: right after a quick turn the hit shows about 0.2 seconds
+      late (0.3 on 4G), so a player who stood still can be first; and on a very bad line (ping 400 ms) a punch in a
+      running jump can still be judged wrong.
+- [ ] Going over the edge is out: nobody can hang on the side of a tile or climb back up any more. Only a player who
+      is barely over the edge can still step back.
 
 ## Glove clashes (new on 22 Dec)
 

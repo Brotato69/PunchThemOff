@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Climbing = require(ReplicatedStorage.Shared.Character.Climbing)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 
@@ -80,6 +81,7 @@ function Spawner.start(options: Options): Spawner
 		if humanoid == nil or not humanoid:IsA("Humanoid") then
 			return
 		end
+		Climbing.switchOff(humanoid)
 		humanoid.Died:Connect(function()
 			task.delay(options.respawnSeconds, function()
 				-- Only if nothing gave them a new character meanwhile, and they are not watching the running match.

@@ -30,7 +30,7 @@ local standing: { [Model]: {} } = setmetatable({}, { __mode = "k" }) :: any
 local Ragdoll = {}
 
 -- Set on a character from the moment it starts to stand up until it has settled. The player's own computer reads it,
--- and keeps its character from falling over stiffly for as long as it is set (see the client's StandUpGuard).
+-- and keeps its character from falling over stiffly for as long as it is set (see the client's OwnCharacter).
 Ragdoll.RECOVERING_ATTRIBUTE = "RagdollRecovering"
 
 local function partsOf(character: Model): { BasePart }
