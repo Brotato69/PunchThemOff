@@ -36,15 +36,10 @@ end
 describe("Offers", function()
 	it("sells the design's offers: four coin bundles, a 2x boost of an hour and three exclusives", function()
 		local coins = {}
-		local bestSellers = {}
 		for _, bundle in Config.robux.coinBundles do
 			table.insert(coins, bundle.coins)
-			if bundle.bestSeller then
-				table.insert(bestSellers, bundle.coins)
-			end
 		end
 		expect(coins).toEqual({ 1000, 3000, 8000, 20000 })
-		expect(bestSellers).toEqual({ 8000 })
 		expect(Config.robux.boost.factor).toBe(2)
 		expect(Config.robux.boost.seconds).toBe(3600)
 

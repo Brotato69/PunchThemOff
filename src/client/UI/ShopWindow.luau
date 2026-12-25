@@ -1,50 +1,55 @@
 --!strict
 
--- The shop (stage 8): every cosmetic sold for coins, a tab per category, and first the "This week" tab with this week's
--- picks (the same three in every server all week, new ones on Monday at 00:00 UTC, with no countdown). A card shows
--- the item's picture, rarity and name, and a green Buy button with its price (grey while the player is short of coins);
--- what they own says Equip or Equipped. Buying an Epic or Legendary item asks "Sure?" first, and a player who is short
--- of coins is told so at once, without asking the server (as in Bombastic). A tab with something the player can afford
--- has a dot, like the Shop button. The last tab sells coins, the coin boost and the exclusives for Robux (stage 10, see
--- RobuxPage); the "+" on the coin counter opens it.
+-- The shop (stage 8, and the owner's Glove Bay design of 24 Dec 2026): every cosmetic sold for coins, a tab per
+-- category, and first the "This week" tab with this week's picks (the same three in every server all week, new ones on
+-- Monday at 00:00 UTC, with no countdown). The last tab sells coins, the coin boost and the exclusives for Robux
+-- (stage 10); the "+" on the coins opens it.
+--
+-- A card shows the item's picture, name and rarity, and a button: green with the price, grey while the player is short of
+-- coins, Equip for what they own and Equipped for what they wear. Pressing the card itself chooses the item: a moving
+-- preview of it stands beside the cards, or opens over them where there is no room. Buying an Epic or Legendary item asks
+-- first, and says how many coins it would leave.
 --
 -- The server decides every purchase (see CosmeticsService, Receipts and GamePasses) and puts a bought item on at once;
--- the window only asks and shows the answer. The shop closes when the player's match starts.
+-- the window only asks and shows the answer (see ShopDesk). A page is made when its tab opens and thrown away when it
+-- closes, so nothing of the shop is kept or moves while it is shut. The shop closes when the player's match starts.
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TextService = game:GetService("TextService")
-local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
 
-local Calendar = require(ReplicatedStorage.Shared.Game.Calendar)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
-local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
+local ShopDesk = require(ReplicatedStorage.Shared.Game.ShopDesk)
+local ShopLayout = require(ReplicatedStorage.Shared.Game.ShopLayout)
 local ShopText = require(ReplicatedStorage.Shared.Game.ShopText)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
-local ItemArt = require(script.Parent.ItemArt)
-local ItemCard = require(script.Parent.ItemCard)
 local MenuWindow = require(script.Parent.MenuWindow)
-local RobuxPage = require(script.Parent.RobuxPage)
-local Style = require(script.Parent.Style)
+local BuyQuestion = require(script.Parent.Shop.BuyQuestion)
+local CategoryPage = require(script.Parent.Shop.CategoryPage)
+local ItemPanel = require(script.Parent.Shop.ItemPanel)
+local OfferModels = require(script.Parent.Shop.OfferModels)
+local Overlay = require(script.Parent.Shop.Overlay)
+local RobuxPage = require(script.Parent.Shop.RobuxPage)
+local ShopContext = require(script.Parent.Shop.ShopContext)
+local ShopNav = require(script.Parent.Shop.ShopNav)
+local ShopStyle = require(script.Parent.Shop.ShopStyle)
+local WeekPage = require(script.Parent.Shop.WeekPage)
 
 local create = Vide.create
-local source = Vide.source
 local derive = Vide.derive
 
--- The window's largest size, the height of the tabs and of the names on them, in pixels. A tab's name sits in a box
--- only as tall as the letters should be, so every name comes out the same size wherever it fits. (A size limit would
--- not do: UITextSizeConstraint counts screen pixels, so the names would not grow and shrink with the rest of the HUD.)
-local LARGEST = Vector2.new(780, 560)
-local TAB_HEIGHT = 40
-local TAB_TEXT = 20
-local TAB_GAP = 8
--- Room a tab needs besides its name (the button's padding and a little air), in pixels. Each tab is as wide as its
--- name needs, in proportion, so long names do not come out smaller than short ones.
-local TAB_ROOM = 28
-local GAP = 10
-local CARD_GAP = 10
+-- The window pops in: it starts this much smaller and grows to its size.
+local POP_SCALE = 0.85
+-- The small window with the chosen item, where there is no room for it beside the cards: its largest size.
+local ITEM_WINDOW = Vector2.new(590, 320)
+-- The room the title bar keeps free for the palm island at its left and for the coins and the cross at its right, where
+-- the tabs stand in a column; and the size of the shop's name there, between two waves, in pixels.
+local TITLE_LEFT, TITLE_RIGHT = 104, 300
+local TITLE = Vector2.new(334, 46)
+local TITLE_WAVE = 66
 
 local ShopWindow = {}
 
@@ -55,400 +60,486 @@ ShopWindow.ROBUX = "Robux"
 export type Props = {
 	profile: () -> PlayerProfile.View?,
 	visible: () -> boolean,
-	-- The tab that shows: PICKS, ROBUX or a category. The Locker can open the shop on a category's tab.
+	-- The tab that shows: PICKS, ROBUX or a category; and the item the player is looking at ("" for none). The Locker can
+	-- open the shop on an item's tab with the item chosen.
 	tab: Vide.Source<string>,
-	-- The size of the screen in the HUD's units (see UiScale.window).
+	chosen: Vide.Source<string>,
+	-- The size of the screen in the HUD's units (see ShopLayout).
 	area: () -> Vector2,
 	onClose: () -> (),
 }
 
--- The category a tab shows, or nil for the "This week" tab.
-local function categoryOf(tab: string): Catalogue.Category?
-	for _, category: Catalogue.Category in Catalogue.CATEGORIES do
-		if category == tab then
-			return category
-		end
+-- The title bar: a palm island, the shop's name between two waves, the player's coins with a "+", and the cross. On a
+-- phone the name makes room for the message while one shows (`talking`).
+local function header(
+	props: Props,
+	layout: () -> ShopLayout.Layout,
+	coins: () -> number,
+	talking: () -> boolean
+): Instance
+	local function big(large: number, small: number): number
+		return if layout().column then large else small
 	end
-	return nil
+	local function named(): boolean
+		return layout().column or not talking()
+	end
+	return create("Frame")({
+		Name = "Header",
+		Size = function(): UDim2
+			return UDim2.new(1, 0, 0, layout().header)
+		end,
+		BackgroundColor3 = ShopStyle.NAVY,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+		ShopStyle.corner(ShopStyle.WINDOW_ROUND),
+		-- (The bar is round at its top corners only.)
+		create("Frame")({
+			Name = "Square",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, ShopStyle.WINDOW_ROUND),
+			BackgroundColor3 = ShopStyle.NAVY,
+			BorderSizePixel = 0,
+		}),
+		create("Frame")({
+			Name = "Island",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 16, 0.5, 0),
+			Size = function(): UDim2
+				local size = big(74, 54)
+				return UDim2.fromOffset(size, size)
+			end,
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Visible = named,
+			OfferModels.island(),
+		}),
+		create("Frame")({
+			Name = "Title",
+			Position = function(): UDim2
+				return UDim2.fromOffset(big(TITLE_LEFT, 80), 0)
+			end,
+			Size = function(): UDim2
+				return UDim2.new(1, -(big(TITLE_LEFT, 80) + big(TITLE_RIGHT, 262)), 1, 0)
+			end,
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Visible = named,
+			create("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = function(): Enum.HorizontalAlignment
+					return if layout().column then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Left
+				end,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 16),
+			}),
+			ShopStyle.wave(2, 16, 5, ShopStyle.TURQUOISE, {
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(TITLE_WAVE, 16),
+				Visible = function(): boolean
+					return layout().column
+				end,
+			}),
+			ShopStyle.text({
+				Name = "Words",
+				LayoutOrder = 2,
+				Size = function(): UDim2
+					local now = layout()
+					if not now.column then
+						return UDim2.new(1, 0, 0, 34)
+					end
+					local room = now.size.X - TITLE_LEFT - TITLE_RIGHT - 2 * (TITLE_WAVE + 16)
+					return UDim2.fromOffset(math.min(TITLE.X, room), TITLE.Y)
+				end,
+				TextXAlignment = function(): Enum.TextXAlignment
+					return if layout().column then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+				end,
+				TextColor3 = ShopStyle.WHITE,
+				Headline = true,
+				Text = "Glove Bay Shop",
+			}),
+			ShopStyle.wave(2, 16, 5, ShopStyle.TURQUOISE, {
+				LayoutOrder = 3,
+				Size = UDim2.fromOffset(TITLE_WAVE, 16),
+				Visible = function(): boolean
+					return layout().column
+				end,
+			}),
+		}),
+		create("Frame")({
+			Name = "Coins",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = function(): UDim2
+				return UDim2.new(1, -big(94, 78), 0.5, 0)
+			end,
+			Size = function(): UDim2
+				return UDim2.fromOffset(big(196, 176), big(46, 42))
+			end,
+			BackgroundColor3 = ShopStyle.INK,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
+			ShopStyle.edge(ShopStyle.GOLD, 2.5),
+			ShopStyle.coin(30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) }),
+			ShopStyle.text({
+				Name = "Amount",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 46, 0.5, 0),
+				Size = UDim2.new(1, -96, 0, 26),
+				TextColor3 = ShopStyle.WHITE,
+				Text = function(): string
+					return HudText.number(coins())
+				end,
+			}),
+			ShopStyle.button({
+				Name = "GetCoins",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -5, 0.5, 0),
+				Size = UDim2.new(0, 40, 1, -8),
+				Color = ShopStyle.GREEN,
+				Radius = 13,
+				Activated = function()
+					props.chosen("")
+					props.tab(ShopWindow.ROBUX)
+				end,
+				ShopStyle.sign("Plus", 20, 6),
+			}),
+		}),
+		create("Frame")({
+			Name = "Line",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -80, 0.5, 0),
+			Size = UDim2.new(0, 2, 0.6, 0),
+			BackgroundColor3 = ShopStyle.WHITE,
+			BackgroundTransparency = 0.5,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			Visible = function(): boolean
+				return layout().column
+			end,
+		}),
+		ShopStyle.button({
+			Name = "Close",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = function(): UDim2
+				return UDim2.new(1, -big(14, 10), 0.5, 0)
+			end,
+			Size = function(): UDim2
+				return UDim2.fromOffset(big(54, 56), big(54, 48))
+			end,
+			Color = ShopStyle.RED,
+			ZIndex = 2,
+			Activated = props.onClose,
+			ShopStyle.sign("Cross", 28, 8),
+		}),
+	})
 end
 
 function ShopWindow.new(props: Props): Instance
 	local message, say = MenuWindow.messages()
-	-- The expensive item the "Sure?" question asks about, while it shows.
-	local asking = source(nil :: Catalogue.Item?)
-	local busy = false
+	local layout = derive(function(): ShopLayout.Layout
+		return ShopLayout.of(props.area())
+	end)
+	local desk = ShopDesk.new({
+		source = Vide.source,
+		profile = props.profile,
+		buy = ShopActions.buy,
+		equip = ShopActions.equip,
+		say = say,
+	})
+
+	-- What the player wears in each slot, for the previews (they are only made again when this changes).
+	local wearing: { [string]: () -> string } = {}
+	for _, category: Catalogue.Category in Catalogue.CATEGORIES do
+		wearing[category] = derive(function(): string
+			local view = props.profile()
+			return if view ~= nil
+				then view.locker.equipped[category] or Catalogue.default(category)
+				else Catalogue.default(category)
+		end)
+	end
+
+	local shop: ShopContext.Shop = {
+		desk = desk,
+		layout = layout,
+		chosen = props.chosen,
+		worn = function(category: Catalogue.Category): string
+			return wearing[category]()
+		end,
+		previewing = function(): boolean
+			return desk.asking() == nil
+		end,
+		boostEndsAt = derive(function(): number
+			local view = props.profile()
+			return if view ~= nil then view.boostEndsAt else 0
+		end),
+		say = say,
+	}
 
 	-- "This week", then a tab for each category with something for sale (titles never are), and the Robux tab.
-	local tabs: { string } = { ShopWindow.PICKS }
+	local pages: { [string]: () -> Instance } = {
+		[ShopWindow.PICKS] = function(): Instance
+			return WeekPage(shop)
+		end,
+		[ShopWindow.ROBUX] = function(): Instance
+			return RobuxPage(shop)
+		end,
+	}
+	local function noDot(): boolean
+		return false
+	end
+	local tabs: { ShopNav.Tab } = { { id = ShopWindow.PICKS, name = "This week", dot = noDot } }
 	for _, category: Catalogue.Category in Catalogue.CATEGORIES do
-		if #Catalogue.forSale(category) > 0 then
-			table.insert(tabs, category)
+		if #Catalogue.forSale(category) == 0 then
+			continue
 		end
-	end
-	table.insert(tabs, ShopWindow.ROBUX)
-
-	local function coins(): number
-		local view = props.profile()
-		return if view ~= nil then view.coins else 0
-	end
-
-	local function buy(item: Catalogue.Item)
-		local view = props.profile()
-		local price = Catalogue.price(item)
-		if view == nil or price == nil or busy then
-			return
+		pages[category] = function(): Instance
+			return CategoryPage(shop, category)
 		end
-		if view.coins < price then
-			say(ShopText.afterBuy("TooPoor"))
-			return
-		end
-		if Cosmetics.needsConfirm(price) and asking() ~= item then
-			asking(item)
-			return
-		end
-		asking(nil)
-		busy = true
-		task.spawn(function()
-			local answer = ShopActions.buy(item.id)
-			busy = false
-			say(ShopText.afterBuy(answer))
-		end)
-	end
-
-	local function equip(item: Catalogue.Item)
-		if busy then
-			return
-		end
-		busy = true
-		task.spawn(function()
-			local answer = ShopActions.equip(item.category, item.id)
-			busy = false
-			local words = ShopText.afterEquip(answer)
-			if words ~= "" then
-				say(words)
-			end
-		end)
-	end
-
-	local function card(id: string, index: () -> number): Instance
-		local item = Catalogue.item(id) :: Catalogue.Item
-		local price = Catalogue.price(item) or 0
-		-- "Buy", "Equip" or "Equipped".
-		local state = derive(function(): string
-			local view = props.profile()
-			if view == nil or not Cosmetics.owns(view.locker, id) then
-				return "Buy"
-			end
-			return if view.locker.equipped[item.category] == id then "Equipped" else "Equip"
-		end)
-		return ItemCard.new({
-			item = item,
-			layoutOrder = index,
-			footer = Style.button({
-				Name = "Action",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = function(): Color3
-					local now = state()
-					if now == "Buy" then
-						return if coins() >= price then Style.GREEN else Style.GREY
-					end
-					return if now == "Equip" then Style.BLUE else Style.GOLD
-				end,
-				Text = function(): string
-					local now = state()
-					return if now == "Buy" then "" else now
-				end,
-				Activated = function()
-					local now = state()
-					if now == "Buy" then
-						buy(item)
-					elseif now == "Equip" then
-						equip(item)
-					end
-				end,
-				-- The price, while it can be bought.
-				create("Frame")({
-					Name = "Price",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					Visible = function(): boolean
-						return state() == "Buy"
-					end,
-					Style.coin(20, {
-						Name = "Coin",
-						AnchorPoint = Vector2.new(0, 0.5),
-						Position = UDim2.fromScale(0, 0.5),
-					}),
-					Style.text({
-						Name = "Amount",
-						Position = UDim2.fromOffset(24, 0),
-						Size = UDim2.new(1, -24, 1, 0),
-						StrokeThickness = 1.5,
-						Text = HudText.number(price),
-					}),
-				}),
-			}),
+		table.insert(tabs, {
+			id = category :: string,
+			name = ShopText.categoryName(category),
+			dot = function(): boolean
+				local view = props.profile()
+				return view ~= nil and Cosmetics.canAffordSomething(view, category)
+			end,
 		})
 	end
+	table.insert(tabs, { id = ShopWindow.ROBUX, name = "Robux", dot = noDot })
 
-	-- The cards of the open tab: this week's picks (worked out again each time the shop opens), or what is for sale in
-	-- the tab's category.
-	local cards = derive(function(): { string }
-		local tab = props.tab()
-		local category: Catalogue.Category? = categoryOf(tab)
-		local list: { string } = {}
-		if tab == ShopWindow.ROBUX then
-			return list
-		elseif category == nil then
-			props.visible()
-			local week = Calendar.weekOf(Workspace:GetServerTimeNow())
-			for _, item in Cosmetics.featured(week, Config.shop.featuredCount) do
-				table.insert(list, item.id)
-			end
-		else
-			for _, item in Catalogue.forSale(category) do
-				table.insert(list, item.id)
-			end
-		end
-		return list
+	-- The page that is open (none while the shop is shut, so it is thrown away).
+	local page = derive(function(): string
+		return if props.visible() then props.tab() else ""
 	end)
-
-	-- Each tab's name, and its share of the row: as much as its name needs.
-	local names: { string } = {}
-	local shares: { number } = {}
-	local allShares = 0
-	for index, tab in tabs do
-		local category: Catalogue.Category? = categoryOf(tab)
-		local name = if category ~= nil
-			then ShopText.categoryName(category)
-			elseif tab == ShopWindow.ROBUX then "Robux"
-			else "This week"
-		names[index] = name
-		local width = TextService:GetTextSize(name, TAB_TEXT, Enum.Font.FredokaOne, Vector2.new(1000, 100)).X
-		shares[index] = width + TAB_ROOM
-		allShares += shares[index]
-	end
-
-	local tabButtons: { Instance } = {}
-	for order, tab in tabs do
-		local category: Catalogue.Category? = categoryOf(tab)
-		local share = shares[order] / allShares
-		table.insert(
-			tabButtons,
-			Style.button({
-				Name = tab,
-				LayoutOrder = order,
-				Size = UDim2.new(share, -TAB_GAP * (#tabs - 1) * share, 1, 0),
-				BackgroundColor3 = function(): Color3
-					if props.tab() ~= tab then
-						return Style.GREY
-					elseif tab == ShopWindow.ROBUX then
-						return Style.GREEN
-					end
-					return if category == nil then Style.GOLD else Style.ORANGE
-				end,
-				Text = "",
-				Activated = function()
-					props.tab(tab)
-				end,
-				Style.text({
-					Name = "Label",
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.new(1, 0, 0, TAB_TEXT),
-					Text = names[order],
-				}),
-				Style.dot({
-					Visible = function(): boolean
-						local view = props.profile()
-						return category ~= nil and view ~= nil and Cosmetics.canAffordSomething(view, category)
-					end,
-				}),
-			})
-		)
-	end
-
-	-- The "Sure?" question, over the whole window.
-	local question = create("TextButton")({
-		Name = "Question",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Style.OUTLINE,
-		BackgroundTransparency = 0.35,
-		AutoButtonColor = false,
-		Text = "",
-		ZIndex = 10,
-		Visible = function(): boolean
-			return asking() ~= nil
-		end,
-		-- Pressing next to the question cancels it.
-		Activated = function()
-			asking(nil)
-		end,
-		Style.corner(18),
-		Style.panel({
-			Name = "Box",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(420, 200),
-			Radius = 16,
-			EdgeThickness = 4,
-			-- An invisible button under the box's own buttons takes a press on the box, which would otherwise go through
-			-- to the cancelling button behind (in Roblox only a button stops a press), so only a press next to it cancels.
-			create("TextButton")({
-				Name = "Catcher",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				AutoButtonColor = false,
-				Text = "",
-				ZIndex = 0,
-			}),
-			create("Frame")({
-				Name = "Picture",
-				Position = UDim2.fromOffset(18, 22),
-				Size = UDim2.fromOffset(84, 84),
-				BackgroundTransparency = 1,
-				ItemArt.live(function(): string
-					local item = asking()
-					return if item ~= nil then item.id else ""
-				end, 84),
-			}),
-			Style.text({
-				Name = "Words",
-				Position = UDim2.fromOffset(116, 20),
-				Size = UDim2.new(1, -134, 0, 90),
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = function(): string
-					local item = asking()
-					local price = if item ~= nil then Catalogue.price(item) else nil
-					return if item ~= nil and price ~= nil then ShopText.buyQuestion(item, price) else ""
-				end,
-			}),
-			Style.button({
-				Name = "Yes",
-				AnchorPoint = Vector2.new(1, 1),
-				Position = UDim2.new(0.5, -8, 1, -18),
-				Size = UDim2.fromOffset(150, 46),
-				BackgroundColor3 = Style.GREEN,
-				Text = "Buy",
-				Activated = function()
-					local item = asking()
-					if item ~= nil then
-						buy(item)
-					end
-				end,
-			}),
-			Style.button({
-				Name = "No",
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0.5, 8, 1, -18),
-				Size = UDim2.fromOffset(150, 46),
-				BackgroundColor3 = Style.RED,
-				Text = "Cancel",
-				Activated = function()
-					asking(nil)
-				end,
-			}),
-		}),
-	})
-	-- A question left open is forgotten when the shop closes.
+	-- The chosen item, where it opens over the cards: on a tab with items of every kind, and on a category's tab without
+	-- room for the panel beside them.
+	local over = derive(function(): Catalogue.Item?
+		local open = page()
+		local item = Catalogue.item(props.chosen())
+		if item == nil or open == "" then
+			return nil
+		elseif open == ShopWindow.PICKS or open == ShopWindow.ROBUX then
+			return item
+		end
+		return if open == item.category and layout().panel == 0 then item else nil
+	end)
+	-- What the player was looking at, and a question left open, are forgotten when the shop closes.
 	Vide.effect(function()
 		if not props.visible() then
-			asking(nil)
+			props.chosen("")
+			desk.close()
 		end
 	end)
 
-	return MenuWindow.new({
-		name = "ShopWindow",
-		title = "Shop",
-		visible = props.visible,
-		area = props.area,
-		largest = LARGEST,
-		onClose = props.onClose,
-		message = message,
-		extras = {
-			-- The player's coins, in the title's row, with a "+" that opens the Robux tab.
-			Style.panel({
-				Name = "Coins",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -72, 0, 12),
-				Size = UDim2.fromOffset(184, 38),
-				Radius = 19,
-				Style.coin(26, {
-					Name = "Coin",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 7, 0.5, 0),
-				}),
-				Style.text({
-					Name = "Amount",
-					Position = UDim2.fromOffset(40, 5),
-					Size = UDim2.new(1, -82, 1, -10),
-					TextXAlignment = Enum.TextXAlignment.Left,
-					Comic = true,
-					Text = function(): string
-						return HudText.number(coins())
-					end,
-				}),
-				Style.plus(30, {
-					Name = "GetCoins",
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -4, 0.5, 0),
-					Activated = function()
-						props.tab(ShopWindow.ROBUX)
-					end,
-				}),
-			}),
-			question,
-		},
-		body = {
-			create("Frame")({
-				Name = "Tabs",
-				Size = UDim2.new(1, 0, 0, TAB_HEIGHT),
-				BackgroundTransparency = 1,
-				create("UIListLayout")({
-					FillDirection = Enum.FillDirection.Horizontal,
-					SortOrder = Enum.SortOrder.LayoutOrder,
-					Padding = UDim.new(0, TAB_GAP),
-				}),
-				tabButtons,
-			}),
-			create("ScrollingFrame")({
-				Name = "Items",
-				Position = UDim2.fromOffset(0, TAB_HEIGHT + GAP),
-				Size = UDim2.new(1, 0, 1, -TAB_HEIGHT - GAP),
-				Visible = function(): boolean
-					return props.tab() ~= ShopWindow.ROBUX
-				end,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				ScrollBarThickness = 6,
-				ScrollingDirection = Enum.ScrollingDirection.Y,
-				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-				CanvasSize = UDim2.new(),
-				create("UIPadding")({
-					PaddingTop = UDim.new(0, 14),
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, 14),
-					PaddingBottom = UDim.new(0, 8),
-				}),
-				create("UIGridLayout")({
-					CellSize = UDim2.fromOffset(ItemCard.SIZE.X, ItemCard.SIZE.Y),
-					CellPadding = UDim2.fromOffset(CARD_GAP, 12),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				Vide.values(cards, card),
-			}),
-			RobuxPage({
-				profile = props.profile,
-				visible = function(): boolean
-					return props.visible() and props.tab() == ShopWindow.ROBUX
-				end,
-				top = TAB_HEIGHT + GAP,
-				say = say,
-				equip = equip,
-			}),
-		},
+	local pop = create("UIScale")({ Scale = 1 }) :: UIScale
+	Vide.effect(function()
+		if props.visible() then
+			pop.Scale = POP_SCALE
+			TweenService
+				:Create(pop, TweenInfo.new(MenuWindow.POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Scale = 1,
+				})
+				:Play()
+		end
+	end)
+
+	-- Whether a message shows: not while the question before a purchase is open.
+	local talking = derive(function(): boolean
+		return message() ~= "" and desk.asking() == nil
+	end)
+
+	local nav = create("Frame")({
+		Name = "Nav",
+		Position = function(): UDim2
+			return UDim2.fromOffset(0, layout().header)
+		end,
+		Size = function(): UDim2
+			local now = layout()
+			return if now.column then UDim2.new(0, now.tabs, 1, -now.header) else UDim2.new(1, 0, 0, now.tabs)
+		end,
+		BackgroundTransparency = 1,
+		ShopNav({
+			tabs = tabs,
+			open = props.tab,
+			choose = function(id: string)
+				props.chosen("")
+				props.tab(id)
+			end,
+			layout = layout,
+		}),
 	})
+
+	local window = create("Frame")({
+		Name = "ShopWindow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = function(): UDim2
+			return UDim2.new(0.5, 0, 0, layout().middle)
+		end,
+		Size = function(): UDim2
+			local size = layout().size
+			return UDim2.fromOffset(size.X, size.Y)
+		end,
+		-- (A press on the window itself stays in it, instead of punching in the lobby behind it; and a controller's
+		-- selection stays in it, instead of walking on to the HUD's buttons.)
+		Active = true,
+		SelectionGroup = true,
+		SelectionBehaviorUp = Enum.SelectionBehavior.Stop,
+		SelectionBehaviorDown = Enum.SelectionBehavior.Stop,
+		SelectionBehaviorLeft = Enum.SelectionBehavior.Stop,
+		SelectionBehaviorRight = Enum.SelectionBehavior.Stop,
+		BackgroundColor3 = ShopStyle.TURQUOISE,
+		BorderSizePixel = 0,
+		Visible = props.visible,
+		ZIndex = 5,
+		pop :: Instance,
+		ShopStyle.corner(ShopStyle.WINDOW_ROUND),
+		ShopStyle.edge(ShopStyle.NAVY, 4),
+		ShopStyle.shadow(30),
+		header(props, layout, desk.coins, talking),
+		nav,
+		create("Frame")({
+			Name = "Page",
+			Position = function(): UDim2
+				local now = layout()
+				return if now.column
+					then UDim2.fromOffset(now.tabs, now.header)
+					else UDim2.fromOffset(now.margin, now.header + now.tabs)
+			end,
+			Size = function(): UDim2
+				local now = layout()
+				return UDim2.fromOffset(now.page.X + 2 * now.padding, now.page.Y + 2 * now.padding)
+			end,
+			BackgroundColor3 = ShopStyle.CREAM,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+			ShopStyle.corner(18),
+			create("Frame")({
+				Name = "Room",
+				Position = function(): UDim2
+					local padding = layout().padding
+					return UDim2.fromOffset(padding, padding)
+				end,
+				Size = function(): UDim2
+					local size = layout().page
+					return UDim2.fromOffset(size.X, size.Y)
+				end,
+				BackgroundTransparency = 1,
+				Vide.switch(page)(pages :: any) :: any,
+			}),
+		}),
+		-- Two hibiscus flowers on the window's bottom corners, where the screen is big enough.
+		ShopStyle.flower(66, ShopStyle.CORAL:Lerp(ShopStyle.RED, 0.45), {
+			Position = UDim2.new(0, 20, 1, -18),
+			Rotation = 8,
+			ZIndex = 4,
+			Visible = function(): boolean
+				return layout().column
+			end,
+		}),
+		ShopStyle.flower(52, ShopStyle.GOLD, {
+			Position = UDim2.new(1, -2, 1, -2),
+			Rotation = 190,
+			ZIndex = 4,
+			Visible = function(): boolean
+				return layout().column
+			end,
+		}),
+		ShopContext.each(over, function(item: Catalogue.Item): Instance
+			return Overlay({
+				name = "ItemWindow",
+				size = function(): Vector2
+					return ITEM_WINDOW:Min(layout().size - Vector2.new(24, 20))
+				end,
+				layer = 20,
+				onCancel = function()
+					props.chosen("")
+				end,
+				first = "CloseItem",
+				content = {
+					create("Frame")({
+						Name = "Room",
+						Position = UDim2.fromOffset(16, 16),
+						Size = UDim2.new(1, -32, 1, -32),
+						BackgroundTransparency = 1,
+						ItemPanel.over(shop, item),
+					}),
+					ShopStyle.button({
+						Name = "CloseItem",
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -12, 0, 12),
+						Size = UDim2.fromOffset(46, 42),
+						Color = ShopStyle.RED,
+						Radius = 12,
+						ZIndex = 3,
+						Activated = function()
+							props.chosen("")
+						end,
+						ShopStyle.sign("Cross", 22, 7),
+					}),
+				},
+			})
+		end),
+		ShopContext.each(desk.asking, function(item: Catalogue.Item): Instance
+			return BuyQuestion(shop, item)
+		end),
+		-- A short message: at the bottom, or on a phone (where the cards' buttons are there) over the shop's name.
+		create("Frame")({
+			Name = "Message",
+			AnchorPoint = function(): Vector2
+				return if layout().column then Vector2.new(0.5, 1) else Vector2.new(0, 0.5)
+			end,
+			Position = function(): UDim2
+				local now = layout()
+				return if now.column then UDim2.new(0.5, 0, 1, -18) else UDim2.fromOffset(12, now.header / 2)
+			end,
+			Size = UDim2.fromOffset(0, 44),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = ShopStyle.NAVY,
+			BorderSizePixel = 0,
+			ZIndex = 40,
+			Visible = talking,
+			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
+			ShopStyle.edge(ShopStyle.CREAM, 2.5),
+			ShopStyle.shadow(12),
+			create("UIPadding")({ PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24) }),
+			ShopStyle.text({
+				Name = "Words",
+				Size = UDim2.fromScale(0, 1),
+				TextSize = 22,
+				TextColor3 = ShopStyle.WHITE,
+				Text = message,
+			}),
+		}),
+	}) :: Frame
+
+	-- A controller's selection moves to the open tab when the shop opens, and back to where it was when it closes.
+	Vide.effect(function()
+		if not props.visible() then
+			return
+		end
+		local before = GuiService.SelectedObject
+		if before == nil then
+			return
+		end
+		local moving = task.defer(function()
+			local tab = window:FindFirstChild(Vide.untrack(props.tab), true)
+			if tab ~= nil and tab:IsA("GuiObject") then
+				GuiService.SelectedObject = tab
+			end
+		end)
+		Vide.cleanup(function()
+			if coroutine.status(moving) == "suspended" then
+				task.cancel(moving)
+			end
+			local now = GuiService.SelectedObject
+			if now ~= nil and now:IsDescendantOf(window) then
+				GuiService.SelectedObject = if before:IsDescendantOf(game) then before else nil
+			end
+		end)
+	end)
+
+	return window
 end
 
 return ShopWindow

@@ -382,8 +382,6 @@ export type CoinBundle = {
 	robux: number,
 	-- Its developer product on Roblox. 0 until the owner makes it: the shop then shows it as "coming soon".
 	productId: number,
-	-- The bundle with the "Best seller" ribbon.
-	bestSeller: boolean?,
 }
 
 -- One Robux-only cosmetic (an item in Game/Catalogue.luau whose source is "Robux"), sold as a game pass: bought once
@@ -778,7 +776,7 @@ local robux: RobuxSettings = {
 	coinBundles = {
 		{ id = "coins_1000", coins = 1000, robux = 99, productId = 0 },
 		{ id = "coins_3000", coins = 3000, robux = 249, productId = 0 },
-		{ id = "coins_8000", coins = 8000, robux = 549, productId = 0, bestSeller = true },
+		{ id = "coins_8000", coins = 8000, robux = 549, productId = 0 },
 		{ id = "coins_20000", coins = 20000, robux = 1199, productId = 0 },
 	},
 	boost = { factor = 2, seconds = 60 * 60, robux = 99, productId = 0 },

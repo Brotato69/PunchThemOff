@@ -1,8 +1,8 @@
 --!strict
 
--- The words players read in the coin shop and the Locker (as Bombastic's ShopText): what happened after they asked to
--- buy or equip something, the names of the categories, and how to get an item they do not own yet. One place, so the
--- wording is easy to change.
+-- The words players read in the shop and the Locker (as Bombastic's ShopText): what happened after they asked to buy or
+-- equip something, what a purchase costs and leaves, the names of the categories, and how to get an item they do not own
+-- yet. One place, so the wording is easy to change.
 local Config = require(script.Parent.Parent.Config)
 local BoostRules = require(script.Parent.BoostRules)
 local Catalogue = require(script.Parent.Catalogue)
@@ -17,6 +17,9 @@ local ShopText = {}
 ShopText.ROBUX = "\u{E002}"
 -- What the shop says when an offer that cannot be bought yet is pressed.
 ShopText.COMING_SOON = "Coming soon: this cannot be bought yet"
+-- When there are new picks on the "This week" tab, and that nothing in the shop makes a player stronger.
+ShopText.NEW_PICKS = "New picks every Monday"
+ShopText.COSMETIC_ONLY = "Cosmetic only"
 
 -- What the server answers when a screen asks faster than any real player would, or before the player's data loaded.
 local TOO_FAST = "Slow down a little"
@@ -79,9 +82,23 @@ function ShopText.slotName(category: Catalogue.Category): string
 	return SLOT_NAMES[category]
 end
 
--- The question before an expensive purchase (Cosmetics.needsConfirm).
-function ShopText.buyQuestion(item: Catalogue.Item, price: number): string
-	return `Buy {item.name} for {HudText.number(price)} coins?`
+-- The question before an expensive purchase (Cosmetics.needsConfirm), and how many coins it would leave.
+function ShopText.buyQuestion(item: Catalogue.Item): string
+	return `Buy {item.name}?`
+end
+
+function ShopText.balanceAfter(coins: number): string
+	return `Balance after purchase: {ShopText.coins(coins)}`
+end
+
+-- A number of coins: "1 coin", "4,000 coins".
+function ShopText.coins(count: number): string
+	return if count == 1 then "1 coin" else `{HudText.number(count)} coins`
+end
+
+-- Why an item cannot be bought yet: how many coins the player is short.
+function ShopText.short(coins: number): string
+	return `You need {HudText.number(coins)} more {if coins == 1 then "coin" else "coins"}`
 end
 
 -- What a Robux offer's button says: its price, "Coming soon" while it cannot be bought, or "Buy" when Roblox could not
@@ -97,15 +114,13 @@ function ShopText.robuxPrice(price: Offers.Price): string
 	return "Buy"
 end
 
--- A coin bundle's name on its card.
-function ShopText.bundleName(coins: number): string
-	return `{HudText.number(coins)} coins`
+-- The coin boost on the shop's Robux tab: its name, and how long one purchase lasts ("60 min").
+function ShopText.boostTitle(factor: number?): string
+	return `{factor or Config.robux.boost.factor}x Coin Boost`
 end
 
--- The coin boost's name ("2x coins for 1 hour"), from Config.robux.boost unless given.
-function ShopText.boostName(factor: number?, seconds: number?): string
-	local boost = Config.robux.boost
-	return `{factor or boost.factor}x coins for {BoostRules.length(seconds or boost.seconds)}`
+function ShopText.boostMinutes(seconds: number?): string
+	return `{math.floor((seconds or Config.robux.boost.seconds) / 60 + 0.5)} min`
 end
 
 -- What the coin boost does, or how long a running boost still lasts.
@@ -114,11 +129,6 @@ function ShopText.boostStatus(secondsLeft: number): string
 		return `Running: {BoostRules.timeLeft(secondsLeft)} left`
 	end
 	return "Doubles the coins you win in matches"
-end
-
--- That buying the boost again adds its time.
-function ShopText.boostMore(seconds: number?): string
-	return `Every purchase adds {BoostRules.length(seconds or Config.robux.boost.seconds)}`
 end
 
 -- The Battle Pass window's button to get the premium pass, with its price once Roblox has said it.

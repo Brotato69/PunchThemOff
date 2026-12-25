@@ -171,7 +171,7 @@ local items: { Item } = {
 		glove = {
 			glove = rgb(255, 190, 40),
 			cuff = WHITE,
-			material = Enum.Material.Foil,
+			material = Enum.Material.Metal,
 			sparkles = rgb(255, 236, 150),
 		},
 	},

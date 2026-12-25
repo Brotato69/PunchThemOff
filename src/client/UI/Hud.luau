@@ -9,6 +9,7 @@
 -- the tutorial prompt, the payout pop-up and the reward pop-ups after a match, the spectating bar with the Back to lobby
 -- button, and the messages about AFK and lost data. It only shows the state it is given and never changes the game: its
 -- buttons ask the server.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -28,6 +29,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Role = require(ReplicatedStorage.Shared.Game.Role)
 local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
+local ShopLayout = require(ReplicatedStorage.Shared.Game.ShopLayout)
 local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
@@ -290,7 +292,6 @@ function Hud.mount(
 		local function toggle(name: string)
 			menu(if menu() == name then "" else name)
 		end
-		local settingsParts = SettingsWindow(settings, menu, placeOf("Settings"))
 		-- The Shop, the Locker, the Battle Pass and the Quests open only in the lobby (also while a match runs without
 		-- the player), once their data is there. Their windows close when the player's match starts; Settings stays.
 		local canShop = derive(function(): boolean
@@ -305,6 +306,43 @@ function Hud.mount(
 				end
 			end
 		end)
+		-- A controller's selection that stays on a menu's button makes A press that button instead of jumping, so it is let
+		-- go when the player's match starts (Settings, which may stay open, keeps it).
+		Vide.effect(function()
+			if role() ~= Role.Fighting or Vide.untrack(menu) == "Settings" then
+				return
+			end
+			local letGo = task.defer(function()
+				GuiService.SelectedObject = nil
+			end)
+			Vide.cleanup(function()
+				if coroutine.status(letGo) == "suspended" then
+					task.cancel(letGo)
+				end
+			end)
+		end)
+		-- On a touch screen, Roblox's stick and jump button (and the punch button, which follows them) make room while one
+		-- of those windows is open: they would lie over its right side.
+		local windowOpen = derive(function(): boolean
+			return canShop() and menu() ~= "" and menu() ~= "Settings"
+		end)
+		Vide.effect(function()
+			GuiService.TouchControlsEnabled = not windowOpen()
+		end)
+		Vide.cleanup(function()
+			GuiService.TouchControlsEnabled = true
+		end)
+		-- On a narrow screen the open shop needs the room of the buttons and counters on the left, which then hide.
+		local shopOpen = derive(function(): boolean
+			return menu() == "Shop" and canShop()
+		end)
+		local leftShows = derive(function(): boolean
+			return not (shopOpen() and ShopLayout.of(area()).covers)
+		end)
+		local showMenus = derive(function(): boolean
+			return canShop() and leftShows()
+		end)
+		local settingsParts = SettingsWindow(settings, menu, placeOf("Settings"), leftShows)
 		-- The Battle Pass button's dot: the player reached a tier they have not looked at yet.
 		local passNews = derive(function(): boolean
 			local view = profile()
@@ -319,11 +357,13 @@ function Hud.mount(
 			local view = profile()
 			return view ~= nil and view.quests.boxes > 0
 		end)
-		-- The shop's open tab: "Picks" (this week's picks), "Robux" or a category.
+		-- The shop's open tab: "Picks" (this week's picks), "Robux" or a category; and the item it shows ("" for none).
 		local shopTab = source(ShopWindow.PICKS)
-		local function openShop(tab: string)
+		local shopItem = source("")
+		local function openShop(tab: string, itemId: string?)
 			if canShop() then
 				shopTab(tab)
+				shopItem(itemId or "")
 				menu("Shop")
 			end
 		end
@@ -354,7 +394,7 @@ function Hud.mount(
 		end))
 		-- The counter stays out of the way during the player's own fight.
 		local showCoins = derive(function(): boolean
-			return coins() ~= nil and role() ~= Role.Fighting
+			return coins() ~= nil and role() ~= Role.Fighting and leftShows()
 		end)
 		-- How long the player's coin boost still runs, counted on the server's clock while its badge shows.
 		local boostEndsAt = derive(function(): number
@@ -576,7 +616,7 @@ function Hud.mount(
 						return if afk() then "AFK: ON" else "AFK: OFF"
 					end,
 					Visible = function(): boolean
-						return role() ~= Role.Fighting
+						return role() ~= Role.Fighting and leftShows()
 					end,
 					Activated = function()
 						Net.setAfk:fire(not afk())
@@ -590,7 +630,7 @@ function Hud.mount(
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Style.PURPLE,
 					Text = "Locker",
-					Visible = canShop,
+					Visible = showMenus,
 					Activated = function()
 						toggle("Locker")
 					end,
@@ -607,10 +647,13 @@ function Hud.mount(
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Style.GREEN,
 					Text = "Shop",
-					Visible = canShop,
+					Visible = showMenus,
 					Activated = function()
-						shopTab(ShopWindow.PICKS)
-						toggle("Shop")
+						if menu() == "Shop" then
+							menu("")
+						else
+							openShop(ShopWindow.PICKS)
+						end
 					end,
 					Style.dot({
 						Visible = function(): boolean
@@ -625,7 +668,7 @@ function Hud.mount(
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Style.GOLD,
 					Text = "Pass",
-					Visible = canShop,
+					Visible = showMenus,
 					Activated = function()
 						toggle("Pass")
 					end,
@@ -637,7 +680,7 @@ function Hud.mount(
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Style.TEAL,
 					Text = "Quests",
-					Visible = canShop,
+					Visible = showMenus,
 					Activated = function()
 						toggle("Quests")
 					end,
@@ -648,10 +691,9 @@ function Hud.mount(
 				settingsParts.window,
 				ShopWindow.new({
 					profile = profile,
-					visible = function(): boolean
-						return menu() == "Shop" and canShop()
-					end,
+					visible = shopOpen,
 					tab = shopTab,
+					chosen = shopItem,
 					area = area,
 					onClose = function()
 						menu("")
@@ -666,9 +708,10 @@ function Hud.mount(
 					onClose = function()
 						menu("")
 					end,
-					-- A Robux exclusive is on the Robux tab, anything else sold in the shop on its category's tab.
+					-- A Robux exclusive is on the Robux tab, anything else sold in the shop on its category's tab. The shop opens
+					-- with the item chosen.
 					openShop = function(item: Catalogue.Item)
-						openShop(if item.source == "Robux" then ShopWindow.ROBUX else item.category)
+						openShop(if item.source == "Robux" then ShopWindow.ROBUX else item.category, item.id)
 					end,
 				}),
 				BattlePassWindow({

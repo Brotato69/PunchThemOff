@@ -9,7 +9,7 @@ cannot run these. Tick each box, and note anything odd (with the device and roug
 
 These passed between 22 and 25 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 621 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 660 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -22,6 +22,8 @@ These passed between 22 and 25 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`
 - About 350 of the player's own punches in Studio (23 Dec), comparing the glove on the screen with what the server
   counted: running, turning, jumping and standing, without lag and with Studio's 4G and 3G simulation (see "Punches on
   the run").
+- The new shop (25 Dec): on five screen sizes, every tab and item, buying, equipping, too few coins, "coming soon", a
+  match that starts while it is open, and every button by keyboard (see "The new shop").
 
 What the agent cannot check: more than one real player, phones, controllers, lag over the internet, saving to Roblox,
 real Robux purchases and the analytics dashboard.
@@ -62,6 +64,8 @@ real Robux purchases and the analytics dashboard.
       it sideways.
 - [ ] The damage numbers, the alive counter and the kill feed are readable on a small phone held sideways.
 - [ ] The Shop, Locker, Battle Pass, Quests and Settings windows fit, scroll, and close.
+- [ ] While the Shop, Locker, Battle Pass or Quests are open, the thumbstick and the jump and PUNCH buttons are gone;
+      after closing they are back and work.
 - [ ] The game stays smooth in a full fight with splashes and effects, and the phone does not get very hot after
       10 minutes. It is still as smooth after ten matches as after the first one.
 - [ ] On an old or cheap phone: opponents on the far side of the platform never vanish.
@@ -74,6 +78,8 @@ real Robux purchases and the analytics dashboard.
 - [ ] Every lobby button (Locker, Shop, Battle Pass, Quests, Settings, AFK) and every window button can be reached and
       pressed with the controller alone (Roblox's own menu selection).
 - [ ] "Back to lobby" can be pressed with the controller after being knocked out.
+- [ ] In the shop, the selection stays inside the window. When a match starts, A jumps at once, whatever was selected in
+      the lobby.
 
 ## 5. Saving and Robux (published game)
 
@@ -162,6 +168,19 @@ of the design note with test fighters; these need real players and your judgemen
 - [ ] On a phone and with a controller: the shake on a clash is small, and the Screen Shake switch turns it off.
 - [ ] Decide: a glove that hits someone standing between two players still clashes with the other glove if they meet
       after that (the open item in `docs/design.md`). Tell the agent if it should pass through instead.
+
+## The new shop (new on 25 Dec)
+
+The shop follows your Glove Bay design. This is its first version in the game, so your opinion counts most here.
+
+- [ ] Compare it with your four pictures, on a computer and on a phone. Tell the agent what should be different.
+- [ ] Send the two things that were not in the ZIP: the approved Punch Them Off logo (a palm island stands in its place
+      now), and the package with the art and lettering of the cosmetics (the game draws every picture itself now).
+- [ ] The glove now looks like a boxing glove in the fight too, with a round spring, and Golden Knuckle is polished gold.
+      Its reach and hits are the same. Tell the agent if you want the old look back.
+- [ ] On a phone: the cards and the Buy buttons are easy to press with your thumb, and nothing lies under the camera hole
+      or the rounded corners of the screen.
+- [ ] Buy something on mobile data: the button shows dots until the server answers, and it is paid once.
 
 ## Before launch
 

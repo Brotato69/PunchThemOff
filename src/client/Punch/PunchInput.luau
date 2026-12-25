@@ -2,7 +2,8 @@
 
 -- The punch button on every device, through Roblox's Input Action System: left mouse button or F on PC, X or the right
 -- trigger on a controller, and a big round button next to the jump button on a touch screen. The touch button only
--- shows when the player is using touch.
+-- shows when the player is using touch, and goes away together with Roblox's own touch buttons (the HUD does that while a
+-- lobby window is open).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,7 +38,7 @@ export type PunchInput = {
 }
 
 local function isTouch(): boolean
-	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch and GuiService.TouchControlsEnabled
 end
 
 -- Roblox's own jump button on a touch screen, if it is there.
@@ -138,6 +139,7 @@ function PunchInput.start(onPressed: () -> ()): PunchInput
 		end
 	end
 	local inputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
+	local controlsChanged = GuiService:GetPropertyChangedSignal("TouchControlsEnabled"):Connect(refresh)
 	-- Roblox builds (and resizes) its touch controls after the game starts, so keep checking where the jump button is.
 	local guiChanged = playerGui.DescendantAdded:Connect(function(descendant: Instance)
 		if descendant.Name == "JumpButton" then
@@ -157,6 +159,7 @@ function PunchInput.start(onPressed: () -> ()): PunchInput
 		destroy = function()
 			pressed:Disconnect()
 			inputChanged:Disconnect()
+			controlsChanged:Disconnect()
 			guiChanged:Disconnect()
 			if resized ~= nil then
 				resized:Disconnect()

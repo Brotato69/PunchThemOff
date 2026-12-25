@@ -276,6 +276,13 @@ The coin shop is always open and lists every cosmetic that is not a pass exclusi
 
 About half of the launch cosmetics are unlocked through the pass and boxes, and the rest are sold here. Prices live in the catalogue file, as in Bombastic.
 
+The shop has its own tropical window, after the owner's Glove Bay design of 24 December 2026: a tab with this week's three picks, a tab for each category and the Robux tab.
+
+- **Cards and preview.** Every item has a card with a large picture, its rarity and one button. The chosen item moves in a preview: a glove turns and punches, a spring stretches, an effect bursts, water splashes, and a comic text set shows its three words.
+- **Buttons.** The button says the price, Equip or Equipped. It is grey while the player is short of coins, and then says how many are missing. A purchase of 1,500 coins or more asks first and shows how many coins are left after it.
+- **Honest.** No countdowns, no fake discounts and no claims about popularity.
+- **Phones.** The tabs lie in a strip under the title, and the cards and buttons are bigger. The touch buttons for walking, jumping and punching make room while a lobby window is open.
+
 ### Boxes
 
 Boxes are earned only by completing the weekly quests, which cannot be bought or skipped. They are never sold for coins or Robux and never come from anything bought with Robux (such as the premium pass), so they are not paid random items, not even indirectly.
@@ -288,7 +295,7 @@ Boxes are earned only by completing the weekly quests, which cannot be bought or
 
 Robux sells coins, a boost, the premium pass and a few cosmetics, and nothing that changes gameplay. The launch keeps the list short, and more offers are added once it is clear what players value. Every Robux price is a placeholder, and an offer with product id 0 shows as "coming soon", as in Bombastic.
 
-- **Coin bundles.** Four bundles of 1,000, 3,000, 8,000 and 20,000 coins, with the third marked "Best seller".
+- **Coin bundles.** Four bundles of 1,000, 3,000, 8,000 and 20,000 coins. (No bundle is marked "Best seller": the shop design of 24 December 2026 makes no claims about popularity that are not proven.)
 - **Coin boost.** One boost at launch: 2× coins for 1 hour. Buying it again adds an hour and never raises the multiplier, and there is no cap on how much time a player can hold. XP boosts and other lengths may come later.
 - **Exclusives.** Three Robux-only cosmetics at launch (a glove skin, a hit effect and a comic text set) at Epic and Legendary rarity, made to a high standard. They are sold as game passes, owned forever, and never appear in the coin shop or boxes.
 - **Battle Pass.** The premium pass, as described above. No tier skips at launch.
@@ -382,6 +389,7 @@ These items are not decided yet. The agent builds a placeholder where needed and
 | Lobby mini-game for waiting players | Owner | Punch Park, set on 17 Dec; the agent decides its details |
 | Closed playtest with friends | Owner | After stage 6 or at the end |
 | Cosmetics and glove skins | Owner | Owner makes the art and content; about 28 at launch, more added later |
+| The shop's art and the logo | Owner | The design of 24 Dec counts on a second package with the art and lettering of the cosmetics, and on the approved logo. Neither has come yet, so the game draws every picture itself, and a palm island stands in the logo's place (25 Dec) |
 | Bombastic GitHub link | Owner | Added in Technical rules |
 | Final game name | Owner | Working title; check Roblox search first |
 | Tutorial dummy details | Agent | Agent decides within the rules above |

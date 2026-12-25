@@ -23,7 +23,7 @@ let you delete a product or a pass once it is made, so check the name and pictur
 |---|---|---|
 | 1,000 coins | 99 | `coinBundles`, first line: `productId` |
 | 3,000 coins | 249 | `coinBundles`, second line |
-| 8,000 coins (Best seller) | 549 | `coinBundles`, third line |
+| 8,000 coins | 549 | `coinBundles`, third line |
 | 20,000 coins | 1,199 | `coinBundles`, fourth line |
 | 2x coins for 1 hour | 99 | `boost`: `productId` |
 | Premium pass, season 1 | 399 | `premium`: the first number in `products = { 0 }` |

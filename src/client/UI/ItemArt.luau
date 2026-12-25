@@ -100,10 +100,10 @@ local function glove(art: Frame, look: Catalogue.GloveLook, line: number)
 			rainbow(thumb)
 		end
 	end
-	-- A shine on the glove, brighter on a foil one.
+	-- A shine on the glove, brighter on a metal one.
 	local shine = shape(art, "Shine", Vector2.new(0.46, 0.28), Vector2.new(0.2, 0.12), WHITE, 0.5, 5)
 	shine.Rotation = -25
-	shine.BackgroundTransparency = if look.material == Enum.Material.Foil then 0.05 else 0.45
+	shine.BackgroundTransparency = if look.material == Enum.Material.Metal then 0.05 else 0.45
 	if look.sparkles ~= nil then
 		sparkles(art, look.sparkles)
 	end
