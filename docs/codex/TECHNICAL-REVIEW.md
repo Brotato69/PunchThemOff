@@ -48,3 +48,52 @@ matches about 1,900; the design aims at tier 30 (10,500 XP) in about 10 hours. O
 
 The agent recommends A and B together: they cost honest players almost nothing. A cuts what trading wins pays by
 about a third (25 instead of 35 a match), and B stops it from filling the win quests and the weekly board.
+
+## Second outside review, 23 Dec 2026
+
+An outside review (ChatGPT, on the game's ZIP of that day) named ten points, PTO-01 to PTO-10, with proposed code. The
+agent checked each one against the game, made it happen in Studio where it could, and fixed what was wrong. The test
+against the avatar's body parts comes from the proposed code; most of the rest was written anew. The review also passes
+on the owner's decision of 23 Dec that players are hit on their own avatar's body.
+
+FIXED means it was wrong and is right now; NOT REPRODUCED means it was never seen to happen; PROPOSAL means the owner
+decides. All tests are in PLAYTEST-LOG.md (23 and 25 Dec) and all decisions in DECISIONS.md.
+
+| Point | What was found | Status | Changed in | Tests and results | What is left |
+|---|---|---|---|---|---|
+| PTO-01. The glove on the screen and the glove that hits | The server punched from, and hit, one standard body for everyone; the screen drew the glove from the avatar's own middle. So a hit could look like a miss, and the other way round. | FIXED | 646c1cb: AdaptiveHitboxes, AvatarGeometry, PositionHistory, Punches, GloveView | Hit from 11.6 studs and miss from 11.7, as calculated. Avatars of 0.7, 1 and 1.85 times the standard size hit each other. One hit per punch. | Very wide, tiny or bulky avatars (owner). The 0.15 studs of tolerance (Config.glove.bodyContactTolerance) are to be tuned by eye. |
+| PTO-02. Which punch an answer is about, and the aim | Punches had no number: a late answer could end the wrong punch, and a refused punch kept its player locked. And the server judged runners from where they were 0.17 to 0.3 s before: only 17 of 73 clear hits counted. | FIXED | 7f4e56a, 1ac3efc, f545a20: OwnPunch, PunchClient, Net, PunchAim, Airtime, Punches | 72 of 72 clear hits counted and 0 of 72 clear misses. 4G: 53 of 53 and 0 of 48. 3G: 29 of 29 and 2 of 29. | With 400 ms of delay a punch in a running jump can still be judged wrong. After a quick turn the hit shows about 0.2 s after the touch, on 4G up to 0.33 s. |
+| PTO-03. Cheating by moving during a punch | Somebody could leap next to a player and punch before the referee's next look. And the agent's own referee of 22 Dec was wrong: it put honest players back in 26 of 30 running punches. | FIXED | 2caf393, 7f4e56a: Referee, RefereeService, PunchService | None of 160 running punches put back. 6 of 6 leaps put back, with 0 hits. Walking on during a punch: 4 of 4 put back. | A hop of less than 20 studs outside a punch is allowed, because a bad connection looks the same. Roblox's Server Authority would close that (later, owner). |
+| PTO-04. Saved data and payouts | A match could start before a player's saved data had come. One error while paying left everyone after that player unpaid. | FIXED | fbf1baf, 1039254: Eligibility, PlayerData, PayoutService, Draft | Data held back for 25 s: no match before it came. An error halfway: nothing counted by half, and the next match paid normally. Saved in the same moment as the payout. | Saving and rejoining in the published game (owner). A payout that fails is written to the log and not tried again. |
+| PTO-05. Robux purchases that come twice | The latest 50 purchases were remembered. No purchase was ever seen to be paid twice. | NOT REPRODUCED; made safer anyway | fbf1baf, 1039254: the latest 500 are remembered; PlayerProfile, Receipts | Specs. Studio's test purchases paid once each. | Real purchases, once the products exist. All ids are still 0. |
+| PTO-06. A character that fails to load | After one failure nothing asked again, so the player had no character for the rest of the visit. | FIXED | fbf1baf: Spawner, Safely | Four failing loads in a row: the fifth worked, one character, no match in the meantime. | Leaving during the tries is covered by a unit test only. |
+| PTO-07. The feet of R6 avatars | Taken to be 2 studs too high, because Roblox gives no hip height for them. | FIXED | 646c1cb: AvatarGeometry.hipHeight | Specs. | NOT RUN in play: this place gives everyone R15 avatars. |
+| PTO-08. A match that never ends | A tile that failed kept the rest of its part up, and a fighter without a body could never touch the water. | FIXED. Ending a stuck match without a winner is a PROPOSAL | fbf1baf, 1039254: TileFall, MissingBodies, MatchFlow, Elimination | One tile made to fail, then every tile, and a body taken away: the match ended normally each time. A fight that hangs is written to the log. 120 matches in a row, each paid once and nothing left behind. | What a stuck match should do, and pay (owner). |
+| PTO-09. Hits before clashes | A body that may not be hit (knocked out, or a target that is down) used up the glove's contact, so the glove did not clash with another one behind it. | FIXED | 646c1cb: Punches, PunchService, PunchPark | Specs. In Studio two clashes and a trade, as the design wants. | Real players. |
+| PTO-10. Ready for launch? | The live build had no test tools in it. The server size, the first season's date and the product ids are open. Found on the way: old bodies and labels stayed in the memory of the player's device, and on a phone short of memory an opponent could vanish. | FIXED, except for the owner's own points | fbf1baf: LaunchChecks, Bodies, DamageLabels, GloveView, the project files | After 20 new characters 20 old bodies were still held; now 1. The Output lists the open points at every playtest. | Server size, launch Monday and product ids; real phones, controllers and connections (owner). |
+
+Found while testing these: Roblox takes the side of a platform tile for a ladder, so a fighter who went over the edge
+could climb back up or hang there. Fixed in 6d0ce85 (Climbing).
+
+Passing tests do not make the game ready for launch. What real players, phones, controllers and connections must show is
+in `docs/testing-checklist.md`.
+
+## Third outside review, 24 Dec 2026
+
+The same reviewer looked at the version of 23 Dec (6d0ce85) and added new code, which the review itself says was never
+run. Part of it had been built in the meantime. The agent checked every other point against the game, and Roblox's
+documentation where that decides it.
+
+| Point | Verdict | Why |
+|---|---|---|
+| Saved data first, paying on a copy and player by player, asking again for a character, tiles that fail, fighters without a body, the launch list | Already built (fbf1baf) | The same points as PTO-04, 06, 08 and 10. |
+| Damage only once the body went down; no payment for a purchase without a valid number; a tile that fails goes at once | Taken over (1039254) | Never seen to happen, but right, and it costs nothing. |
+| Trying a payout again, match numbers in the saved data, and a separate journal of rewards | Not taken over; everybody is saved right after every match instead (1039254) | Trying again would meet the same error. The journal would cost two more saves per player per match and rules for rewards that arrive days late. A server that crashes now costs its players at most the match they are in. |
+| Never forgetting a purchase | Middle way: the latest 500 (fbf1baf) | A list that may never forget must one day refuse a purchase that is already paid for. |
+| The referee checks every running punch at every step | Not taken over | Leaps are called off already (6 of 6, 0 hits), and a glove never goes out from further than 5.5 studs from where the player was seen. The new check's speed limit could take honest punches when a connection has a hiccup. |
+| Server time and aim for other players' gloves | Not taken over | The glove would arrive on the screen before the message about the hit, so the hit would seem late. |
+| A performance meter that stays in the game | Not needed | Measured once: with eight fighters punching, the server's punch step takes 0.50 ms on average and 3.8 ms at the longest, of the 16.7 ms there are. |
+| Ending a stuck match without a winner | Owner decides | Recommended as a safety net. The owner must say what it pays. |
+| Weekly wins read from the saved data | Owner decides | Recommended before launch, while there are no real wins to move over. Now a win can be missing on the board after a crash, or be counted twice when Roblox saves it but its answer gets lost. |
+| A fair queue when a server has more than 8 players | Owner decides | Recommended instead: a server size of 8, which makes it unnecessary. |
+| Only the player in a Punch Park round can hit its targets | Owner decides | A matter of taste: now everybody can, so friends can play together, but also spoil a round. The review adds that Punch Park is still simple; a redesign would be a phase of its own. |

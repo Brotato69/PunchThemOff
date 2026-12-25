@@ -17,13 +17,17 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   reward pop-ups), stage 10 (Robux offers: the coin bundles, the coin boost, the premium pass and the three exclusives
   on the shop's Robux tab; each says "coming soon" until the owner makes its product on Roblox, see
   `docs/robux-setup.md`), the weekly wins leaderboard in the lobby, the 17 Dec review changes to the fight (missed
-  punches, standard hitbox, combo window, stronger first punch), the 18 Dec audit fixes (punch rate limit, credit
+  punches, combo window, stronger first punch), the 18 Dec audit fixes (punch rate limit, credit
   after a reset), the 22 Dec review fixes (a server referee that puts right moving while punching, speed, teleports
   and hanging in the air; Robux purchases that wait for their save without piling up requests; weekly wins that are
-  retried; data loops that carry on after an error; the pass knowing its season's dates), and the glove clash from the
+  retried; data loops that carry on after an error; the pass knowing its season's dates), the glove clash from the
   owner's design note of 22 Dec (two gloves that meet spring back, and their players hop back unhurt with their arms
-  up), and the 23 Dec review (punches hit the avatar's real body parts, and every avatar holds the glove in front of its
-  own chest). The owner's own tests are in `docs/testing-checklist.md`.
+  up), the outside reviews of 23 and 24 Dec (punches hit the avatar's real body parts and count from where the player
+  really stood and faced; nobody climbs back onto the platform; every match ends; saved data is loaded before a match
+  and saved right after it; Studio's Output lists what is left before launch), and the Glove Bay shop from the owner's
+  design of 24 Dec (`src/client/UI/Shop`; the game draws every picture itself until the owner's art and logo are there).
+  What the reviews found is in `docs/codex/TECHNICAL-REVIEW.md`. The owner's own tests are in
+  `docs/testing-checklist.md`.
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
   adapt its parts (see the table in the design document); never paste in bomb-specific code.
 - `AGENTS.md` and `docs/codex/` hold the working agreement and the outside review of 18 Dec 2026. They were written for
