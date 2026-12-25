@@ -57,7 +57,13 @@ end
 function Receipts.process(deps: Deps, receipt: { [string]: any }): Enum.ProductPurchaseDecision
 	local productId = tonumber(receipt.ProductId) or 0
 	local userId = tonumber(receipt.PlayerId) or 0
-	local purchaseId = tostring(receipt.PurchaseId)
+	-- The number that makes this purchase pay only once. (Roblox always gives one. Without it, two purchases could not
+	-- be told apart, so nothing is paid.)
+	local purchaseId = receipt.PurchaseId
+	if type(purchaseId) ~= "string" or purchaseId == "" then
+		Log.error("Shop", `A purchase of product {productId} came without its number: not paid`)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
 	local product = Offers.product(productId, deps.settings)
 	if product == nil then
 		Log.warn("Shop", `A purchase of product {productId}, which is not one of the game's: not paid`)

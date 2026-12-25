@@ -9,7 +9,7 @@ cannot run these. Tick each box, and note anything odd (with the device and roug
 
 These passed between 22 and 25 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 618 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 621 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the

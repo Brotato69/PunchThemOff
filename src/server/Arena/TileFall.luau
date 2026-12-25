@@ -4,8 +4,8 @@
 -- flashes and shakes on every screen for a few seconds, then drops into the water. When the fight ends, nothing more
 -- falls and the warnings go away; the whole platform is put back before the next match (MatchFlow).
 --
--- The falling is what makes every fight end, so nothing may stop it: a tile that fails never keeps another one up, and
--- one that is still there after the last drop is taken away.
+-- The falling is what makes every fight end, so nothing may stop it: a tile that fails to drop is taken away at the same
+-- moment instead, never keeps another one up, and whatever is still there after the last drop goes too.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -39,6 +39,17 @@ function TileFall.new(arena: Arena.Arena, random: Random?): TileFall
 		arena.calmTiles()
 	end
 
+	-- Drops a tile, or takes it away if it cannot drop.
+	local function drop(id: string)
+		local dropped = Safely.run("Tiles", function()
+			arena.dropTile(id)
+		end)
+		if not dropped then
+			Log.warn("Tiles", `{id} could not drop, so it is taken away`)
+			arena.removeTile(id)
+		end
+	end
+
 	-- Carries out one fight's schedule, counting from `startedAt` (os.clock() at "GO!").
 	local function run(startedAt: number)
 		local settings = Config.tiles
@@ -48,16 +59,16 @@ function TileFall.new(arena: Arena.Arena, random: Random?): TileFall
 			if wait > 0 then
 				task.wait(wait)
 			end
-			-- Screens count down to the drop by the server's clock, which they all share.
-			local dropsAt = Workspace:GetServerTimeNow() + math.max(0, startedAt + event.dropsAt - os.clock())
-			local failed = Safely.each("Tiles", event.tiles, function(_: number, id: string)
-				if event.kind == "Warn" then
+			if event.kind == "Warn" then
+				-- Screens count down to the drop by the server's clock, which they all share.
+				local dropsAt = Workspace:GetServerTimeNow() + math.max(0, startedAt + event.dropsAt - os.clock())
+				Safely.each("Tiles", event.tiles, function(_: number, id: string)
 					arena.warnTile(id, dropsAt)
-				else
-					arena.dropTile(id)
-				end
-			end)
-			if event.kind == "Drop" and failed == 0 then
+				end)
+			else
+				Safely.each("Tiles", event.tiles, function(_: number, id: string)
+					drop(id)
+				end)
 				Log.debug("Tiles", `{table.concat(event.tiles, " and ")} fell at {event.at} s`)
 			end
 		end

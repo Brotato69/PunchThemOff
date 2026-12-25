@@ -84,6 +84,14 @@ describe("Receipts", function()
 		expect(#asked).toBe(0)
 	end)
 
+	it("pays nothing for a purchase without its number, which could not be told apart from another", function()
+		for _, purchaseId in { false, "", 12 } :: { any } do
+			local receipt = { ProductId = 103, PlayerId = 77, PurchaseId = if purchaseId then purchaseId else nil }
+			expect(Receipts.process(deps, receipt)).toBe(Enum.ProductPurchaseDecision.NotProcessedYet)
+		end
+		expect(#asked).toBe(0)
+	end)
+
 	it("says 'not yet' instead of failing when paying goes wrong", function()
 		local stand = {} :: any
 		stand.payReceipt = function(): (boolean, any)

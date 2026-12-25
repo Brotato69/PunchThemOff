@@ -7,6 +7,8 @@
 -- every player here (it only runs while they are in the game).
 --
 -- A Robux purchase is only reported as paid once it is in the saved data, so it can never be lost or paid twice.
+-- Everything is saved when the player leaves, every few minutes, and right after anything that matters: a match, a
+-- purchase, a box.
 --
 -- A match and a purchase change a lot at once (coins, XP, quests, tiers). They count completely or not at all (see Draft).
 -- What comes after that, telling the player's screen and writing the log, can never undo it.
@@ -329,6 +331,14 @@ function PlayerDataModule.start(): PlayerData
 			for _, id in gains.newTitles do
 				local item = Catalogue.item(id)
 				Log.info("Data", `{player.Name} earned the title {if item ~= nil then item.name else id}`)
+			end
+		end)
+		-- Saved right after the match, so a server that crashes costs its players at most the match they are in. A
+		-- moment later, because a player who is leaving has their data put away (and saved) in this same moment, and
+		-- one save is enough.
+		task.defer(function()
+			if profiles[player] == profile and profile:IsActive() then
+				profile:Save()
 			end
 		end)
 		return PlayerProfile.totals(saved, gains)

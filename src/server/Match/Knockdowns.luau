@@ -128,9 +128,7 @@ function Knockdowns.new(
 			if beforeKnock ~= nil then
 				beforeKnock(body)
 			end
-			local damages = state.damages()
-			local after = (damages[id] or 0) + Config.damage.perPunch
-			state.setDamages(Damages.with(damages, id, after))
+			local after = (state.damages()[id] or 0) + Config.damage.perPunch
 			-- The throw counts this punch's damage too, so the punch that reaches 100% is the one that throws far.
 			local impulse = KnockRules.impulse(direction, after, Config.knockback)
 
@@ -140,6 +138,8 @@ function Knockdowns.new(
 			if not Ragdoll.knock(body, impulse, Config.ragdoll) then
 				return nil
 			end
+			-- Only a body that really went down takes the damage. If knocking it down fails, the punch did nothing.
+			state.setDamages(Damages.with(state.damages(), id, after))
 			control.hold(body, "Limp")
 			Ragdoll.push(body, impulse)
 			body:SetAttribute(KnockRules.DOWN_ATTRIBUTE, true)
