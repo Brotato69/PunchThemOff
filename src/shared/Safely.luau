@@ -48,6 +48,29 @@ function Safely.each<K, V>(area: string, items: { [K]: V }, work: (key: K, value
 	return failed
 end
 
+-- Runs `work` until it works, for something the game cannot do without (a player's character). After a failure, which is
+-- logged under `area`, it waits and tries again, for as long as `isNeeded` says so (asked before every try). `waits`
+-- are the waits after the first failure, the second one and so on, in seconds; the last one counts again and again.
+-- Returns whether it worked. (`wait` is only here for tests, as in `loop`.)
+function Safely.persist(
+	area: string,
+	waits: { number },
+	isNeeded: () -> boolean,
+	work: () -> (),
+	wait: ((seconds: number) -> number)?
+): boolean
+	local pause: (number) -> any = wait or task.wait
+	local failures = 0
+	while isNeeded() do
+		if Safely.run(area, work) then
+			return true
+		end
+		failures += 1
+		pause(waits[math.min(failures, #waits)])
+	end
+	return false
+end
+
 -- Runs `work` again and again, waiting `seconds` before each time, for as long as the server runs. A failing run is
 -- logged and the next one still happens. Returns the thread, so it can be cancelled with `task.cancel`.
 -- (`wait` is only here so tests do not have to wait for real: the game uses `task.wait`.)

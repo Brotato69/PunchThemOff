@@ -6,7 +6,6 @@
 -- water's surface, using the same rule the server uses to put a player out (WaterRules), so the splash comes when the
 -- fall counts. A body bobbing at the surface splashes at most once in a while (Config.effects.splashCooldown). Only
 -- the look happens here: the server alone decides who is out.
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,10 +13,10 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
-local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local WaterRules = require(ReplicatedStorage.Shared.Game.WaterRules)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
@@ -159,26 +158,10 @@ function Splashes.start()
 	local wasIn: { [Model]: boolean } = {}
 	local lastSplash: { [Model]: number } = {}
 
-	local function bodies(): { Model }
-		local list: { Model } = {}
-		for _, player in Players:GetPlayers() do
-			local character = player.Character
-			if character ~= nil then
-				table.insert(list, character)
-			end
-		end
-		for _, tagged in CollectionService:GetTagged(Damages.PUNCHABLE_TAG) do
-			if tagged:IsA("Model") then
-				table.insert(list, tagged)
-			end
-		end
-		return list
-	end
-
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		local seen: { [Model]: boolean } = {}
-		for _, body in bodies() do
+		for _, body in Bodies.all() do
 			seen[body] = true
 			local feet, root = feetOf(body)
 			if feet == nil or root == nil then

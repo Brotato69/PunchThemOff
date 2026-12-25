@@ -3,6 +3,9 @@
 -- What happens in the world when the match changes phase (adapted from Bombastic's MatchEffects): the fighters are put
 -- on their start spots and locked for the 3-2-1, let go at "GO!", and everyone goes back to the lobby once the winner's
 -- name has shown. Every fighter starts the match at 0% damage.
+--
+-- Each fighter is handled on their own: if something goes wrong with one, that is logged, and the others are still put
+-- on their spots, let go and brought back.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -100,11 +103,11 @@ function MatchFlow.new(options: Options): MatchListener.Listener
 	-- Every fighter goes to a start spot, spread out as far apart as possible.
 	local function placeOnSpots(state: State)
 		local spots = SpotKeeper.new(arena.spotCount)
-		for _, userId in state.fighters do
+		Safely.each("Match", state.fighters, function(_: number, userId: number)
 			local spot = spots.take(userId)
 			if spot == nil then
 				Log.warn("Match", `No free start spot for fighter {userId}`)
-				continue
+				return
 			end
 			if isTestFighter(userId) then
 				placeTestFighter(userId, spot)
@@ -114,13 +117,13 @@ function MatchFlow.new(options: Options): MatchListener.Listener
 					placePlayer(character, spot)
 				end
 			end
-		end
+		end)
 	end
 
 	-- Everyone who fought goes back to the lobby with a fresh character (the winner too), and the platform is put
 	-- back together for the next match.
 	local function backToLobby(finished: State)
-		for _, userId in finished.fighters do
+		Safely.each("Match", finished.fighters, function(_: number, userId: number)
 			options.resetDamage(tostring(userId))
 			if testFighters ~= nil and isTestFighter(userId) then
 				testFighters.remove(userId)
@@ -130,7 +133,7 @@ function MatchFlow.new(options: Options): MatchListener.Listener
 					options.toLobby(player)
 				end
 			end
-		end
+		end)
 		arena.rebuild()
 	end
 
@@ -140,20 +143,20 @@ function MatchFlow.new(options: Options): MatchListener.Listener
 		end
 
 		if state.phase == Phase.Intro then
-			for _, userId in state.fighters do
+			Safely.each("Match", state.fighters, function(_: number, userId: number)
 				options.resetDamage(tostring(userId))
-			end
+			end)
 			placeOnSpots(state)
 		end
 
 		-- Locked for the 3-2-1, free from "GO!". The winner is let go too, even if the match ended during the 3-2-1.
 		if Phase.isMatchPhase(state.phase) or state.phase == Phase.Winner then
-			for _, userId in state.alive do
+			Safely.each("Match", state.alive, function(_: number, userId: number)
 				local character = if isTestFighter(userId) then nil else fighters.characterOf(userId)
 				if character ~= nil then
 					setMovement(character, Phase.movement(state.phase))
 				end
-			end
+			end)
 		end
 
 		if state.phase == Phase.Waiting and previous.phase == Phase.Winner then

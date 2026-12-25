@@ -1,13 +1,13 @@
 --!strict
 
 -- Who can take part in the next match (adapted from Bombastic). A player can join once they have really arrived (their
--- device has loaded the game, after any pre-roll ad), have a living character in the lobby and are not AFK. This is what
--- stops a match from starting with players who are not really there.
+-- device has loaded the game, after any pre-roll ad, and the server has loaded their saved data), have a living character
+-- in the lobby and are not AFK. This is what stops a match from starting with players who are not really there.
 local Eligibility = {}
 
 export type Candidate = {
 	userId: number,
-	-- Whether the player's device has loaded the game (Player.Presence is Connected).
+	-- Whether the player's device has loaded the game (Player.Presence is Connected), and their saved data is here.
 	arrived: boolean,
 	-- Whether the player has a living character.
 	hasLivingCharacter: boolean,

@@ -8,6 +8,9 @@
 --
 -- A Robux purchase is only reported as paid once it is in the saved data, so it can never be lost or paid twice.
 --
+-- A match and a purchase change a lot at once (coins, XP, quests, tiers). They count completely or not at all (see Draft).
+-- What comes after that, telling the player's screen and writing the log, can never undo it.
+--
 -- Data is only ever used after it has loaded. If it cannot be loaded the player is told, and sent away a few seconds
 -- later instead of playing on with empty data, which would later overwrite their real save. Only one server at a time
 -- can have a player's data (a session lock), so nothing can be counted twice.
@@ -34,6 +37,7 @@ local Safely = require(ReplicatedStorage.Shared.Safely)
 local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 local DevHooks = require(script.Parent.Parent.DevHooks)
+local Draft = require(script.Parent.Draft)
 local PlayerDataApi = require(script.Parent.PlayerDataApi)
 local ProfileLoader = require(script.Parent.ProfileLoader)
 local SaveWait = require(script.Parent.SaveWait)
@@ -259,6 +263,11 @@ function PlayerDataModule.start(): PlayerData
 		return profiles[player] ~= nil
 	end
 
+	function self.isReady(player: Player): boolean
+		local profile = profiles[player]
+		return profile ~= nil and profile:IsActive()
+	end
+
 	function self.viewGetter(player: Player): (() -> PlayerProfile.View)?
 		local view = views[player]
 		return if view ~= nil then view.get else nil
@@ -291,30 +300,37 @@ function PlayerDataModule.start(): PlayerData
 		if profile == nil then
 			return nil
 		end
-		local gains = PlayerProfile.recordMatch(profile.Data, result)
-		publish(player)
 		local saved = profile.Data
-		Log.info(
-			"Data",
-			`{player.Name}: {saved.matchesPlayed} played, {saved.wins} won, {saved.knockOffs} knock-offs, {saved.coins} coins, {saved.xp} XP`
-		)
-		for _, id in gains.quests do
-			local quest = Quests.find(id)
-			if quest ~= nil then
-				Log.info("Quests", `{player.Name} finished {id}: {quest.coins} coins and {quest.xp} XP`)
+		local gains = Draft.change(saved, function(draft: PlayerProfile.Data): PlayerProfile.Gains
+			return PlayerProfile.recordMatch(draft, result)
+		end)
+		Safely.run("Data", function()
+			publish(player)
+			Log.info(
+				"Data",
+				`{player.Name}: {saved.matchesPlayed} played, {saved.wins} won, {saved.knockOffs} knock-offs, {saved.coins} coins, {saved.xp} XP`
+			)
+			for _, id in gains.quests do
+				local quest = Quests.find(id)
+				if quest ~= nil then
+					Log.info("Quests", `{player.Name} finished {id}: {quest.coins} coins and {quest.xp} XP`)
+				end
 			end
-		end
-		if gains.setDone then
-			Log.info("Quests", `{player.Name} finished every weekly quest: a box ({saved.quests.boxes} to open)`)
-		end
-		if gains.tier > gains.tierBefore then
-			Log.info("Pass", `{player.Name} reached tier {gains.tier} of season {gains.season} ({saved.pass.xp} XP)`)
-		end
-		logRewards(player, gains.passRewards)
-		for _, id in gains.newTitles do
-			local item = Catalogue.item(id)
-			Log.info("Data", `{player.Name} earned the title {if item ~= nil then item.name else id}`)
-		end
+			if gains.setDone then
+				Log.info("Quests", `{player.Name} finished every weekly quest: a box ({saved.quests.boxes} to open)`)
+			end
+			if gains.tier > gains.tierBefore then
+				Log.info(
+					"Pass",
+					`{player.Name} reached tier {gains.tier} of season {gains.season} ({saved.pass.xp} XP)`
+				)
+			end
+			logRewards(player, gains.passRewards)
+			for _, id in gains.newTitles do
+				local item = Catalogue.item(id)
+				Log.info("Data", `{player.Name} earned the title {if item ~= nil then item.name else id}`)
+			end
+		end)
 		return PlayerProfile.totals(saved, gains)
 	end
 
@@ -463,17 +479,20 @@ function PlayerDataModule.start(): PlayerData
 			return false, nil
 		end
 		settleBoost(player)
-		local paid =
-			PlayerProfile.payReceipt(profile.Data, purchaseId, product, PlayerProfile.momentOf(os.time()), Config.robux)
+		local paid = Draft.change(profile.Data, function(draft: PlayerProfile.Data): PlayerProfile.Paid?
+			return PlayerProfile.payReceipt(draft, purchaseId, product, PlayerProfile.momentOf(os.time()), Config.robux)
+		end)
 		if paid ~= nil then
-			publish(player)
-			Log.info("Shop", `{player.Name} bought {product.id} with Robux ({paid.balance} coins now)`)
-			if paid.premium then
-				Log.info("Pass", `{player.Name} has the premium pass of season {profile.Data.pass.season}`)
-				logRewards(player, paid.premiumRewards)
-			elseif paid.premiumInstead then
-				Log.info("Shop", `{player.Name} could not get {product.id}, so got {paid.coins} coins instead`)
-			end
+			Safely.run("Shop", function()
+				publish(player)
+				Log.info("Shop", `{player.Name} bought {product.id} with Robux ({paid.balance} coins now)`)
+				if paid.premium then
+					Log.info("Pass", `{player.Name} has the premium pass of season {profile.Data.pass.season}`)
+					logRewards(player, paid.premiumRewards)
+				elseif paid.premiumInstead then
+					Log.info("Shop", `{player.Name} could not get {product.id}, so got {paid.coins} coins instead`)
+				end
+			end)
 		end
 
 		-- Roblox is told the purchase is paid only once it is in the saved data. If saving fails for the whole session,

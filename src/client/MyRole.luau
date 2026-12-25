@@ -16,6 +16,16 @@ function MyRole.start(store: MatchStore.MatchStore): () -> Role.Role
 	local player = Players.LocalPlayer
 	local myKey = tostring(player.UserId)
 	local hasBody, setHasBody = Charm.signal(false)
+	-- Hears the player's body die. Taken away together with that body: a signal that knows its own body would keep it
+	-- in memory (see Bodies.all).
+	local died: RBXScriptConnection? = nil
+
+	local function stopListening()
+		if died ~= nil then
+			died:Disconnect()
+			died = nil
+		end
+	end
 
 	local function track(character: Model)
 		local humanoid = character:WaitForChild("Humanoid", 10)
@@ -23,7 +33,8 @@ function MyRole.start(store: MatchStore.MatchStore): () -> Role.Role
 			return
 		end
 		setHasBody(humanoid.Health > 0)
-		humanoid.Died:Connect(function()
+		stopListening()
+		died = humanoid.Died:Connect(function()
 			if player.Character == character then
 				setHasBody(false)
 			end
@@ -35,6 +46,7 @@ function MyRole.start(store: MatchStore.MatchStore): () -> Role.Role
 	end)
 	player.CharacterRemoving:Connect(function(character: Model)
 		if player.Character == nil or player.Character == character then
+			stopListening()
 			setHasBody(false)
 		end
 	end)

@@ -41,7 +41,8 @@
 		"Workspace": {
 			"$className": "Workspace",
 			"$properties": {
-				"FilteringEnabled": true
+				"FilteringEnabled": true,
+				"StreamingMinRadius": 256
 			},
 			"ArenaPreview": {
 				"$path": "preview/ArenaPreview.model.json"

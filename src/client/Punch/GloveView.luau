@@ -50,7 +50,6 @@ function GloveView.start(): GloveView
 	folder.Name = "Gloves"
 	folder.Parent = workspace
 	local entries: { [Model]: Entry } = {}
-	local connections: { RBXScriptConnection } = {}
 
 	local function forget(character: Model)
 		local entry = entries[character]
@@ -92,23 +91,17 @@ function GloveView.start(): GloveView
 		end
 	end
 
-	local function watchPlayer(player: Player)
-		table.insert(connections, player.CharacterAdded:Connect(track))
-		table.insert(connections, player.CharacterRemoving:Connect(forget))
-		if player.Character ~= nil then
-			track(player.Character)
-		end
-	end
-
-	table.insert(connections, Players.PlayerAdded:Connect(watchPlayer))
-	for _, player in Players:GetPlayers() do
-		watchPlayer(player)
-	end
-
 	local renderName = "PunchThemOffGloves"
 	-- Right after Roblox moves the characters, so the glove sticks to the body.
 	RunService:BindToRenderStep(renderName, Enum.RenderPriority.Character.Value + 1, function()
 		local now = os.clock()
+		-- Every player's character in the world has a glove, from the moment it is there (see Bodies.all).
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			if character ~= nil and character.Parent ~= nil then
+				track(character)
+			end
+		end
 		for character, entry in entries do
 			if character.Parent == nil then
 				forget(character)
@@ -181,9 +174,6 @@ function GloveView.start(): GloveView
 		end,
 		destroy = function()
 			RunService:UnbindFromRenderStep(renderName)
-			for _, connection in connections do
-				connection:Disconnect()
-			end
 			folder:Destroy()
 			table.clear(entries)
 		end,

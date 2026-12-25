@@ -1,7 +1,8 @@
 --!strict
 
 -- Finds the body that belongs to an id: a player's character, or a dummy that carries the id (a test fighter, see
--- Damages.BODY_ID_ATTRIBUTE). Also says whether a body is alive and whole. Works on the server and on every screen.
+-- Damages.BODY_ID_ATTRIBUTE). Also lists every body, and says whether one is alive and whole. Works on the server and
+-- on every screen.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
@@ -21,6 +22,29 @@ function Bodies.find(userId: number): Model?
 		end
 	end
 	return nil
+end
+
+-- Every body that is in the world right now and can be punched: the players' characters, the dummies and the test
+-- fighters.
+--
+-- What a screen draws on bodies (gloves, damage labels, splashes) goes through this list every frame instead of
+-- waiting for signals of the bodies themselves. Roblox takes an old body out of a player's world without destroying
+-- it, so a signal that still knows its own body would keep that body in the memory of the player's device for the
+-- rest of their visit. And a body can come back: a device that is short of memory lets go of what is far away.
+function Bodies.all(): { Model }
+	local list: { Model } = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character ~= nil and character.Parent ~= nil then
+			table.insert(list, character)
+		end
+	end
+	for _, tagged in CollectionService:GetTagged(Damages.PUNCHABLE_TAG) do
+		if tagged:IsA("Model") then
+			table.insert(list, tagged)
+		end
+	end
+	return list
 end
 
 -- The Humanoid and the root part of a body that is in the world and alive. Nil for anything else: no body at all, one

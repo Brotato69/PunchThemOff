@@ -12,7 +12,8 @@ export type Entry = {
 	name: string,
 	-- The character, if the fighter has one right now. A test fighter only has one during a match.
 	character: Model?,
-	-- Whether the player's device has loaded the game. Test fighters are always there.
+	-- Whether the player is ready to play: their device has loaded the game, and their saved data is here. Test
+	-- fighters always are.
 	arrived: boolean,
 	isTestFighter: boolean,
 }
@@ -29,7 +30,7 @@ export type Fighters = {
 
 local FightersModule = {}
 
--- `hasArrived` says whether a player's device has loaded the game. `testFighters` is nil outside Studio.
+-- `hasArrived` says whether a player is ready to play (see Entry.arrived). `testFighters` is nil outside Studio.
 function FightersModule.new(hasArrived: (player: Player) -> boolean, testFighters: TestFighters.TestFighters?): Fighters
 	local self = {} :: Fighters
 

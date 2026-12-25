@@ -7,9 +7,10 @@
 -- (which falls away section by section from 25 s; two gloves that meet on their way out clash, and both players hop
 -- back), and that player's name shows before everyone goes back to the lobby, where each fighter sees what the match
 -- paid them in coins and XP. New players punch the training dummy in the lobby as their tutorial, anyone waiting can
--- play Punch Park there, and a board shows who won the most matches this week. Coins buy cosmetics in the shop, and players choose what they wear in the Locker; everyone sees it. Matches
--- also fill the seasonal Battle Pass and the daily and weekly quests, whose rewards are given as they are earned, and
--- finishing every weekly quest gives a box. In Studio, test fighters join every match, so a match can be played alone.
+-- play Punch Park there, and a board shows who won the most matches this week. Coins buy cosmetics in the shop, and
+-- players choose what they wear in the Locker; everyone sees it. Matches also fill the seasonal Battle Pass and the
+-- daily and weekly quests, whose rewards are given as they are earned, and finishing every weekly quest gives a box. In
+-- Studio, test fighters join every match, so a match can be played alone.
 local Players = game:GetService("Players")
 local StarterPlayer = game:GetService("StarterPlayer")
 
@@ -35,6 +36,7 @@ local PlayerData = require(script.Parent.Data.PlayerData)
 local SettingsService = require(script.Parent.Data.SettingsService)
 local TestFighters = require(script.Parent.Dummies.TestFighters)
 local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
+local LaunchChecks = require(script.Parent.LaunchChecks)
 local Lobby = require(script.Parent.Lobby.Lobby)
 local PunchPark = require(script.Parent.Lobby.PunchPark)
 local Spawner = require(script.Parent.Lobby.Spawner)
@@ -114,8 +116,10 @@ local elimination: Elimination.Elimination
 local punches: PunchService.PunchService
 local referee: RefereeService.RefereeService
 
+-- Who can be put in a match: a player who is really there, with their own data. (Without it, a match could not be counted
+-- or paid.)
 local fighters = Fighters.new(function(player: Player): boolean
-	return spawner.hasArrived(player)
+	return spawner.hasArrived(player) and data.isReady(player)
 end, testFighters)
 
 -- The hop back from a glove clash: the server moves the players in it for a moment.
@@ -335,6 +339,7 @@ elimination = Elimination.start({
 		end
 	end,
 	removeBodySeconds = Config.match.removeBodySeconds,
+	missingBodySeconds = Config.match.missingBodySeconds,
 })
 
 -- Every screen sees the match and everyone's damage; only the player themselves sees their own data and AFK switch.
@@ -426,9 +431,23 @@ end)
 spawner = Spawner.start({
 	keepsWatching = backToLobby.keepsWatching,
 	respawnSeconds = Config.lobby.respawnSeconds,
+	retrySeconds = Config.lobby.respawnRetrySeconds,
 	onCharacter = function(player: Player, character: Model)
 		elimination.watch(player.UserId, character)
 	end,
 })
 
 Log.info("Main", "Punch Them Off server started (stage 10: Robux offers)")
+
+-- Studio only: what the owner still has to do before the game goes live.
+if RunService:IsStudio() then
+	local toDo = LaunchChecks.toDo({
+		at = os.time(),
+		serverSize = Players.MaxPlayers,
+		matchSize = Config.match.maxPlayers,
+		robux = Config.robux,
+	})
+	for index, line in toDo do
+		Log.info("Launch", `Before going live, {index} of {#toDo}: {line}`)
+	end
+end

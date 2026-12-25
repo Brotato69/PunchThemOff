@@ -14,6 +14,8 @@ local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 export type PlayerData = {
 	-- Waits until the player's data has loaded. Returns false if the player left or it could not load.
 	waitUntilLoaded: (player: Player) -> boolean,
+	-- Whether the player's data is here and can be changed right now.
+	isReady: (player: Player) -> boolean,
 	-- The player's own data as their screen should see it. Updates whenever the data changes. Nil until it has loaded.
 	viewGetter: (player: Player) -> (() -> PlayerProfile.View)?,
 	-- Whether the player has done the tutorial (punched the training dummy). Nil if their data is not loaded.
@@ -24,8 +26,9 @@ export type PlayerData = {
 	-- first that day. Nil if their data is not loaded.
 	matchBonuses: (player: Player, day: number) -> PlayerProfile.MatchBonuses?,
 	-- Counts a finished match for a player, with what it paid them: their quests, Battle Pass tiers and titles move on,
-	-- and every reward that earns is given at once (see PlayerProfile.recordMatch). Returns what they have after it, and
-	-- what it earned on top of its payout, or nil if their data is not loaded.
+	-- and every reward that earns is given at once (see PlayerProfile.recordMatch). All of it counts, or (if something
+	-- fails) none of it. Returns what they have after it, and what it earned on top of its payout, or nil if their data
+	-- is not loaded.
 	recordMatch: (player: Player, result: PlayerProfile.MatchResult) -> PlayerProfile.Totals?,
 	-- Counts a finished round of Punch Park and pays the coins it earned, up to the daily limit. Nil if the player's
 	-- data is not loaded.

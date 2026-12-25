@@ -38,7 +38,8 @@
 		"Workspace": {
 			"$className": "Workspace",
 			"$properties": {
-				"FilteringEnabled": true
+				"FilteringEnabled": true,
+				"StreamingMinRadius": 256
 			}
 		},
 		"Lighting": {

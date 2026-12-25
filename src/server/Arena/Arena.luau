@@ -289,8 +289,6 @@ function Arena.build(settings: Config.ArenaSettings?): Arena
 			if tileModel == nil then
 				return
 			end
-			tiles[id] = nil
-			sinking[tileModel] = true
 			for _, part in tileModel:GetDescendants() do
 				if part:IsA("BasePart") then
 					part.CanCollide = false
@@ -300,6 +298,9 @@ function Arena.build(settings: Config.ArenaSettings?): Arena
 			end
 			tileModel:SetAttribute(TileSchedule.FALLS_AT_ATTRIBUTE, nil)
 			tileModel:SetAttribute(TileSchedule.DROPPED_ATTRIBUTE, Workspace:GetServerTimeNow())
+			-- (Only now is it one of the fallen: if anything above failed, it is still a tile, and can be taken away.)
+			tiles[id] = nil
+			sinking[tileModel] = true
 			-- A little longer than the screens take to sink it, so none of them sees it vanish halfway.
 			task.delay(Config.tiles.fallSeconds + 0.5, function()
 				if sinking[tileModel] then

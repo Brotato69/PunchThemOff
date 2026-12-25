@@ -7,11 +7,16 @@
 -- A player always appears in the lobby, on the pad in front of the training dummy. A player who dies in the lobby (or
 -- resets) is back a moment later. A fighter who is out of the running match watches the rest of it instead, and
 -- everyone comes back to the lobby when it ends (MatchFlow asks for that).
+--
+-- Roblox sometimes fails to make a character. Then it is asked again, a little later each time, until the player has
+-- one: nobody is ever left behind without a character.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Climbing = require(ReplicatedStorage.Shared.Character.Climbing)
 local Log = require(ReplicatedStorage.Shared.Log)
+local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 
 export type Options = {
@@ -19,12 +24,15 @@ export type Options = {
 	keepsWatching: (userId: number) -> boolean,
 	-- How long after dying in the lobby a player comes back, in seconds.
 	respawnSeconds: number,
+	-- How long to wait before asking again when a character could not be made (see Config.lobby.respawnRetrySeconds).
+	retrySeconds: { number },
 	-- Told about every new character (to watch it).
 	onCharacter: (player: Player, character: Model) -> (),
 }
 
 export type Spawner = {
-	-- Whether the player's device has loaded the game. Only then can they join a match.
+	-- Whether the player's device has loaded the game, and no new character is on its way to them. Only then can they
+	-- join a match.
 	hasArrived: (player: Player) -> boolean,
 	-- Gives the player a fresh character in the lobby (unless one is already on its way).
 	toLobby: (player: Player) -> (),
@@ -56,7 +64,7 @@ function Spawner.start(options: Options): Spawner
 
 	local trove = Trove.new()
 	local arrived: { [Player]: boolean } = {}
-	-- Players whose new character is being made right now.
+	-- Players whose new character is being made right now (or tried again in a moment). Never two at once.
 	local loading: { [Player]: boolean } = {}
 
 	local function toLobby(player: Player)
@@ -64,13 +72,20 @@ function Spawner.start(options: Options): Spawner
 			return
 		end
 		loading[player] = true
+		local old = player.Character
 		task.spawn(function()
-			local ok, problem = pcall(function()
+			local tries = 0
+			Safely.persist("Spawn", options.retrySeconds, function(): boolean
+				-- Until they have a living character that is not the one they had.
+				local new = player.Character
+				return player.Parent == Players and (new == old or Bodies.living(new) == nil)
+			end, function()
+				tries += 1
 				player:LoadCharacterAsync()
 			end)
 			loading[player] = nil
-			if not ok then
-				Log.warn("Spawn", `Could not give {player.Name} a character: {problem}`)
+			if tries > 1 then
+				Log.info("Spawn", `{player.Name} needed {tries} tries to get a character`)
 			end
 		end)
 	end
@@ -121,7 +136,7 @@ function Spawner.start(options: Options): Spawner
 
 	return {
 		hasArrived = function(player: Player): boolean
-			return arrived[player] == true
+			return arrived[player] == true and loading[player] == nil
 		end,
 		toLobby = toLobby,
 		stop = function()

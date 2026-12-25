@@ -1,15 +1,15 @@
 # Testing checklist for the owner
 
-23 Dec 2026. This is what needs you: tests with several real players, real phones, controllers, real lag, saving and
+25 Dec 2026. This is what needs you: tests with several real players, real phones, controllers, real lag, saving and
 real Robux purchases. The agent can only play alone in Studio, with test fighters standing in for other players, so it
 cannot run these. Tick each box, and note anything odd (with the device and roughly when) in
 `docs/codex/PLAYTEST-LOG.md`, or tell the agent.
 
 ## What the agent already checked
 
-These passed on 22 and 23 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
+These passed between 22 and 25 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 616 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 618 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -63,7 +63,8 @@ real Robux purchases and the analytics dashboard.
 - [ ] The damage numbers, the alive counter and the kill feed are readable on a small phone held sideways.
 - [ ] The Shop, Locker, Battle Pass, Quests and Settings windows fit, scroll, and close.
 - [ ] The game stays smooth in a full fight with splashes and effects, and the phone does not get very hot after
-      10 minutes.
+      10 minutes. It is still as smooth after ten matches as after the first one.
+- [ ] On an old or cheap phone: opponents on the far side of the platform never vanish.
 - [ ] If Roblox shows a video ad while the game loads, the player still gets their character and the tutorial after
       it ends.
 
@@ -130,6 +131,18 @@ counted (72 of 72, and 53 of 53 on a 4G line), and none that clearly missed did.
 - [ ] Going over the edge is out: nobody can hang on the side of a tile or climb back up any more. Only a player who
       is barely over the edge can still step back.
 
+## A match always ends safely (new on 23 Dec)
+
+The agent put faults into the game on purpose in Studio: saved data that comes 25 seconds late, characters that fail
+to load, tiles that cannot drop, a broken body, an error halfway through paying, and a fight that hangs. Every match
+ended, everyone came back to the lobby with one character, and the next match was normal. You cannot test this by
+hand, but if anything like it ever happens, the Output window (in the published game: the developer console, F9)
+shows a line with "A step failed, and the game carried on" or "The fight is stuck". Please send that line to the
+agent.
+
+- [ ] In the published game: after joining, the countdown waits until your saved data is there (usually a second or
+      two), and a player is never left without a character.
+
 ## Glove clashes (new on 22 Dec)
 
 When two gloves on their way out meet, both punches end in a clash: a metal clank with the boing, a white spark, and
@@ -152,8 +165,17 @@ of the design note with test fighters; these need real players and your judgemen
 
 ## Before launch
 
+In Studio, the Output window lists what is left at the start of every playtest, as "[Launch] Before going live".
+
+- [ ] Set the server size (the most players in one server) to 8, in the place's settings on the Creator Hub or in
+      Studio. It is 60 now, but a match takes 8 players, and in a fuller server whoever joined last never gets a
+      turn. If you want bigger servers, tell the agent: then a fair queue has to be built first.
 - [ ] Set `Config.pass.firstSeason` to the launch Monday. Battle Pass progress made under the old dates (while
       testing the published game) starts again then.
 - [ ] Add season 2's rewards and its premium product before season 1 ends (see `docs/robux-setup.md`).
+- [ ] Let Roblox delete a player's data by itself when that player asks for it. On the Creator Dashboard, open the
+      game, then Configurations > Data stores manager > RTBF Deletion > Create Template, twice: a Standard Key for
+      data store `PlayerData_v1`, and an Ordered Key for data store `WeeklyWins_v1`. The key pattern of both is
+      `{UserId}` and the scope is `global`.
 - [ ] Make the Robux products and passes, paste their ids into `Config.robux`, and leave free trials off.
 - [ ] Decide about reward farming in small servers (the agent's 22 Dec review lists the options).

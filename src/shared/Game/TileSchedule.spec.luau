@@ -17,6 +17,7 @@ local TILES: Config.TileSettings = {
 	centreEvery = 4,
 	warnSeconds = 3,
 	fallSeconds = 1.2,
+	stuckAfterSeconds = 15,
 }
 
 local function ringOf(id: string): number

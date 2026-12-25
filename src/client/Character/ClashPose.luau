@@ -8,14 +8,12 @@
 -- It turns the shoulder joints through their Transform, after Roblox's animation has set it and before the physics step,
 -- as Roblox asks now that R15 bodies have AnimationConstraint joints (older Motor6D bodies work the same way). It blends
 -- from what the animation shows to the pose and back (see ClashRules.blendArm), so the arms never snap.
-local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local ClashRules = require(ReplicatedStorage.Shared.Game.ClashRules)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 
 local ClashPose = {}
 
@@ -122,11 +120,8 @@ function ClashPose.start()
 	local poses: { [Model]: Pose } = {}
 
 	-- A body that has just started hopping starts to show the pose.
-	local function consider(body: Instance?)
-		if body == nil or not body:IsA("Model") or poses[body] ~= nil then
-			return
-		end
-		if body:GetAttribute(ClashRules.HOP_ATTRIBUTE) == true then
+	local function consider(body: Model)
+		if poses[body] == nil and body:GetAttribute(ClashRules.HOP_ATTRIBUTE) == true then
 			local pose = newPose(body)
 			if pose ~= nil then
 				poses[body] = pose
@@ -137,11 +132,8 @@ function ClashPose.start()
 	-- After the animation has set the joints, before the physics step moves the parts.
 	RunService.PreSimulation:Connect(function(step: number)
 		-- Every body that can clash: players' characters and test fighters.
-		for _, player in Players:GetPlayers() do
-			consider(player.Character)
-		end
-		for _, tagged in CollectionService:GetTagged(Damages.PUNCHABLE_TAG) do
-			consider(tagged)
+		for _, body in Bodies.all() do
+			consider(body)
 		end
 		for body, pose in poses do
 			if body.Parent == nil then

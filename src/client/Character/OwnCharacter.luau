@@ -24,7 +24,8 @@ function OwnCharacter.start(): () -> ()
 
 	local function watch(character: Model)
 		local humanoid = character:WaitForChild("Humanoid", 10)
-		if humanoid == nil or not humanoid:IsA("Humanoid") then
+		-- (A character that is gone already has nothing left to watch.)
+		if humanoid == nil or not humanoid:IsA("Humanoid") or character.Parent == nil then
 			return
 		end
 		Climbing.switchOff(humanoid)
@@ -37,8 +38,8 @@ function OwnCharacter.start(): () -> ()
 		end)
 		-- The character is gone: stop watching it.
 		watching:Connect(character.AncestryChanged, function()
-			if character.Parent == nil then
-				watching:Destroy()
+			if not character:IsDescendantOf(game) then
+				trove:Remove(watching)
 			end
 		end)
 	end

@@ -385,6 +385,8 @@ These items are not decided yet. The agent builds a placeholder where needed and
 | Bombastic GitHub link | Owner | Added in Technical rules |
 | Final game name | Owner | Working title; check Roblox search first |
 | Tutorial dummy details | Agent | Agent decides within the rules above |
+| Server size on Roblox | Owner | Now 60, while a match takes 8, and the first 8 who joined always go first. The agent recommends a server size of 8; a fair queue for bigger servers would have to be built (23 Dec) |
+| A fight that gets stuck | Owner | Should not happen any more: tiles that fail are taken away, and a fighter without a body is out. If it does, it is only written to the log. Ending such a match without a winner, and what it would then pay, is the owner's choice (23 Dec) |
 | A glove that already hit someone and then meets another glove | Owner | It clashes, because it is still on its way out (the agent's reading of the 22 Dec note, see Glove clash); the owner can choose to let it pass through instead |
 
 ### Assumptions

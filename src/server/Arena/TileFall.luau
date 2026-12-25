@@ -3,6 +3,9 @@
 -- Makes the arena's tiles fall during a fight, on a schedule drawn fresh for every fight (TileSchedule): each section
 -- flashes and shakes on every screen for a few seconds, then drops into the water. When the fight ends, nothing more
 -- falls and the warnings go away; the whole platform is put back before the next match (MatchFlow).
+--
+-- The falling is what makes every fight end, so nothing may stop it: a tile that fails never keeps another one up, and
+-- one that is still there after the last drop is taken away.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -45,21 +48,31 @@ function TileFall.new(arena: Arena.Arena, random: Random?): TileFall
 			if wait > 0 then
 				task.wait(wait)
 			end
-			Safely.run("Tiles", function()
+			-- Screens count down to the drop by the server's clock, which they all share.
+			local dropsAt = Workspace:GetServerTimeNow() + math.max(0, startedAt + event.dropsAt - os.clock())
+			local failed = Safely.each("Tiles", event.tiles, function(_: number, id: string)
 				if event.kind == "Warn" then
-					-- Screens count down to the drop by the server's clock, which they all share.
-					local dropsAt = Workspace:GetServerTimeNow() + math.max(0, startedAt + event.dropsAt - os.clock())
-					for _, id in event.tiles do
-						arena.warnTile(id, dropsAt)
-					end
+					arena.warnTile(id, dropsAt)
 				else
-					for _, id in event.tiles do
-						arena.dropTile(id)
-					end
-					Log.debug("Tiles", `{table.concat(event.tiles, " and ")} fell at {event.at} s`)
+					arena.dropTile(id)
 				end
 			end)
+			if event.kind == "Drop" and failed == 0 then
+				Log.debug("Tiles", `{table.concat(event.tiles, " and ")} fell at {event.at} s`)
+			end
 		end
+		Safely.each("Tiles", arena.tileIds(), function(_: number, id: string)
+			Log.warn("Tiles", `{id} had not fallen, so it is taken away`)
+			arena.removeTile(id)
+		end)
+
+		-- Nobody has anything left to stand on. If the fight still goes on a while from now, something is wrong. That is
+		-- only written down: who wins is never made up.
+		task.wait(settings.stuckAfterSeconds)
+		Log.error(
+			"Tiles",
+			`The fight is stuck: it still goes on {settings.stuckAfterSeconds} s after the last tile fell`
+		)
 		running = nil
 	end
 

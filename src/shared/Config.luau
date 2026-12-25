@@ -39,6 +39,8 @@ export type TileSettings = {
 	warnSeconds: number,
 	-- How long a dropped tile takes to sink out of sight. It stops holding anyone up the moment it drops.
 	fallSeconds: number,
+	-- A fight that still goes on this many seconds after the last tile fell is stuck, and is written to the log.
+	stuckAfterSeconds: number,
 }
 
 export type GloveSettings = {
@@ -177,6 +179,8 @@ export type MatchSettings = {
 	-- A fighter who fell in the water is taken out of the world this many seconds later (after the splash), and then
 	-- watches the rest of the fight.
 	removeBodySeconds: number,
+	-- A fighter who has no living body for this many seconds during the fight is out (see MissingBodies).
+	missingBodySeconds: number,
 }
 
 -- The referee: during a fight the server watches where every fighter really is. A player's own computer moves their
@@ -234,6 +238,9 @@ export type LobbySettings = {
 	leaderboardOffset: Vector3,
 	-- A player in the lobby who dies (or resets) comes back after this many seconds.
 	respawnSeconds: number,
+	-- When Roblox could not make a player's character, it is asked again after these waits, in seconds. The last one
+	-- counts again and again, until it works.
+	respawnRetrySeconds: { number },
 	-- The training dummy comes back this many seconds after it fell in the water.
 	dummyRespawnSeconds: number,
 }
@@ -559,6 +566,7 @@ local tiles: TileSettings = {
 	centreEvery = 4,
 	warnSeconds = 3,
 	fallSeconds = 1.2,
+	stuckAfterSeconds = 15,
 }
 
 local glove: GloveSettings = {
@@ -646,6 +654,7 @@ local match: MatchSettings = {
 	winnerShownFor = 3,
 	creditSeconds = 6,
 	removeBodySeconds = 1,
+	missingBodySeconds = 2,
 }
 
 -- Starting values: a punching player may drift 2.5 studs (a lagging screen drifts about 1); nobody may average more
@@ -679,6 +688,7 @@ local lobby: LobbySettings = {
 	miniGameSize = Vector2.new(24, 32),
 	leaderboardOffset = Vector3.new(-27, 0, 2),
 	respawnSeconds = 2,
+	respawnRetrySeconds = { 1, 2, 4, 10 },
 	dummyRespawnSeconds = 2,
 }
 
@@ -778,7 +788,7 @@ local robux: RobuxSettings = {
 		{ item = "text_mega", robux = 249, passId = 0 },
 	},
 	premium = { robux = 399, products = { 0 }, insteadCoins = 5000 },
-	receiptsKept = 50,
+	receiptsKept = 500,
 	boostTickSeconds = 5,
 	askTries = 3,
 	askRetrySeconds = 3,

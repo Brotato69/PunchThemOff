@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Eligibility = require(ReplicatedStorage.Shared.Game.Eligibility)
 local Log = require(ReplicatedStorage.Shared.Log)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
@@ -70,14 +71,6 @@ function MatchService.start(
 		})
 	end
 
-	local function hasLivingCharacter(character: Model?): boolean
-		if character == nil or character.Parent == nil then
-			return false
-		end
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		return humanoid ~= nil and humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart") ~= nil
-	end
-
 	-- Everyone who could join a match right now, in the order they get a place.
 	local function eligibleUserIds(): { number }
 		if state.phase == Phase.Waiting then
@@ -90,7 +83,7 @@ function MatchService.start(
 				userId = entry.userId,
 				arrived = entry.arrived,
 				-- A test fighter gets its body when the match starts.
-				hasLivingCharacter = entry.isTestFighter or hasLivingCharacter(entry.character),
+				hasLivingCharacter = entry.isTestFighter or Bodies.living(entry.character) ~= nil,
 				afk = isAfk(entry.userId),
 				isDummy = entry.isTestFighter,
 			})

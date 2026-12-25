@@ -16,6 +16,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Offers = require(ReplicatedStorage.Shared.Game.Offers)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local RewardNotes = require(ReplicatedStorage.Shared.Game.RewardNotes)
+local Safely = require(ReplicatedStorage.Shared.Safely)
 local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local DevHooks = require(script.Parent.Parent.DevHooks)
 local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
@@ -36,11 +37,16 @@ local function pay(deps: Deps, userId: number, purchaseId: string, product: Offe
 	local granted, paid = deps.data.payReceipt(userId, purchaseId, product)
 	local player = Players:GetPlayerByUserId(userId)
 	if granted and paid ~= nil and player ~= nil then
-		local notes = RewardNotes.fromPaid(paid)
-		if #notes > 0 then
-			Net.rewards:fire(player, notes)
-		end
-		deps.onPaid(player, paid)
+		-- The purchase is paid and saved. Failing to tell somebody about it must not make it look unpaid.
+		Safely.run("Shop", function()
+			local notes = RewardNotes.fromPaid(paid)
+			if #notes > 0 then
+				Net.rewards:fire(player, notes)
+			end
+		end)
+		Safely.run("Shop", function()
+			deps.onPaid(player, paid)
+		end)
 	end
 	return granted
 end

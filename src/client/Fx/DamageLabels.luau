@@ -3,11 +3,12 @@
 -- Shows every fighter's damage percentage over their head, in the comic headline letters: it turns from white to
 -- yellow, orange and red as the punches add up (see DamageTag), and pops bigger for a moment each time it goes up.
 -- Above it stands the title the player wears, in its rarity's colour, so everyone sees it in a match.
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
@@ -123,65 +124,54 @@ end
 function DamageLabels.start(store: MatchStore.MatchStore)
 	-- A billboard only shows when it sits right in the PlayerGui (not inside a screen), pointed at its head.
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	-- Per body: the function that takes its label away.
-	local shown: { [Model]: () -> () } = {}
+	-- Per body: the head its label hangs over, and the function that takes the label away.
+	local shown: { [Model]: { head: BasePart, remove: () -> () } } = {}
 
 	local function hide(body: Model)
-		local unmount = shown[body]
-		if unmount ~= nil then
+		local current = shown[body]
+		if current ~= nil then
 			shown[body] = nil
-			unmount()
+			current.remove()
 		end
 	end
 
-	local function show(body: Model, id: string, owner: Player?)
-		hide(body)
-		task.spawn(function()
-			local found: Instance? = body:WaitForChild("Head", 10)
-			if found == nil or not found:IsA("BasePart") or body.Parent == nil then
-				return
-			end
-			local head: BasePart = found
-			shown[body] = Vide.mount(function()
-				return label(store, id, head, owner)
-			end, playerGui)
-			body.AncestryChanged:Connect(function()
-				if not body:IsDescendantOf(game) then
-					hide(body)
-				end
-			end)
-		end)
-	end
-
-	local function watchPlayer(player: Player)
-		local id = tostring(player.UserId)
-		player.CharacterAdded:Connect(function(character: Model)
-			show(character, id, player)
-		end)
-		if player.Character ~= nil then
-			show(player.Character, id, player)
-		end
-	end
-
-	Players.PlayerAdded:Connect(watchPlayer)
-	for _, player in Players:GetPlayers() do
-		watchPlayer(player)
-	end
-
-	-- Bodies that are not players (the practice dummy) carry their id themselves.
-	local function watchBody(instance: Instance)
-		if not instance:IsA("Model") then
+	local function show(body: Model, head: BasePart)
+		local owner = Players:GetPlayerFromCharacter(body)
+		-- (Bodies that are not players, like the practice dummy, carry their id themselves.)
+		local id = Damages.bodyId(body, if owner ~= nil then owner.UserId else nil)
+		if id == nil then
 			return
 		end
-		local id = Damages.bodyId(instance, nil)
-		if id ~= nil then
-			show(instance, id)
+		local remove = Vide.mount(function()
+			local made = label(store, id, head, owner)
+			-- Vide only stops updating what it mounted when that is taken away; the label itself has to go too, or
+			-- every label ever shown stays on the screen's list.
+			Vide.cleanup(made)
+			return made
+		end, playerGui)
+		shown[body] = { head = head, remove = remove }
+	end
+
+	-- Every body in the world with a head has its label, and the label goes with the body (see Bodies.all).
+	RunService.Heartbeat:Connect(function()
+		local here: { [Model]: boolean } = {}
+		for _, body in Bodies.all() do
+			local head = body:FindFirstChild("Head")
+			if head ~= nil and head:IsA("BasePart") then
+				here[body] = true
+				local current = shown[body]
+				if current == nil or current.head ~= head then
+					hide(body)
+					show(body, head)
+				end
+			end
 		end
-	end
-	CollectionService:GetInstanceAddedSignal(Damages.PUNCHABLE_TAG):Connect(watchBody)
-	for _, tagged in CollectionService:GetTagged(Damages.PUNCHABLE_TAG) do
-		watchBody(tagged)
-	end
+		for body in shown do
+			if not here[body] then
+				hide(body)
+			end
+		end
+	end)
 end
 
 return DamageLabels

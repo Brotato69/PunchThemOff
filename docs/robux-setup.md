@@ -1,6 +1,6 @@
 # Selling things for Robux: making the products
 
-The game sells eight things for Robux (stage 10 of the design):
+The game sells nine things for Robux (stage 10 of the design):
 
 - **Developer products** can be bought again and again: the four coin bundles, the 2x coin boost, and the premium
   Battle Pass (a new product every season).

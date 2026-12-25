@@ -110,12 +110,17 @@ local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: n
 	busy[spot] = (busy[spot] or 0) + 1
 	voice.play += 1
 	local thisPlay = voice.play
+	local ended: RBXScriptConnection? = nil
 	local function finish()
 		-- The end of the sound, the give-up timer and an early stop can all call this; only the first one counts.
 		if voice.play ~= thisPlay then
 			return
 		end
 		voice.play += 1
+		-- A sound that was stopped early never says it is done, so what waits for that goes now.
+		if ended ~= nil then
+			ended:Disconnect()
+		end
 		busy[spot] = math.max(0, (busy[spot] or 1) - 1)
 		table.insert(stock[spot], voice)
 	end
@@ -127,7 +132,7 @@ local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: n
 	voice.player.Volume = spot.volume * math.max(loudness or 1, 0)
 	voice.player.PlaybackSpeed = SoundSpots.speed(spot, math.random())
 	voice.player.TimePosition = 0
-	voice.player.Ended:Once(finish)
+	ended = voice.player.Ended:Once(finish)
 	task.delay(GIVE_UP_SECONDS, finish)
 	voice.player:Play()
 

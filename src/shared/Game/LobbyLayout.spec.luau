@@ -19,6 +19,7 @@ local SETTINGS: Config.LobbySettings = {
 	miniGameSize = Vector2.new(20, 30),
 	leaderboardOffset = Vector3.new(-24, 0, -6),
 	respawnSeconds = 2,
+	respawnRetrySeconds = { 1 },
 	dummyRespawnSeconds = 2,
 }
 

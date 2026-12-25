@@ -6,6 +6,8 @@
 -- RewardNotes). Each fighter is paid once: when the match ends, or, for a fighter who leaves the game before that, as
 -- they leave. A leaver counts as out at that moment and is paid at the place that gives them. Test fighters are never
 -- paid.
+--
+-- Every fighter is paid on their own: if something goes wrong with one, that is logged and the others still get theirs.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +19,7 @@ local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local RewardNotes = require(ReplicatedStorage.Shared.Game.RewardNotes)
+local Safely = require(ReplicatedStorage.Shared.Safely)
 local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
 local Fighters = require(script.Parent.Fighters)
 local MatchListener = require(script.Parent.MatchListener)
@@ -46,6 +49,9 @@ export type Dependencies = {
 	hasFriend: (player: Player) -> boolean,
 	-- Told about every payout, for the analytics.
 	report: (player: Player, report: Report) -> (),
+	-- Only tests give these two: how to find a player by their id, and how to show a player what they earned.
+	playerOf: ((userId: number) -> Player?)?,
+	show: ((player: Player, payout: Payout.Payout, notes: { RewardNotes.Note }) -> ())?,
 }
 
 export type PayoutService = MatchListener.Listener & {
@@ -84,7 +90,22 @@ local function knockOffsBy(state: State, userId: number): number
 	return count
 end
 
+-- The player in this server with this id, if they are (still) here.
+local function playerWith(userId: number): Player?
+	return Players:GetPlayerByUserId(userId)
+end
+
+-- Shows a player's pop-ups: what the match paid them, and what that got them.
+local function showOnScreen(player: Player, payout: Payout.Payout, notes: { RewardNotes.Note })
+	Net.payout:fire(player, payout)
+	if #notes > 0 then
+		Net.rewards:fire(player, notes)
+	end
+end
+
 function PayoutService.new(deps: Dependencies): PayoutService
+	local playerOf: (userId: number) -> Player? = deps.playerOf or playerWith
+	local show: (player: Player, payout: Payout.Payout, notes: { RewardNotes.Note }) -> () = deps.show or showOnScreen
 	-- The match as it was last seen, when the fight started (os.clock()), and who has been paid for it.
 	local latest = MatchMachine.new()
 	local fightStartedAt: number? = nil
@@ -97,13 +118,12 @@ function PayoutService.new(deps: Dependencies): PayoutService
 		if paid[userId] then
 			return
 		end
-		-- Marked first, so nothing that goes wrong below can ever pay them twice.
-		paid[userId] = true
 
 		local place, drew = MatchMachine.placeOf(state, userId)
 		local at = PlayerProfile.momentOf(os.time())
 		local bonuses = deps.data.matchBonuses(player, at.day)
 		if place == nil or bonuses == nil then
+			Log.warn("Payout", `{player.Name} could not be paid: their data is not here`)
 			return
 		end
 
@@ -125,6 +145,8 @@ function PayoutService.new(deps: Dependencies): PayoutService
 			boost = deps.data.boostFactor(player),
 		}, Config.rewards)
 
+		-- Marked right before their data changes, so nothing that goes wrong from here on can ever pay them twice.
+		paid[userId] = true
 		local totals = deps.data.recordMatch(player, {
 			won = state.winner == userId,
 			knockOffs = knockOffs,
@@ -134,14 +156,11 @@ function PayoutService.new(deps: Dependencies): PayoutService
 			at = at,
 		})
 		if totals == nil then
+			Log.warn("Payout", `{player.Name} could not be paid: their data is gone`)
 			return
 		end
 		if stayed then
-			Net.payout:fire(player, payout)
-			local notes = RewardNotes.fromGains(totals.gains, totals.boxes)
-			if #notes > 0 then
-				Net.rewards:fire(player, notes)
-			end
+			show(player, payout, RewardNotes.fromGains(totals.gains, totals.boxes))
 		end
 		local details = {
 			if drew then `{Payout.ordinal(place)}, draw` else Payout.ordinal(place),
@@ -180,12 +199,12 @@ function PayoutService.new(deps: Dependencies): PayoutService
 			fightStartedAt = os.clock()
 		elseif state.phase == Phase.Winner then
 			local endedAt = decidedAt(state)
-			for _, userId in state.fighters do
-				local player = Players:GetPlayerByUserId(userId)
-				if player ~= nil and not deps.fighters.isTestFighter(userId) then
+			Safely.each("Payout", state.fighters, function(_: number, userId: number)
+				local player = if deps.fighters.isTestFighter(userId) then nil else playerOf(userId)
+				if player ~= nil then
 					pay(player, state, endedAt, true)
 				end
-			end
+			end)
 		end
 	end
 
