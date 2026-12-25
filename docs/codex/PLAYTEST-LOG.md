@@ -266,3 +266,4 @@ In Roblox Studio on PC, with one real player, two test fighters (bodies run by t
 | 25 Dec | What the shop's previews cost | One preview in Studio's edit view, timed per frame | Small next to a frame of 16.7 ms | 0.02 to 0.51 ms, and nothing while the shop is shut: only one preview moves at a time | measured |
 | — | The new shop on a real phone, with a real controller, over a slow line, and with real Robux prices | — | — | — | NOT RUN: see docs/testing-checklist.md |
 | 25 Dec | Static checks and unit tests with the new shop | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 660 of 660 in 67 suites. No errors or warnings of the game in the log of any of these playtests | PASS |
+| 25 Dec | The line in the testing checklist that gives coins in Studio | A short Studio playtest with the version on GitHub, the line run on the server | 5,000 coins more | 5,000 coins on the HUD and in the shop; no errors | PASS |

@@ -173,6 +173,14 @@ of the design note with test fighters; these need real players and your judgemen
 
 The shop follows your Glove Bay design. This is its first version in the game, so your opinion counts most here.
 
+To give yourself 5,000 coins in Studio: press Play, click the Client/Server button at the top so that it says Server (the
+picture gets a green border), press Ctrl+9 for the Command Bar, paste this line and press Enter. Then click the button
+again to go back to Client. It only works in Studio.
+
+```lua
+game.ServerStorage.DevHooks.Coins:Invoke(game.Players:GetPlayers()[1], 5000)
+```
+
 - [ ] Compare it with your four pictures, on a computer and on a phone. Tell the agent what should be different.
 - [ ] Send the two things that were not in the ZIP: the approved Punch Them Off logo (a palm island stands in its place
       now), and the package with the art and lettering of the cosmetics (the game draws every picture itself now).
