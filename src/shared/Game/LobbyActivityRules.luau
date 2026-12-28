@@ -11,6 +11,14 @@ local LobbyActivityRules = {}
 -- A player who has a training dummy of their own carries this: how many of the tutorial's punches are in.
 LobbyActivityRules.TUTORIAL_ATTRIBUTE = "TutorialHits"
 
+-- How far to the left of their training dummy a new player's camera looks, in degrees: enough to see the dummy next to
+-- the character, while walking forward still leads to it.
+LobbyActivityRules.TUTORIAL_TURN = 18
+
+-- How far behind a new player their camera hangs at most, and how much room their view needs beside it, in studs.
+local VIEW_LENGTH = 14
+local VIEW_ROOM = 5
+
 -- How far below and above the floor the middle of a player's body still counts as in the field, in studs.
 local FIELD_BELOW = 1
 local FIELD_ABOVE = 12
@@ -62,6 +70,17 @@ function LobbyActivityRules.tutorialFrames(place: number): (CFrame, CFrame)
 	local player = Config.lobby.center + Vector3.new(settings.tutorialSpawnX, 0, z)
 	local dummy = Config.lobby.center + Vector3.new(settings.tutorialDummyX, 0, z)
 	return CFrame.lookAt(player, dummy), CFrame.lookAt(dummy, player)
+end
+
+-- Whether a spot on the floor is in the view of a new player who stands here, at their training dummy: on the line to
+-- where their camera hangs (see TutorialView), or close beside it.
+function LobbyActivityRules.inTutorialView(player: Vector3, spot: Vector3): boolean
+	local flat = Vector3.new(1, 0, 1)
+	local facing = LobbyActivityRules.tutorialFrames(1).Rotation
+	local line = (facing * CFrame.Angles(0, math.rad(LobbyActivityRules.TUTORIAL_TURN), 0)).LookVector * -VIEW_LENGTH
+	local offset = (spot - player) * flat
+	local along = math.clamp(offset:Dot(line) / line:Dot(line), 0, 1)
+	return (offset - line * along).Magnitude < VIEW_ROOM
 end
 
 -- The coins each player gets for a dummy that fell, by user id. `last` is who hit it last, and `hits` when each player

@@ -26,8 +26,10 @@ type Prop = {
 	listener: RBXScriptConnection,
 }
 
--- How see-through something in the way gets (0 not at all, 1 gone), and how fast, per second.
+-- How see-through something in the way gets (0 not at all, 1 gone; a dummy, with all its parts, more than the rest), and
+-- how fast, per second.
 local FADED = 0.82
+local DUMMY_FADED = 0.95
 local FADE_SPEED = 5
 -- Things this close to the line from the camera to the character are in the way as well, in studs.
 local MARGIN = 0.6
@@ -108,7 +110,7 @@ function SeeThrough.start()
 			end
 			local frame = if prop.root ~= nil then prop.root.CFrame else prop.frame
 			local blocks = LobbyLayout.crosses(frame, prop.half + Vector3.one * MARGIN, eye, goal)
-			local target = if blocks then FADED else 0
+			local target = if not blocks then 0 elseif prop.root ~= nil then DUMMY_FADED else FADED
 			if prop.faded == target then
 				continue
 			end

@@ -77,6 +77,42 @@ describe("The lobby's layout", function()
 		local behind = dummy.Position + first.LookVector * 4
 		expect(LobbyLayout.isOverFloor(Config.lobby, behind)).toBe(false)
 	end)
+
+	it("knows the view of a new player at their training dummy", function()
+		local player, dummy = LobbyActivityRules.tutorialFrames(5)
+		local at = player.Position
+		local turned = player.Rotation * CFrame.Angles(0, math.rad(LobbyActivityRules.TUTORIAL_TURN), 0)
+		-- Where the camera hangs, and what is between it and the player.
+		expect(LobbyActivityRules.inTutorialView(at, at - turned.LookVector * 12)).toBe(true)
+		expect(LobbyActivityRules.inTutorialView(at, at - turned.LookVector * 6 + Vector3.yAxis * 4)).toBe(true)
+		-- Not their own dummy, nor what is far beside or behind them.
+		expect(LobbyActivityRules.inTutorialView(at, dummy.Position)).toBe(false)
+		expect(LobbyActivityRules.inTutorialView(at, at - turned.LookVector * 12 + turned.RightVector * 7)).toBe(false)
+		expect(LobbyActivityRules.inTutorialView(at, at - turned.LookVector * 25)).toBe(false)
+	end)
+
+	it("leaves the hopping dummies room outside the view of one new player, at every tutorial place", function()
+		local settings = Config.lobbyActivities
+		local middle, half = settings.roamingCenter, settings.roamingHalfSize
+		for place = 1, settings.tutorialSlots do
+			local player = LobbyActivityRules.tutorialFrames(place)
+			local free, all = 0, 0
+			for x = middle.X - half.X, middle.X + half.X do
+				for z = middle.Y - half.Y, middle.Y + half.Y do
+					all += 1
+					if
+						not LobbyActivityRules.inTutorialView(
+							player.Position,
+							Config.lobby.center + Vector3.new(x, 0, z)
+						)
+					then
+						free += 1
+					end
+				end
+			end
+			expect(free / all > 0.4).toBe(true)
+		end
+	end)
 end)
 
 describe("LobbyActivityRules.tutorialPlace", function()

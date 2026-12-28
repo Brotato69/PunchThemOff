@@ -264,8 +264,9 @@ function PunchPark.start(options: Options): PunchPark
 	end
 
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
-		-- (Their round was ended and paid before this, see `leaving`.)
-		rounds[player] = nil
+		-- Roblox tells the listeners that a player leaves in no fixed order: when this comes before `leaving`, their data
+		-- is still there and their round is paid here; when it comes after, there is no round left to pay.
+		endRound(player, "Left")
 		nextRoundAt[player] = nil
 		idleAt[player] = nil
 	end)

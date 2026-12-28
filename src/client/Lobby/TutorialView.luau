@@ -11,10 +11,8 @@ local LobbyActivityRules = require(ReplicatedStorage.Shared.Game.LobbyActivityRu
 
 local TutorialView = {}
 
--- How far down the camera looks on the character, and how far to the left of the dummy it looks, in degrees: enough to
--- see the dummy next to the character, while walking forward still leads to it.
+-- How far down the camera looks on the character, in degrees.
 local PITCH = 25
-local TURN = 18
 
 local function turnToDummy()
 	local camera = Workspace.CurrentCamera
@@ -27,7 +25,7 @@ local function turnToDummy()
 	local distance = (focus - camera.CFrame.Position).Magnitude
 	camera.CFrame = CFrame.new(focus)
 		* place.Rotation
-		* CFrame.Angles(0, math.rad(TURN), 0)
+		* CFrame.Angles(0, math.rad(LobbyActivityRules.TUTORIAL_TURN), 0)
 		* CFrame.Angles(math.rad(-PITCH), 0, 0)
 		* CFrame.new(0, 0, distance)
 end

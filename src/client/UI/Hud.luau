@@ -816,7 +816,10 @@ function Hud.mount(
 					Size = UDim2.fromOffset(460, 86),
 					BackgroundColor3 = Style.RED,
 					Radius = 16,
-					Visible = showTutorial,
+					-- (Not during a round of Punch-a-Pop: there are other things to punch then.)
+					Visible = function(): boolean
+						return showTutorial() and not inPark()
+					end,
 					text({
 						Name = "Title",
 						Position = UDim2.fromOffset(12, 6),

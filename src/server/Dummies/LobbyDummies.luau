@@ -48,6 +48,12 @@ export type LobbyDummies = {
 	callGolden: () -> (),
 }
 
+-- A player in the lobby: their body, and whether they still stand at their own training dummy.
+type Here = {
+	root: BasePart,
+	learning: boolean,
+}
+
 type Entry = {
 	body: Model,
 	bodyId: string,
@@ -65,9 +71,10 @@ type Entry = {
 local SINK_SECONDS = 1
 -- A dummy that lands on the arena, or this close around it, counts as knocked off too, in studs.
 local ARENA_MARGIN = 10
--- A new dummy does not appear this close to a player, in studs, if there is another spot in this many tries.
+-- A new dummy does not appear this close to a player, in studs, and no dummy goes and stands in a new player's view of
+-- their training dummy, if there is another spot in this many tries.
 local PLAYER_ROOM = 5
-local SPOT_TRIES = 6
+local SPOT_TRIES = 8
 
 local NORMAL: Dummy.Look = {
 	displayName = "",
@@ -108,25 +115,30 @@ function LobbyDummies.start(options: Options): LobbyDummies
 			)
 	end
 
-	-- The bodies of the players in the lobby.
-	local function playersHere(): { BasePart }
-		local list: { BasePart } = {}
+	-- The players in the lobby.
+	local function playersHere(): { Here }
+		local list: { Here } = {}
 		for _, player in Players:GetPlayers() do
 			local _, root = Bodies.living(player.Character)
 			if root ~= nil and options.isLobbyPlayer(player) then
-				table.insert(list, root)
+				local learning = player:GetAttribute(LobbyActivityRules.TUTORIAL_ATTRIBUTE) ~= nil
+				table.insert(list, { root = root, learning = learning })
 			end
 		end
 		return list
 	end
 
-	local function openSpot(players: { BasePart }): Vector3
+	-- A spot out of everybody's way: this far from every player, and in nobody's view of their training dummy.
+	local function openSpot(players: { Here }, room: number): Vector3
 		local spot = randomSpot()
 		for _ = 2, SPOT_TRIES do
 			local taken = false
-			for _, root in players do
-				local apart = (root.Position - spot) * Vector3.new(1, 0, 1)
-				taken = taken or apart.Magnitude < PLAYER_ROOM
+			for _, here in players do
+				local at = here.root.Position
+				local apart = (at - spot) * Vector3.new(1, 0, 1)
+				taken = taken
+					or apart.Magnitude < room
+					or (here.learning and LobbyActivityRules.inTutorialView(at, spot))
 			end
 			if not taken then
 				break
@@ -136,10 +148,11 @@ function LobbyDummies.start(options: Options): LobbyDummies
 		return spot
 	end
 
-	local function add(slot: number, players: { BasePart })
+	local function add(slot: number, players: { Here })
 		local rare = slot == rareSlot
 		local bodyId = `LobbyDummy_{slot}`
-		local floor = CFrame.new(openSpot(players)) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
+		local spot = openSpot(players, PLAYER_ROOM)
+		local floor = CFrame.new(spot) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
 		local body = Dummy.build({
 			look = if rare then GOLDEN else NORMAL,
 			name = if rare then "GoldenDummy" else `HopDummy{slot}`,
@@ -245,7 +258,7 @@ function LobbyDummies.start(options: Options): LobbyDummies
 			elseif #players > 0 and now >= entry.nextHopAt and not options.isDown(entry.body) then
 				-- (With nobody in the lobby to see it, they stand still.)
 				entry.nextHopAt = now + tuning.roamingHopSeconds * random:NextNumber(0.85, 1.15)
-				entry.moves.hop(randomSpot())
+				entry.moves.hop(openSpot(players, 0))
 			end
 		end
 		if #players == 0 then
