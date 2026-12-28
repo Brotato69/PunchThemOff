@@ -252,7 +252,7 @@ describe("Cosmetics", function()
 		player:SetAttribute(Cosmetics.attribute("ComicText"), "text_bonk")
 		expect(Cosmetics.wornBy(player, "Glove")).toBe("glove_lava")
 		expect(Cosmetics.wornBy(player, "ComicText")).toBe("text_bonk")
-		-- A test fighter or the training dummy has no player.
+		-- A test fighter or a lobby dummy has no player.
 		expect(Cosmetics.wornBy(nil, "Splash")).toBe("splash_classic")
 		player:Destroy()
 	end)

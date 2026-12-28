@@ -29,7 +29,7 @@ local Punches = require(script.Parent.Punches)
 
 local PunchService = {}
 
--- Models with this tag can be punched even though no player owns them (the training dummy, test fighters).
+-- Models with this tag can be punched even though no player owns them (the lobby's dummies, test fighters).
 PunchService.punchableTag = Damages.PUNCHABLE_TAG
 
 export type Options = {
@@ -41,7 +41,7 @@ export type Options = {
 	mayHit: ((attackerId: number, victim: Model) -> boolean)?,
 	-- Told about every hit the server decides on, with the puncher's id (a player's, or a test fighter's) and where the
 	-- glove touched; answers with the damage the victim has now if the hit counted (0 for something without damage, like
-	-- a Punch Park target), or nil if it did not. Only a hit that counted is shown on the screens, and only then is the
+	-- a pop of Punch-a-Pop), or nil if it did not. Only a hit that counted is shown on the screens, and only then is the
 	-- punch no miss. Nil: every hit counts, with no damage.
 	onHit: ((attackerId: number, victim: Model, position: Vector3, direction: Vector3) -> number?)?,
 	-- Told every time a player's punch starts.
@@ -51,7 +51,7 @@ export type Options = {
 	mayClash: ((a: number, b: number) -> boolean)?,
 	-- Told about every glove clash the server decides on (nobody is hit; see Punches.Clash), before every screen is.
 	onClash: ((clash: Punches.Clash) -> ())?,
-	-- Things that are no character but can be punched right now (Punch Park's targets). Nil: none.
+	-- Things that are no character but can be punched right now (the pops of Punch-a-Pop). Nil: none.
 	targets: (() -> { Punches.Body })?,
 }
 
@@ -66,9 +66,6 @@ export type PunchService = {
 	-- Studio tests only: makes a body that is no player (a test fighter with this id) throw a punch, as if it had
 	-- pressed punch. Returns whether the punch started.
 	punchAs: (id: number, body: Model) -> boolean,
-	-- Reserved server-only stationary launcher; never exposed through Net.
-	punchFrom: (id: number, body: Model, origin: Vector3, direction: Vector3) -> number?,
-	forgetLauncher: (id: number) -> (),
 	stop: () -> (),
 }
 
@@ -265,27 +262,6 @@ function PunchService.start(options: Options?): PunchService
 			end
 		end,
 		lockedUntil = punches.lockedUntil,
-		punchFrom = function(id: number, body: Model, origin: Vector3, direction: Vector3): number?
-			if id ~= -900001 or not body:IsDescendantOf(Workspace) then
-				return nil
-			end
-			local now = os.clock()
-			if not punches.start(id, body, now, nil) then
-				return nil
-			end
-			punches.aim(id, {
-				direction = PunchRules.flatDirection(direction),
-				heldAt = function(_elapsed)
-					return origin
-				end,
-			})
-			return now
-		end,
-		forgetLauncher = function(id: number)
-			if id == -900001 then
-				punches.forget(id)
-			end
-		end,
 		punchAs = function(id: number, body: Model): boolean
 			if not startPunch(id, body) then
 				return false

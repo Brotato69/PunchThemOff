@@ -131,9 +131,8 @@ function PunchRules.glovesTouch(
 	return closest <= 2 * glove.hitRadius, closest
 end
 
--- Whether the glove, moving straight from `from` to `to`, touches a Punch Park target (or its start button) whose middle
--- is at `body`: a round body of `bodyRadius`. Avatars are hit where their real body parts are instead
--- (AdaptiveHitboxes).
+-- Whether the glove, moving straight from `from` to `to`, touches a pop of Punch-a-Pop whose middle is at `body`: a round
+-- body of `bodyRadius`. Avatars are hit where their real body parts are instead (AdaptiveHitboxes).
 function PunchRules.hits(from: Vector3, to: Vector3, body: Vector3, glove: Config.GloveSettings): boolean
 	-- Height: the glove must be between the body's feet and the top of its head.
 	local height = to.Y - body.Y

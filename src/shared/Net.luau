@@ -40,7 +40,7 @@ type NetMap = {
 	-- puncher's own screen already drew it when they pressed.
 	punched: Remo.ServerToClient<number>,
 	-- Server -> all screens: this player's glove (their id) hit this character, touching it here, and the damage it has
-	-- now (with this punch counted; 0 for a Punch Park target). The damage decides how big the hit looks. Last comes the
+	-- now (with this punch counted; 0 for a pop of Punch-a-Pop). The damage decides how big the hit looks. Last comes the
 	-- number the puncher's screen gave the punch (0 for a test fighter).
 	hit: Remo.ServerToClient<number, Model, Vector3, number, number>,
 	-- Server -> all screens: the gloves of these fighters (their ids) clashed here. Nobody was hit: their gloves spring
@@ -55,11 +55,14 @@ type NetMap = {
 	setAfk: Remo.ClientToServer<boolean>,
 	-- Screen -> server: "I was knocked out; take me back to the lobby instead of watching the rest of the fight."
 	backToLobby: Remo.ClientToServer<>,
-	-- Server -> one screen: your Punch Park round runs until this server time, and you have this many points so far.
+	-- Server -> one screen: your round of Punch-a-Pop runs until this server time, and you have this many points so far.
 	parkRound: Remo.ServerToClient<number, number>,
-	-- Server -> one screen: your Punch Park round is over, with this score; your best is now this, whether this round
+	-- Server -> one screen: your round of Punch-a-Pop is over, with this score; your best is now this, whether this round
 	-- beat it, the coins it paid, and whether the daily coin limit held some or all of them back.
 	parkResult: Remo.ServerToClient<number, number, boolean, number, boolean>,
+	-- Server -> one screen: something you did in the lobby paid off, in these words, with this many coins (0 when the
+	-- daily limit held them all back).
+	lobbyReward: Remo.ServerToClient<string, number>,
 	-- Server -> one screen: what the match you were in paid you (for the pop-up in the lobby).
 	payout: Remo.ServerToClient<Payout.Payout>,
 	-- Server -> one screen: you did nothing in a few matches in a row, so you were switched to AFK.
@@ -117,6 +120,7 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	backToLobby = Remo.remote(),
 	parkRound = Remo.remote(t.number, t.number),
 	parkResult = Remo.remote(t.number, t.number, t.boolean, t.number, t.boolean),
+	lobbyReward = Remo.remote(t.string, t.number),
 	payout = Remo.remote(t.interface({
 		lines = t.array(t.interface({
 			kind = t.literal(
@@ -135,6 +139,13 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 		})),
 		coins = t.number,
 		xp = t.number,
+		summary = t.optional(t.interface({
+			place = t.number,
+			secondsAlive = t.number,
+			hitCount = t.number,
+			knockOffs = t.number,
+			drew = t.boolean,
+		})),
 	})),
 	afkNotice = Remo.remote(),
 	dataFailed = Remo.remote(),

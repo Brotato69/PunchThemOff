@@ -79,7 +79,7 @@ export type GloveSettings = {
 	heldChestShare: number,
 	-- The middle of the glove is never held higher than this above the floor its owner stands on, in studs. Roblox
 	-- avatars are 4 to 10 studs tall: without this, a tall one would punch right over the head of a small one (and over
-	-- the Punch Park targets). A standard avatar holds its glove lower than this anyway.
+	-- the pops of Punch-a-Pop). A standard avatar holds its glove lower than this anyway.
 	heldMostHeight: number,
 	-- How big the glove is for hits (the ball of the fist, its radius), in studs. It is the same for every avatar and
 	-- every glove skin.
@@ -88,8 +88,8 @@ export type GloveSettings = {
 	-- this much short of one still counts, in studs, for curved body shapes. A starting value to check against what
 	-- punches look like.
 	bodyContactTolerance: number,
-	-- The Punch Park targets and their start button are no avatars: each counts as a round body of this radius, this far
-	-- below and above its middle, in studs, with its middle this high above the floor.
+	-- The pops of Punch-a-Pop are no avatars: each counts as a round body of this radius, this far below and above its
+	-- middle, in studs, with its middle this high above the floor.
 	bodyRadius: number,
 	bodyBelow: number,
 	bodyAbove: number,
@@ -222,16 +222,16 @@ export type RefereeSettings = {
 	holdMaxSeconds: number,
 }
 
--- The lobby: an island next to the arena where players wait, and where new players punch the training dummy.
+-- The lobby: a compact island next to the arena where players wait. Its left half (as seen from where players appear,
+-- facing the arena) is the field of Punch-a-Pop; the spawn, the tutorial, the hopping dummies and the weekly wins board
+-- are on the right. How it looks is LobbyArt's.
 export type LobbySettings = {
 	-- The middle of the lobby's floor (its top surface), and the size of the floor along X and Z, in studs.
 	center: Vector3,
 	size: Vector2,
-	-- Where players appear, and where the training dummy stands, from the middle of the floor. Players appear facing
-	-- the dummy.
+	-- Where players appear, facing the arena, from the middle of the floor.
 	spawnOffset: Vector3,
-	dummyOffset: Vector3,
-	-- Where Punch Park (the lobby mini-game) is, from the middle of the floor, and its size.
+	-- Where the field of Punch-a-Pop is, from the middle of the floor, and its size.
 	miniGameOffset: Vector3,
 	miniGameSize: Vector2,
 	-- Where the weekly wins leaderboard stands, from the middle of the floor. It faces the spawn.
@@ -241,50 +241,101 @@ export type LobbySettings = {
 	-- When Roblox could not make a player's character, it is asked again after these waits, in seconds. The last one
 	-- counts again and again, until it works.
 	respawnRetrySeconds: { number },
-	-- The training dummy comes back this many seconds after it fell in the water.
-	dummyRespawnSeconds: number,
 }
 
--- One target in Punch Park: it slides back and forth along its lane, across the park's length.
-export type ParkTarget = {
-	-- Where the middle of its lane is, from the middle of the park: across (X) and along (Z), in studs.
-	lane: Vector2,
-	-- How far it slides to either side of the middle of its lane, in studs, and how long one swing there and back
-	-- takes, in seconds.
-	swing: number,
-	swingSeconds: number,
-	-- Where in its swing it starts (0 to 1), so the targets do not all move together.
-	start: number,
-	-- Points for punching it. The golden target is worth more.
-	points: number,
-	golden: boolean,
-}
-
--- Punch Park, the lobby mini-game: punching the start button begins a short round, and every target punched in it
--- scores points. The best score is saved. The park is the spot kept free in the lobby (see LobbySettings).
+-- Punch-a-Pop, the lobby mini-game: 24 holes everyone in the field shares. Walking into the field starts a player's own
+-- timer, and the first valid punch on a pop gets its points. The best score is saved. When pops come up, and what they
+-- are worth, is in LobbyActivitySettings.
 export type ParkSettings = {
 	-- How long a round lasts, in seconds.
 	roundSeconds: number,
-	-- How long a punched target stays down before it pops back up, in seconds.
+	-- How long a hole stays empty after its pop went down, in seconds.
 	targetDownSeconds: number,
-	-- Where the start button and the score board stand, from the middle of the park (across, along), in studs.
-	startButton: Vector2,
+	-- The holes stand in rows around the middle of the field: how many across (X) and along (Z), and how far apart, in
+	-- studs from middle to middle.
+	columns: number,
+	rows: number,
+	spacing: Vector2,
+	-- Where the scoreboard stands, from the middle of the field (across, along), in studs.
 	board: Vector2,
-	-- How many players the board shows.
+	-- How many players the scoreboard ranks.
 	boardSize: number,
-	targets: { ParkTarget },
-	-- The coins a round pays: one for every `pointsPerCoin` points, at most `coinsPerRound`, and Punch Park pays at
-	-- most `coinsPerDay` coins a day (the day changes at 00:00 UTC), so matches stay the main way to earn.
+	-- The coins a round pays: one for every `pointsPerCoin` points, at most `coinsPerRound`.
 	pointsPerCoin: number,
 	coinsPerRound: number,
+	-- The most coins a player earns in a day with everything in the lobby that can be done again and again (Punch-a-Pop
+	-- and the hopping dummies together), so matches stay the main way to earn. The day changes at 00:00 UTC.
 	coinsPerDay: number,
 }
 
--- The coins and XP a match pays every fighter (see Payout). XP is the coins from taking part, time alive, knock-offs
--- and placement; the first-match, first-of-the-day and friend bonuses add coins only.
+-- What there is to do in the lobby: the three-punch tutorial, the pops of Punch-a-Pop, and the dummies that hop around
+-- on the right. Every number is a starting value, to tune after playtests.
+export type LobbyActivitySettings = {
+	-- The tutorial: this many punches send a new player's own dummy flying, which pays these coins, once.
+	tutorialHits: number,
+	tutorialCoins: number,
+	-- The places for it, along the right waterfront: how many there are, where the first one is and how far apart they
+	-- are (along Z), and where the player and the dummy stand (along X), in studs from the middle of the floor. The
+	-- dummy has the water behind it.
+	tutorialSlots: number,
+	tutorialFirstZ: number,
+	tutorialSpacing: number,
+	tutorialSpawnX: number,
+	tutorialDummyX: number,
+	-- A punch before the last one knocks the dummy back this far (studs); it swings back in this many seconds.
+	tutorialRecoil: number,
+	tutorialResetSeconds: number,
+	-- The dummy is gone this many seconds after the last punch.
+	tutorialFinishSeconds: number,
+	-- How often the server looks at the lobby (who is in the field, which dummy fell), in seconds.
+	lobbyCheckSeconds: number,
+	-- How long a pop stays up when nobody punches it. For `popGraceSeconds` after that a punch still counts, because a
+	-- player's screen runs a little behind the server.
+	popVisibleSeconds: number,
+	popGraceSeconds: number,
+	-- How many pops are up at once: this many, plus this many more for every player in the field.
+	popMinTargets: number,
+	popTargetsPerPlayer: number,
+	-- The chance that a pop is golden (0 to 1), and the points it gives. A red one gives 1.
+	popGoldChance: number,
+	popGoldPoints: number,
+	-- A player who stays in the field starts their next round this long after the last one, in seconds.
+	popRestartSeconds: number,
+	-- The hopping dummies: how many there are, where they hop around (the middle of that place, from the middle of the
+	-- floor along X and Z, and half its size, in studs), how they move, and how soon after a fall a new one comes, in
+	-- seconds.
+	roamingCount: number,
+	roamingCenter: Vector2,
+	roamingHalfSize: Vector2,
+	roamingWalkSpeed: number,
+	roamingJumpHeight: number,
+	roamingHopSeconds: number,
+	roamingRespawnSeconds: number,
+	-- A dummy that falls counts for the player who hit it last, if that was at most this many seconds before.
+	roamingCreditSeconds: number,
+	-- Knocking off a dummy pays these coins.
+	normalKnockOffCoins: number,
+	-- The golden dummy: everyone who hit it in the last `contributionSeconds` gets `rareHitCoins` when it is knocked off,
+	-- and the last one to hit it gets `rareFinishCoins` on top.
+	contributionSeconds: number,
+	rareHitCoins: number,
+	rareFinishCoins: number,
+	-- It comes this long after the last one left (somewhere between these two), and leaves again after its lifetime, in
+	-- seconds.
+	rareMinSeconds: number,
+	rareMaxSeconds: number,
+	rareLifetimeSeconds: number,
+	-- How long the message about a lobby reward stays on the screen, in seconds.
+	lobbyToastSeconds: number,
+}
+
+-- The coins and XP a match pays every fighter (see Payout). XP is the XP for taking part and the coins from time alive,
+-- knock-offs and placement; the first-match, first-of-the-day and friend bonuses add coins only.
 export type RewardSettings = {
-	-- For every fighter who took part (walked or punched during the fight).
+	-- For every fighter who took part (walked or punched during the fight): the coins, and the XP. They are set apart, so
+	-- the coins can be tuned without making the Battle Pass faster or slower.
 	takingPart: number,
+	takingPartXp: number,
 	-- `aliveCoins` for every whole `aliveSeconds` a fighter stays in the fight, counted from "GO!".
 	aliveCoins: number,
 	aliveSeconds: number,
@@ -356,7 +407,7 @@ export type Quest = {
 }
 
 -- The quests (stage 9). Daily quests start again at 00:00 UTC, weekly quests on Monday at 00:00 UTC. Only matches the
--- player took part in count (walked or punched), and Punch Park never counts. Finishing every weekly quest gives a box.
+-- player took part in count (walked or punched), and the lobby never counts. Finishing every weekly quest gives a box.
 export type QuestSettings = {
 	daily: { Quest },
 	weekly: { Quest },
@@ -646,7 +697,7 @@ local damage: DamageSettings = {
 local match: MatchSettings = {
 	minPlayers = 2,
 	maxPlayers = 8,
-	lobbyCountdown = 15,
+	lobbyCountdown = 10,
 	introSeconds = 3,
 	goShownFor = 1,
 	winnerShownFor = 3,
@@ -680,41 +731,72 @@ local referee: RefereeSettings = {
 local lobby: LobbySettings = {
 	center = Vector3.new(0, 20, 130),
 	size = Vector2.new(64, 44),
-	spawnOffset = Vector3.new(-14, 0, 12),
-	dummyOffset = Vector3.new(-14, 0, -2),
-	miniGameOffset = Vector3.new(16, 0, 0),
-	miniGameSize = Vector2.new(24, 32),
-	leaderboardOffset = Vector3.new(-27, 0, 2),
+	spawnOffset = Vector3.new(10, 0, 14),
+	miniGameOffset = Vector3.new(-16, 0, 0),
+	miniGameSize = Vector2.new(32, 44),
+	leaderboardOffset = Vector3.new(21, 0, -20),
 	respawnSeconds = 2,
 	respawnRetrySeconds = { 1, 2, 4, 10 },
-	dummyRespawnSeconds = 2,
 }
 
--- The park is 24 studs across and 32 along. Players come in from the spawn side (across = -12), where the start button
--- is; the targets slide in five lanes, the golden one fastest.
+-- A round of 15 points or more pays the full 5 coins, and 15 such rounds reach the daily limit.
 local park: ParkSettings = {
 	roundSeconds = 20,
-	targetDownSeconds = 1,
-	startButton = Vector2.new(-9, -12),
-	board = Vector2.new(13, 0),
+	targetDownSeconds = 0.65,
+	columns = 4,
+	rows = 6,
+	spacing = Vector2.new(7, 6.4),
+	board = Vector2.new(0, -20.8),
 	boardSize = 5,
-	targets = {
-		{ lane = Vector2.new(-6, 0), swing = 9, swingSeconds = 4, start = 0, points = 1, golden = false },
-		{ lane = Vector2.new(-2, 0), swing = 11, swingSeconds = 5, start = 0.5, points = 1, golden = false },
-		{ lane = Vector2.new(2, 0), swing = 11, swingSeconds = 2.4, start = 0.2, points = 3, golden = true },
-		{ lane = Vector2.new(6, 0), swing = 11, swingSeconds = 4.5, start = 0.75, points = 1, golden = false },
-		{ lane = Vector2.new(10, 0), swing = 9, swingSeconds = 3.5, start = 0.35, points = 1, golden = false },
-	},
-	-- A round of 15 points or more pays the full 5 coins, and 10 such rounds reach the daily limit.
 	pointsPerCoin = 3,
 	coinsPerRound = 5,
-	coinsPerDay = 50,
+	coinsPerDay = 75,
 }
 
--- The design's starting values: a fighter who takes part and survives 60 s earns 35 coins, plus 10 per knock-off and
+-- Starting values from the owner's lobby update of 28 Dec 2026 (docs/codex/RETENTION-HANDOFF.md), not yet tuned with real
+-- players.
+local lobbyActivities: LobbyActivitySettings = {
+	tutorialHits = 3,
+	tutorialCoins = 25,
+	tutorialSlots = 8,
+	tutorialFirstZ = -17.5,
+	tutorialSpacing = 5,
+	tutorialSpawnX = 23,
+	tutorialDummyX = 29,
+	tutorialRecoil = 0.7,
+	tutorialResetSeconds = 0.22,
+	tutorialFinishSeconds = 4,
+	lobbyCheckSeconds = 0.15,
+	popVisibleSeconds = 2.2,
+	popGraceSeconds = 0.25,
+	popMinTargets = 3,
+	popTargetsPerPlayer = 2,
+	popGoldChance = 0.12,
+	popGoldPoints = 3,
+	popRestartSeconds = 3,
+	roamingCount = 4,
+	roamingCenter = Vector2.new(12, -3),
+	roamingHalfSize = Vector2.new(8, 11),
+	roamingWalkSpeed = 11,
+	roamingJumpHeight = 5,
+	roamingHopSeconds = 1.4,
+	roamingRespawnSeconds = 2,
+	roamingCreditSeconds = 8,
+	normalKnockOffCoins = 2,
+	contributionSeconds = 25,
+	rareHitCoins = 10,
+	rareFinishCoins = 15,
+	rareMinSeconds = 120,
+	rareMaxSeconds = 210,
+	rareLifetimeSeconds = 45,
+	lobbyToastSeconds = 3,
+}
+
+-- The design's starting values: a fighter who takes part and survives 60 s earns 45 coins, plus 10 per knock-off and
 -- 40, 20 or 10 for the top three places.
 local rewards: RewardSettings = {
-	takingPart = 5,
+	takingPart = 15,
+	takingPartXp = 5,
 	aliveCoins = 5,
 	aliveSeconds = 10,
 	knockOff = 10,
@@ -882,6 +964,7 @@ return {
 	referee = referee,
 	lobby = lobby,
 	park = park,
+	lobbyActivities = lobbyActivities,
 	rewards = rewards,
 	friends = friends,
 	shop = shop,

@@ -6,9 +6,9 @@
 -- at the top left (with a "+" that opens the shop's Robux tab, the coin boost's time left beside it and the friend bonus
 -- under it), the column of buttons on the left (Locker, Shop, Battle Pass,
 -- Quests, AFK and Settings; a dot shows when something is new, affordable or waiting to be opened) and their windows,
--- the tutorial prompt, the payout pop-up and the reward pop-ups after a match, the spectating bar with the Back to lobby
--- button, and the messages about AFK and lost data. It only shows the state it is given and never changes the game: its
--- buttons ask the server.
+-- the tutorial prompt, the message about a reward earned in the lobby, the payout pop-up and the reward pop-ups after a
+-- match, the spectating bar with the Back to lobby button, and the messages about AFK and lost data. It only shows the
+-- state it is given and never changes the game: its buttons ask the server.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,8 +24,10 @@ local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local Feed = require(ReplicatedStorage.Shared.Game.Feed)
 local FriendBonus = require(ReplicatedStorage.Shared.Game.FriendBonus)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
+local LobbyActivityRules = require(ReplicatedStorage.Shared.Game.LobbyActivityRules)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Role = require(ReplicatedStorage.Shared.Game.Role)
 local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
@@ -208,15 +210,40 @@ function Hud.mount(
 			preferredInput(UserInputService.PreferredInput)
 		end))
 
-		-- The tutorial: new players (who never punched the training dummy) are asked to punch it, in the lobby.
-		local showTutorial = derive(function(): boolean
-			local view = profile()
+		local localPlayer = Players.LocalPlayer
+		local inLobby = derive(function(): boolean
 			local now = role()
-			return Workspace:FindFirstChild("GloveBay") == nil
-				and view ~= nil
-				and not view.tutorialDone
-				and (now == Role.Lobby or now == Role.Sidelined)
+			return now == Role.Lobby or now == Role.Sidelined
 		end)
+
+		-- The tutorial: a new player who has their own training dummy is asked to punch it, and sees the punches count
+		-- (nil: they have no dummy).
+		local function readHits(): number?
+			local hits = localPlayer:GetAttribute(LobbyActivityRules.TUTORIAL_ATTRIBUTE)
+			return if typeof(hits) == "number" then hits else nil
+		end
+		local tutorialHits = source(readHits())
+		Vide.cleanup(localPlayer:GetAttributeChangedSignal(LobbyActivityRules.TUTORIAL_ATTRIBUTE):Connect(function()
+			tutorialHits(readHits())
+		end))
+		local showTutorial = derive(function(): boolean
+			local hits = tutorialHits()
+			return hits ~= nil and hits < Config.lobbyActivities.tutorialHits and inLobby()
+		end)
+
+		-- What the player just earned in the lobby ("DUMMY KNOCK-OFF! +2 coins"), for a moment.
+		local lobbyReward = source("")
+		local rewardCount = 0
+		Vide.cleanup(Net.lobbyReward:connect(function(what: string, coins: number)
+			rewardCount += 1
+			local mine = rewardCount
+			lobbyReward(if coins > 0 then `{what} +{HudText.number(coins)} coins` else what)
+			task.delay(Config.lobbyActivities.lobbyToastSeconds, function()
+				if rewardCount == mine then
+					lobbyReward("")
+				end
+			end)
+		end))
 
 		-- The server switched this player to AFK for doing nothing.
 		local afkNotice = source(false)
@@ -410,10 +437,9 @@ function Hud.mount(
 			end
 			lastCoins = now
 		end)
-		local localPlayer = Players.LocalPlayer
-		local inPark = source(localPlayer:GetAttribute("ParkGame") ~= nil)
-		Vide.cleanup(localPlayer:GetAttributeChangedSignal("ParkGame"):Connect(function()
-			inPark(localPlayer:GetAttribute("ParkGame") ~= nil)
+		local inPark = source(localPlayer:GetAttribute(ParkRules.PLAYING_ATTRIBUTE) ~= nil)
+		Vide.cleanup(localPlayer:GetAttributeChangedSignal(ParkRules.PLAYING_ATTRIBUTE):Connect(function()
+			inPark(localPlayer:GetAttribute(ParkRules.PLAYING_ATTRIBUTE) ~= nil)
 		end))
 		local hasFriend = source(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
 		Vide.cleanup(localPlayer:GetAttributeChangedSignal(FriendBonus.ATTRIBUTE):Connect(function()
@@ -628,7 +654,7 @@ function Hud.mount(
 
 				PayoutPopup(function(): Role.Role
 					return role() :: Role.Role
-				end),
+				end, profile),
 				RewardToasts(canShowRewards),
 
 				-- The AFK switch. A fighter in the running match does not need it.
@@ -797,7 +823,9 @@ function Hud.mount(
 						Size = UDim2.new(1, -24, 0, 42),
 						Comic = true,
 						StrokeThickness = 2.5,
-						Text = "Punch the training dummy!",
+						Text = function(): string
+							return `Punch your dummy! ({tutorialHits() or 0}/{Config.lobbyActivities.tutorialHits})`
+						end,
 					}),
 					text({
 						Name = "Hint",
@@ -807,6 +835,27 @@ function Hud.mount(
 						Text = function(): string
 							return punchHint(preferredInput())
 						end,
+					}),
+				}),
+
+				-- A reward earned in the lobby. It stands below the message about being AFK.
+				panel({
+					Name = "LobbyReward",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = function(): UDim2
+						return UDim2.new(0.5, 0, 0, if afkNotice() then 196 else 142)
+					end,
+					Size = UDim2.fromOffset(380, 46),
+					BackgroundColor3 = Style.GREEN,
+					Radius = 14,
+					Visible = function(): boolean
+						return lobbyReward() ~= "" and inLobby()
+					end,
+					text({
+						Position = UDim2.fromOffset(12, 6),
+						Size = UDim2.new(1, -24, 1, -12),
+						StrokeThickness = 2,
+						Text = lobbyReward,
 					}),
 				}),
 

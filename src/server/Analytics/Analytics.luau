@@ -14,17 +14,21 @@ export type Currency = "Coins" | "XP"
 
 local Analytics = {}
 
--- The onboarding funnel: a new player's first steps, in the order they usually happen. Roblox counts each step once
--- per player, however often it is sent.
-Analytics.Onboarding = {
+-- The journey funnel, once for every visit of every player: from joining, to being able to play, to their first and
+-- second fight. What players may skip (the tutorial, the lobby games, the shop) is no step here: Roblox would count a
+-- skipped step as done. It has its own events. (It replaced the onboarding funnel of 20 Dec 2026, which counted only a
+-- player's very first steps; the two cannot be compared.)
+Analytics.JourneyStep = {
 	Joined = 1,
-	PunchedDummy = 2,
-	FirstMatchStarted = 3,
-	FirstMatchFinished = 4,
-	SecondMatchStarted = 5,
+	Playable = 2,
+	FirstFight = 3,
+	FirstMatchEnded = 4,
+	SecondFight = 5,
+	SecondMatchEnded = 6,
 }
-local ONBOARDING_NAMES =
-	{ "Player Joined", "Punched the Dummy", "First Match Started", "First Match Finished", "Second Match Started" }
+local JOURNEY_FUNNEL = "SessionJourneyV2"
+local JOURNEY_NAMES =
+	{ "Joined", "Playable", "First Fight GO", "First Match Ended", "Second Fight GO", "Second Match Ended" }
 
 -- The match funnel, once for every fighter in every match: in the match, took part (walked or punched), and still in the
 -- game at the end, having taken part.
@@ -118,14 +122,14 @@ function Analytics.spent(
 	economy(player, Enum.AnalyticsEconomyFlowType.Sink, currency, amount, balance, kind, sku)
 end
 
--- The player reached a step of the onboarding funnel (see `Analytics.Onboarding`).
-function Analytics.onboarding(player: Player, step: number)
-	local name = ONBOARDING_NAMES[step]
+-- The player reached a step of the journey funnel (see `Analytics.JourneyStep`) in the visit `sessionId`.
+function Analytics.journeyStep(player: Player, sessionId: string, step: number)
+	local name = JOURNEY_NAMES[step]
 	if name == nil then
 		return
 	end
-	send(`{player.Name} onboarding step {step}: {name}`, function()
-		AnalyticsService:LogOnboardingFunnelStepEvent(player, step, name)
+	send(`{player.Name} journey step {step}: {name}`, function()
+		AnalyticsService:LogFunnelStepEvent(player, JOURNEY_FUNNEL, sessionId, step, name)
 	end)
 end
 

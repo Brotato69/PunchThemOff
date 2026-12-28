@@ -460,28 +460,21 @@ local function LockerWindow(props: Props): Instance
 							end)
 						),
 						stat(
-							7,
-							"Pop-Up Punch",
+							6,
+							"Punch-a-Pop best",
 							count(function(view: PlayerProfile.View): number
-								return view.popUpPunchBest
+								return view.punchAPopBest
 							end)
 						),
 						stat(
 							8,
-							"Glove Survival",
-							count(function(view: PlayerProfile.View): number
-								return view.gloveSurvivalBest
-							end)
-						),
-						stat(
-							10,
 							"Legacy Park best",
 							count(function(view: PlayerProfile.View): number
 								return view.parkBest
 							end)
 						),
 						stat(
-							9,
+							7,
 							"Battle Pass tier",
 							count(function(view: PlayerProfile.View): number
 								local season = Seasons.numberAt(workspace:GetServerTimeNow())

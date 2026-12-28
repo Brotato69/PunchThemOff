@@ -17,24 +17,27 @@ local Seasons = require(script.Parent.Seasons)
 local PlayerProfile = {}
 
 export type Data = {
-	-- Whether the player has punched the training dummy, which is the whole tutorial.
+	-- Whether the player has knocked off their training dummy (with three punches), which is the whole tutorial.
 	tutorialDone: boolean,
 	-- Matches won, players knocked off, and matches played.
 	wins: number,
 	knockOffs: number,
 	matchesPlayed: number,
-	-- The best score in a round of Punch Park (the lobby mini-game). It never counts toward match stats.
+	-- The best score in a round of Punch-a-Pop (the lobby mini-game). It never counts toward match stats.
+	punchAPopBest: number,
+	-- The best scores in lobby games that are gone: Punch Park's sliding targets, Splash Shot, Pop-Up Punch and Glove
+	-- Survival. They stay with the player, but nothing changes them any more (each game counted points its own way).
 	parkBest: number,
 	splashShotBest: number,
 	popUpPunchBest: number,
 	gloveSurvivalBest: number,
-	-- Coins to spend (in the shop, from stage 8) and XP (for the Battle Pass, from stage 9), earned in matches; Punch
-	-- Park pays a few coins too.
+	-- Coins to spend (in the shop, from stage 8) and XP (for the Battle Pass, from stage 9), earned in matches; the
+	-- lobby pays a few coins too.
 	coins: number,
 	xp: number,
 	-- The day (Calendar.dayOf) of the player's last match, for the first match of the day. 0: never.
 	lastMatchDay: number,
-	-- How many coins Punch Park paid on the day `parkCoinsDay`, for its daily limit.
+	-- How many coins the lobby (Punch-a-Pop and the hopping dummies) paid on the day `parkCoinsDay`, for its daily limit.
 	parkCoinsDay: number,
 	parkCoinsToday: number,
 	-- The player's switches in the settings window: whether the camera shakes and zooms on a hit, and whether the
@@ -60,10 +63,8 @@ export type View = {
 	wins: number,
 	knockOffs: number,
 	matchesPlayed: number,
+	punchAPopBest: number,
 	parkBest: number,
-	splashShotBest: number,
-	popUpPunchBest: number,
-	gloveSurvivalBest: number,
 	coins: number,
 	xp: number,
 	screenShake: boolean,
@@ -163,6 +164,7 @@ local COUNTERS = {
 	"wins",
 	"knockOffs",
 	"matchesPlayed",
+	"punchAPopBest",
 	"parkBest",
 	"splashShotBest",
 	"popUpPunchBest",
@@ -180,6 +182,7 @@ function PlayerProfile.new(): Data
 		wins = 0,
 		knockOffs = 0,
 		matchesPlayed = 0,
+		punchAPopBest = 0,
 		parkBest = 0,
 		splashShotBest = 0,
 		popUpPunchBest = 0,
@@ -272,10 +275,8 @@ function PlayerProfile.view(data: Data, now: number): View
 		wins = data.wins,
 		knockOffs = data.knockOffs,
 		matchesPlayed = data.matchesPlayed,
+		punchAPopBest = data.punchAPopBest,
 		parkBest = data.parkBest,
-		splashShotBest = data.splashShotBest,
-		popUpPunchBest = data.popUpPunchBest,
-		gloveSurvivalBest = data.gloveSurvivalBest,
 		coins = data.coins,
 		xp = data.xp,
 		screenShake = data.screenShake,
@@ -288,17 +289,14 @@ function PlayerProfile.view(data: Data, now: number): View
 	}
 end
 
--- The player punched the training dummy. Returns whether this was the first time.
-function PlayerProfile.finishTutorial(data: Data, reward: number?): boolean
+-- The player knocked off their training dummy. The first time, that finishes the tutorial and pays its coins (which do not
+-- count for the lobby's daily limit). Returns whether this was the first time.
+function PlayerProfile.finishTutorial(data: Data): boolean
 	if data.tutorialDone then
 		return false
 	end
 	data.tutorialDone = true
-	-- Same profile mutation as completion. Existing completed profiles never get paid again.
-	local grant = reward or 0
-	if grant == grant and grant > 0 and grant < math.huge then
-		data.coins += math.clamp(math.floor(grant), 0, 25)
-	end
+	data.coins += Config.lobbyActivities.tutorialCoins
 	return true
 end
 
@@ -408,8 +406,8 @@ function PlayerProfile.markPassSeen(data: Data): boolean
 	return BattlePass.markSeen(data.pass)
 end
 
--- Pays the coins a round of Punch Park earned on `day`, up to `perDay` coins a day. Returns the coins paid, and whether
--- the daily limit held some or all of them back.
+-- Pays coins earned in the lobby on `day` (a round of Punch-a-Pop, or a hopping dummy), up to `perDay` coins a day for
+-- all of it together. Returns the coins paid, and whether the daily limit held some or all of them back.
 function PlayerProfile.payPark(data: Data, coins: number, day: number, perDay: number): (number, boolean)
 	if data.parkCoinsDay ~= day then
 		data.parkCoinsDay = whole(day)
@@ -422,43 +420,13 @@ function PlayerProfile.payPark(data: Data, coins: number, day: number, perDay: n
 	return paid, paid < earned
 end
 
--- Counts a finished round of Punch Park. Returns whether it beat the player's best score.
-function PlayerProfile.recordParkScore(data: Data, score: number): boolean
+-- Counts a finished round of Punch-a-Pop. Returns whether it beat the player's best score.
+function PlayerProfile.recordPopScore(data: Data, score: number): boolean
 	local points = whole(score)
-	if points <= data.parkBest then
+	if points <= data.punchAPopBest then
 		return false
 	end
-	data.parkBest = points
-	return true
-end
-
--- Keep old moving-board best intact. Scores from different games are not comparable.
-function PlayerProfile.parkModeBest(data: Data, mode: string): number?
-	if mode == "SplashShot" then
-		return data.splashShotBest
-	end
-	if mode == "PopUpPunch" then
-		return data.popUpPunchBest
-	end
-	if mode == "GloveSurvival" then
-		return data.gloveSurvivalBest
-	end
-	return nil
-end
-
-function PlayerProfile.recordParkMode(data: Data, mode: string, score: number): boolean
-	local best = PlayerProfile.parkModeBest(data, mode)
-	local points = whole(score)
-	if best == nil or points <= best then
-		return false
-	end
-	if mode == "SplashShot" then
-		data.splashShotBest = points
-	elseif mode == "PopUpPunch" then
-		data.popUpPunchBest = points
-	elseif mode == "GloveSurvival" then
-		data.gloveSurvivalBest = points
-	end
+	data.punchAPopBest = points
 	return true
 end
 

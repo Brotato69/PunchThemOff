@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local Payout = require(script.Parent.Payout)
 
@@ -9,9 +10,10 @@ local describe = JestGlobals.describe
 local expect = JestGlobals.expect
 local it = JestGlobals.it
 
--- The design's starting numbers.
+-- The design's first numbers, with the same coins and XP for taking part.
 local SETTINGS = {
 	takingPart = 5,
+	takingPartXp = 5,
 	aliveCoins = 5,
 	aliveSeconds = 10,
 	knockOff = 10,
@@ -54,6 +56,17 @@ describe("Payout.build", function()
 		})
 		expect(payout.coins).toBe(85)
 		expect(payout.xp).toBe(85)
+	end)
+
+	it("pays 15 coins but only 5 XP for just taking part, with the game's own numbers", function()
+		local facts = winner()
+		facts.place = 8
+		facts.secondsAlive = 0
+		facts.knockOffs = 0
+		local payout = Payout.build(facts, Config.rewards)
+		expect(payout.coins).toBe(15)
+		expect(payout.xp).toBe(5)
+		expect(total(payout)).toBe(payout.coins)
 	end)
 
 	it("only pays for whole blocks of 10 seconds", function()

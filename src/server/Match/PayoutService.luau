@@ -45,6 +45,8 @@ export type Dependencies = {
 	fighters: Fighters.Fighters,
 	-- Whether a fighter walked or punched during the fight (IdleService).
 	tookPart: (userId: number) -> boolean,
+	-- How many of a fighter's punches hit someone in this match (GameAnalytics).
+	successfulHits: (userId: number) -> number,
 	-- Whether a player has a friend in this server (FriendBonusService).
 	hasFriend: (player: Player) -> boolean,
 	-- Told about every payout, for the analytics.
@@ -144,6 +146,13 @@ function PayoutService.new(deps: Dependencies): PayoutService
 			friend = deps.hasFriend(player),
 			boost = deps.data.boostFactor(player),
 		}, Config.rewards)
+		payout.summary = {
+			place = place,
+			secondsAlive = math.floor(secondsAlive),
+			hitCount = deps.successfulHits(userId),
+			knockOffs = knockOffs,
+			drew = drew,
+		}
 
 		-- Marked right before their data changes, so nothing that goes wrong from here on can ever pay them twice.
 		paid[userId] = true

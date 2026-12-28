@@ -4,7 +4,7 @@
 -- everyone is and carries out its verdicts: a fighter who moved while their glove was out, or faster than walking
 -- allows, is put back where they were, and one hanging in the air is taken over by the server, so they drop.
 --
--- Only real players are watched: test fighters and the training dummy are moved by the server anyway. Every
+-- Only real players are watched: test fighters and the lobby's dummies are moved by the server anyway. Every
 -- correction is written to the Output window and counted in the analytics, so it shows if it ever happens to honest
 -- players.
 local Players = game:GetService("Players")

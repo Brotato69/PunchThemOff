@@ -42,25 +42,29 @@ local function match(
 end
 
 describe("PlayerProfile", function()
-	it("preserves old park scores and separates new modes", function()
+	it("keeps the best scores of lobby games that are gone, apart from Punch-a-Pop's", function()
 		local data = PlayerProfile.new()
-		PlayerProfile.recordParkScore(data, 99)
-		expect(PlayerProfile.recordParkMode(data, "SplashShot", 20)).toBe(true)
-		expect(PlayerProfile.recordParkMode(data, "SplashShot", 10)).toBe(false)
-		expect(PlayerProfile.recordParkMode(data, "PopUpPunch", 30)).toBe(true)
-		expect(PlayerProfile.recordParkMode(data, "GloveSurvival", 50)).toBe(true)
-		expect(PlayerProfile.recordParkMode(data, "Invalid", 100)).toBe(false)
+		data.parkBest = 99
+		data.splashShotBest = 20
+		data.popUpPunchBest = 30
+		data.gloveSurvivalBest = 50
+		-- A first round of the new game is a new best, however high the scores in the old games were.
+		expect(PlayerProfile.recordPopScore(data, 7)).toBe(true)
+		PlayerProfile.repair(data)
+		expect(data.punchAPopBest).toBe(7)
 		expect(data.parkBest).toBe(99)
 		expect(data.splashShotBest).toBe(20)
 		expect(data.popUpPunchBest).toBe(30)
 		expect(data.gloveSurvivalBest).toBe(50)
 	end)
+
 	it("starts a new player before the tutorial, with nothing counted and every switch on", function()
 		expect(PlayerProfile.new()).toEqual({
 			tutorialDone = false,
 			wins = 0,
 			knockOffs = 0,
 			matchesPlayed = 0,
+			punchAPopBest = 0,
 			parkBest = 0,
 			splashShotBest = 0,
 			popUpPunchBest = 0,
@@ -90,6 +94,7 @@ describe("PlayerProfile", function()
 			wins = 0,
 			knockOffs = 2,
 			matchesPlayed = 0,
+			punchAPopBest = 0,
 			parkBest = 0,
 			splashShotBest = 0,
 			popUpPunchBest = 0,
@@ -148,22 +153,19 @@ describe("PlayerProfile", function()
 		expect(#PlayerProfile.SETTINGS).toBe(3)
 	end)
 
-	it("awards the first-punch bonus exactly once and never retroactively", function()
+	it("finishes the tutorial only once, and pays its 25 coins only then", function()
 		local data = PlayerProfile.new()
-		expect(PlayerProfile.finishTutorial(data, 25)).toBe(true)
-		expect(PlayerProfile.finishTutorial(data, 25)).toBe(false)
-		expect(data.coins).toBe(25)
-		local returning = PlayerProfile.new()
-		PlayerProfile.finishTutorial(returning)
-		expect(PlayerProfile.finishTutorial(returning, 25)).toBe(false)
-		expect(returning.coins).toBe(0)
-	end)
-
-	it("finishes the tutorial only once", function()
-		local data = PlayerProfile.new()
+		data.coins = 10
 		expect(PlayerProfile.finishTutorial(data)).toBe(true)
+		expect(data.coins).toBe(35)
 		expect(PlayerProfile.finishTutorial(data)).toBe(false)
+		expect(data.coins).toBe(35)
 		expect(data.tutorialDone).toBe(true)
+		-- A player who did the tutorial before it paid anything gets nothing afterwards.
+		local returning = PlayerProfile.new()
+		returning.tutorialDone = true
+		expect(PlayerProfile.finishTutorial(returning)).toBe(false)
+		expect(returning.coins).toBe(0)
 	end)
 
 	it("counts matches, wins, knock-offs and what they paid", function()
@@ -214,13 +216,13 @@ describe("PlayerProfile", function()
 		expect(PlayerProfile.matchBonuses(data, 20808)).toEqual({ firstMatch = false, firstOfDay = true })
 	end)
 
-	-- What one round paid, as "5", or "0 held back" when the daily limit of 50 held some back.
+	-- What the lobby paid, as "5", or "0 held back" when a daily limit of 50 held some back.
 	local function payPark(data: PlayerProfile.Data, coins: number, day: number): string
 		local paid, capped = PlayerProfile.payPark(data, coins, day, 50)
 		return if capped then `{paid} held back` else tostring(paid)
 	end
 
-	it("pays Punch Park's coins up to the daily limit, and starts again the next day", function()
+	it("pays the lobby's coins up to the daily limit, and starts again the next day", function()
 		local data = PlayerProfile.new()
 		local paid: { string } = {}
 		for _ = 1, 11 do
@@ -246,15 +248,24 @@ describe("PlayerProfile", function()
 		expect(data.coins).toBe(50)
 	end)
 
-	it("keeps the best Punch Park score, and says when it was beaten", function()
+	it("does not count the tutorial's coins for the lobby's daily limit", function()
 		local data = PlayerProfile.new()
-		expect(PlayerProfile.recordParkScore(data, 7)).toBe(true)
-		expect(PlayerProfile.recordParkScore(data, 5)).toBe(false)
-		expect(PlayerProfile.recordParkScore(data, 7)).toBe(false)
-		expect(data.parkBest).toBe(7)
-		expect(PlayerProfile.recordParkScore(data, 12.9)).toBe(true)
-		expect(data.parkBest).toBe(12)
-		-- Punch Park never counts toward the match stats.
+		payPark(data, 50, 20807)
+		expect(PlayerProfile.finishTutorial(data)).toBe(true)
+		expect(data.coins).toBe(75)
+		expect(data.parkCoinsToday).toBe(50)
+	end)
+
+	it("keeps the best Punch-a-Pop score, and says when it was beaten", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.recordPopScore(data, 7)).toBe(true)
+		expect(PlayerProfile.recordPopScore(data, 5)).toBe(false)
+		expect(PlayerProfile.recordPopScore(data, 7)).toBe(false)
+		expect(data.punchAPopBest).toBe(7)
+		expect(PlayerProfile.recordPopScore(data, 12.9)).toBe(true)
+		expect(data.punchAPopBest).toBe(12)
+		expect(PlayerProfile.view(data, 0).punchAPopBest).toBe(12)
+		-- The lobby never counts toward the match stats.
 		expect(data.matchesPlayed).toBe(0)
 		expect(data.wins).toBe(0)
 	end)

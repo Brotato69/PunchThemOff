@@ -1,12 +1,13 @@
 --!strict
 
 -- What the game tells Roblox's analytics (through Analytics): the coins and XP that matches, quests, the Battle Pass,
--- boxes and Punch Park pay, the coins bought with Robux (Roblox counts the Robux itself), the coins spent in the shop,
--- a new player's first steps (the onboarding funnel), every fighter's match (in it, took part, still there at the end),
--- the Battle Pass tiers players reach (a funnel per season), how long fights last, punches thrown and missed, glove
--- clashes (see PunchTally), knock-offs, players leaving a match early, how many matches players play in a row, weekly
--- quest sets finished, what boxes hold, and how often the referee put a player right. It only listens, and never
--- changes the game.
+-- boxes and the lobby pay, the coins bought with Robux (Roblox counts the Robux itself), the coins spent in the shop,
+-- every visit's journey from joining to the second match (a funnel) and how long its steps take, the tutorial, the
+-- rounds of Punch-a-Pop and the dummies knocked off in the lobby, every fighter's match (in it, took part, still there
+-- at the end), the Battle Pass tiers players reach (a funnel per season), how long fights last, punches thrown and
+-- missed, glove clashes (see PunchTally), knock-offs, players leaving a match early, how many matches players play in a
+-- row, weekly quest sets finished, what boxes hold, and how often the referee put a player right. It only listens, and
+-- never changes the game.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BattlePass = require(ReplicatedStorage.Shared.Game.BattlePass)
 local Boxes = require(ReplicatedStorage.Shared.Game.Boxes)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
+local Config = require(ReplicatedStorage.Shared.Config)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
 local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
@@ -31,8 +33,24 @@ local PunchTally = require(script.Parent.PunchTally)
 type State = MatchMachine.State
 
 export type GameAnalytics = MatchListener.Listener & {
-	-- A player punched the training dummy for the first time (the tutorial).
+	-- A player knocked off the tutorial's dummy, which paid them its coins.
 	tutorialDone: (player: Player) -> (),
+	-- A player stands in the lobby with their data loaded: from now on they can play. Only the first time in a visit
+	-- counts.
+	ready: (player: Player) -> (),
+	-- A player threw a punch, and a punch of theirs hit something (anywhere, also in the lobby). Only the first of each
+	-- in a visit counts, for how long it took.
+	firstPunch: (player: Player) -> (),
+	firstHit: (userId: number) -> (),
+	-- How many of a fighter's punches hit someone in the running (or just finished) match.
+	hitCount: (userId: number) -> number,
+	-- A player's round of Punch-a-Pop started, and ended with this score ("Time", "Match" or "Left").
+	popStarted: (player: Player) -> (),
+	popRound: (player: Player, score: number, reason: string) -> (),
+	-- A hopping dummy paid coins, for this (its name in the economy view); `balance` is the player's coins after it.
+	lobbyPaid: (player: Player, kind: string, coins: number, balance: number) -> (),
+	-- A hopping dummy was knocked off: `rare` for the golden one, `last` for the player who hit it last.
+	dummyDefeat: (player: Player, rare: boolean, last: boolean) -> (),
 	-- A player threw a punch, a punch of theirs hit another fighter, and their glove clashed with others (these ids).
 	-- Only punches in the fight count. A clash earns nothing: it is only counted here, and is no miss.
 	thrown: (userId: number) -> (),
@@ -43,7 +61,7 @@ export type GameAnalytics = MatchListener.Listener & {
 	putRight: (player: Player, reason: string) -> (),
 	-- A fighter was paid for a match (see PayoutService).
 	paid: (player: Player, report: PayoutService.Report) -> (),
-	-- A round of Punch Park paid coins; `balance` is the player's coins after it.
+	-- A round of Punch-a-Pop paid coins; `balance` is the player's coins after it.
 	parkPaid: (player: Player, coins: number, balance: number) -> (),
 	-- A player bought an item (its id) in the coin shop; `balance` is their coins after it.
 	bought: (player: Player, itemId: string, price: number, balance: number) -> (),
@@ -103,6 +121,24 @@ local function logPassCoins(player: Player, given: { BattlePass.Given }, balance
 	return balance
 end
 
+-- One visit of a player to this server.
+type Session = {
+	id: string,
+	joinedAt: number,
+	-- When they could play for the first time (nil: not yet).
+	readyAt: number?,
+	-- Whether they threw a punch, hit something and bought something in the shop.
+	punched: boolean,
+	hit: boolean,
+	purchased: boolean,
+	-- How many fights they were in at "GO!", how many of those they saw end, and the match they are in now.
+	fights: number,
+	finished: number,
+	current: string?,
+	-- When they were knocked out of their latest fight (nil once the next one starts).
+	outAt: number?,
+}
+
 local GameAnalytics = {}
 
 function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.Fighters): GameAnalytics
@@ -128,45 +164,89 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 		end
 	end
 
-	-- A new player's first step. Players who played two matches or more are past the onboarding.
+	local sessions: { [number]: Session } = {}
+	-- How many of each fighter's punches hit someone in this match.
+	local successfulHits: { [number]: number } = {}
+
+	-- A visit starts before the player's data has loaded, so leaving while it loads shows too.
 	local function joined(player: Player)
-		if not data.waitUntilLoaded(player) then
+		if sessions[player.UserId] ~= nil then
 			return
 		end
-		local played = matchesPlayed(player)
-		if played ~= nil and played < 2 then
-			Analytics.onboarding(player, Analytics.Onboarding.Joined)
-		end
+		local session: Session = {
+			id = HttpService:GenerateGUID(false),
+			joinedAt = os.clock(),
+			readyAt = nil,
+			punched = false,
+			hit = false,
+			fights = 0,
+			finished = 0,
+			current = nil,
+			outAt = nil,
+			purchased = false,
+		}
+		sessions[player.UserId] = session
+		Analytics.journeyStep(player, session.id, Analytics.JourneyStep.Joined)
+		Analytics.custom(player, "PopulationAtJoin", #Players:GetPlayers())
 	end
-	trove:Connect(Players.PlayerAdded, function(player: Player)
-		task.spawn(joined, player)
-	end)
+	trove:Connect(Players.PlayerAdded, joined)
 	for _, player in Players:GetPlayers() do
-		task.spawn(joined, player)
+		joined(player)
 	end
-	-- (Players.PlayerRemoving: a player who leaves ends their run of matches.)
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
 		endStreak(player)
+		local session = sessions[player.UserId]
+		sessions[player.UserId] = nil
+		if session ~= nil then
+			local status = if session.readyAt == nil
+				then "Loading"
+				elseif session.fights == 0 then "BeforeFirstFight"
+				elseif session.outAt ~= nil then "Eliminated"
+				else "AfterFightStart"
+			Analytics.custom(
+				player,
+				"SessionExitSeconds",
+				math.floor(os.clock() - session.joinedAt),
+				{ "Stage - " .. status }
+			)
+			Analytics.custom(player, "FightsPerSession", session.fights)
+		end
 	end)
 
-	local function matchStarted(state: State)
+	local function matchStarted()
 		matchId = HttpService:GenerateGUID(false)
 		fightStartedAt = nil
 		punches.clear()
+		table.clear(successfulHits)
+	end
+
+	-- "GO!": only now does a match count as played, for the fighters who are still in it.
+	local function fightBegan(state: State)
+		fightStartedAt = os.clock()
 		for _, player in Players:GetPlayers() do
 			local userId = player.UserId
-			if table.find(state.fighters, userId) == nil then
+			if table.find(state.alive, userId) == nil then
 				-- In the server but not in this match (AFK, or just arrived): their run of matches is over.
 				endStreak(player)
 				continue
 			end
 			streaks[userId] = (streaks[userId] or 0) + 1
 			Analytics.matchStep(player, matchId, Analytics.MatchStep.Started)
-			local played = matchesPlayed(player)
-			if played == 0 then
-				Analytics.onboarding(player, Analytics.Onboarding.FirstMatchStarted)
-			elseif played == 1 then
-				Analytics.onboarding(player, Analytics.Onboarding.SecondMatchStarted)
+			local session = sessions[userId]
+			if session == nil then
+				continue
+			end
+			session.fights += 1
+			session.current = matchId
+			if session.outAt ~= nil then
+				Analytics.custom(player, "EliminationToNextFight", math.floor(os.clock() - session.outAt))
+				session.outAt = nil
+			end
+			if session.fights == 1 then
+				Analytics.journeyStep(player, session.id, Analytics.JourneyStep.FirstFight)
+				Analytics.custom(player, "TimeToFirstFight", math.floor(os.clock() - session.joinedAt))
+			elseif session.fights == 2 and session.finished >= 1 then
+				Analytics.journeyStep(player, session.id, Analytics.JourneyStep.SecondFight)
 			end
 		end
 	end
@@ -198,13 +278,23 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 
 	local function onStateChanged(state: State, previous: State)
 		latest = state
+		-- Who was knocked out just now: how long until their next fight is counted from here.
+		if state.phase ~= Phase.Intro and state.phase ~= Phase.Waiting then
+			for index = #previous.removed + 1, #state.removed do
+				local removed = state.removed[index]
+				local session = sessions[removed.userId]
+				if session ~= nil and removed.reason == "Eliminated" then
+					session.outAt = os.clock()
+				end
+			end
+		end
 		if state.phase == previous.phase then
 			return
 		end
 		if state.phase == Phase.Intro then
-			matchStarted(state)
+			matchStarted()
 		elseif state.phase == Phase.Fight then
-			fightStartedAt = os.clock()
+			fightBegan(state)
 		elseif state.phase == Phase.Winner then
 			matchEnded(state)
 		end
@@ -271,8 +361,15 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 				Analytics.matchStep(player, matchId, Analytics.MatchStep.Finished)
 			end
 		end
-		if report.stayed and report.totals.matchesPlayed == 1 then
-			Analytics.onboarding(player, Analytics.Onboarding.FirstMatchFinished)
+		local session = sessions[userId]
+		if report.stayed and session ~= nil and session.current == matchId then
+			session.finished += 1
+			session.current = nil
+			if session.fights == 1 then
+				Analytics.journeyStep(player, session.id, Analytics.JourneyStep.FirstMatchEnded)
+			elseif session.fights == 2 and session.finished == 2 then
+				Analytics.journeyStep(player, session.id, Analytics.JourneyStep.SecondMatchEnded)
+			end
 		end
 
 		local tally = punches.totals(userId)
@@ -289,7 +386,67 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 	return {
 		onStateChanged = onStateChanged,
 		tutorialDone = function(player: Player)
-			Analytics.onboarding(player, Analytics.Onboarding.PunchedDummy)
+			Analytics.custom(player, "TutorialThreeHits", 1)
+			local getter = data.viewGetter(player)
+			if getter ~= nil then
+				Analytics.earned(
+					player,
+					"Coins",
+					Config.lobbyActivities.tutorialCoins,
+					getter().coins,
+					Enum.AnalyticsEconomyTransactionType.Onboarding,
+					"TutorialThreeHits"
+				)
+			end
+		end,
+		ready = function(player: Player)
+			local session = sessions[player.UserId]
+			if session == nil or session.readyAt ~= nil then
+				return
+			end
+			local now = os.clock()
+			session.readyAt = now
+			Analytics.journeyStep(player, session.id, Analytics.JourneyStep.Playable)
+			local previous = matchesPlayed(player)
+			Analytics.custom(
+				player,
+				"TimeToPlayable",
+				math.floor(now - session.joinedAt),
+				{ if previous == 0 then "Cohort - NoPriorMatches" else "Cohort - Returning" }
+			)
+		end,
+		firstPunch = function(player: Player)
+			local session = sessions[player.UserId]
+			if session ~= nil and not session.punched and session.readyAt ~= nil then
+				session.punched = true
+				Analytics.custom(player, "TimeToFirstPunch", math.floor(os.clock() - session.readyAt))
+			end
+		end,
+		firstHit = function(userId: number)
+			local session = sessions[userId]
+			local player = Players:GetPlayerByUserId(userId)
+			if session ~= nil and player ~= nil and not session.hit and session.readyAt ~= nil then
+				session.hit = true
+				Analytics.custom(player, "TimeToFirstHit", math.floor(os.clock() - session.readyAt))
+			end
+		end,
+		hitCount = function(userId: number): number
+			return successfulHits[userId] or 0
+		end,
+		popStarted = function(player: Player)
+			Analytics.custom(player, "PopRoundStarted", 1)
+		end,
+		popRound = function(player: Player, score: number, reason: string)
+			Analytics.custom(player, "PopRoundScore", score, { "End - " .. reason })
+		end,
+		lobbyPaid = function(player: Player, kind: string, coins: number, balance: number)
+			Analytics.earned(player, "Coins", coins, balance, Enum.AnalyticsEconomyTransactionType.Gameplay, kind)
+		end,
+		dummyDefeat = function(player: Player, rare: boolean, last: boolean)
+			Analytics.custom(player, "LobbyDummyDefeat", 1, {
+				if rare then "Dummy - Golden" else "Dummy - Normal",
+				if last then "Credit - Finisher" else "Credit - Assist",
+			})
 		end,
 		thrown = function(userId: number)
 			if inFight(userId) then
@@ -299,6 +456,7 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 		landed = function(userId: number)
 			if inFight(userId) then
 				punches.landed(userId)
+				successfulHits[userId] = (successfulHits[userId] or 0) + 1
 			end
 		end,
 		clashed = function(userIds: { number })
@@ -331,6 +489,11 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 		end,
 		bought = function(player: Player, itemId: string, price: number, balance: number)
 			Analytics.spent(player, "Coins", price, balance, Enum.AnalyticsEconomyTransactionType.Shop, itemId)
+			local session = sessions[player.UserId]
+			if session ~= nil and not session.purchased then
+				session.purchased = true
+				Analytics.custom(player, "TimeToFirstSessionCosmetic", math.floor(os.clock() - session.joinedAt))
+			end
 		end,
 		boxOpened = function(player: Player, opened: Boxes.Opened, balance: number)
 			local item = Catalogue.item(opened.item)

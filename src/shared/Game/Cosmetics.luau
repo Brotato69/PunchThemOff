@@ -269,7 +269,7 @@ function Cosmetics.attribute(category: Catalogue.Category): string
 end
 
 -- What a player wears in a slot, as the attributes on them say (see CosmeticsService). A body that is not a player's
--- (a test fighter, the training dummy), or a player whose data has not loaded yet, wears the free default.
+-- (a test fighter, a lobby dummy), or a player whose data has not loaded yet, wears the free default.
 function Cosmetics.wornBy(player: Instance?, category: Catalogue.Category): string
 	local value = if player ~= nil then player:GetAttribute(ATTRIBUTES[category]) else nil
 	return if typeof(value) == "string" then value else Catalogue.default(category)

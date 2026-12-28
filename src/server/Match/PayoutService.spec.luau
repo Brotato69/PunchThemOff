@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
+local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local PayoutService = require(script.Parent.PayoutService)
 
 local beforeEach = JestGlobals.beforeEach
@@ -33,6 +34,8 @@ describe("PayoutService", function()
 	local counted: { number }
 	local shown: { number }
 	local reported: { number }
+	-- The last pop-up each player was shown.
+	local cards: { [number]: Payout.Payout }
 	-- Who is in the server, whose data is not loaded, and whose data or pop-up breaks.
 	local here: { [number]: boolean }
 	local noData: { [number]: boolean }
@@ -71,7 +74,7 @@ describe("PayoutService", function()
 	end
 
 	beforeEach(function()
-		counted, shown, reported = {}, {}, {}
+		counted, shown, reported, cards = {}, {}, {}, {}
 		here = { [ANN] = true, [BEN] = true, [CAS] = true }
 		noData, brokenData, brokenScreen = {}, {}, {}
 		state = MatchMachine.new()
@@ -110,6 +113,9 @@ describe("PayoutService", function()
 			tookPart = function(): boolean
 				return true
 			end,
+			successfulHits = function(userId: number): number
+				return if userId == BEN then 6 else 0
+			end,
 			hasFriend = function(): boolean
 				return false
 			end,
@@ -119,11 +125,12 @@ describe("PayoutService", function()
 			playerOf = function(userId: number): Player?
 				return if here[userId] then playerWith(userId) else nil
 			end,
-			show = function(player: Player)
+			show = function(player: Player, payout: Payout.Payout)
 				if brokenScreen[player.UserId] then
 					error("this player's screen cannot be reached")
 				end
 				table.insert(shown, player.UserId)
+				cards[player.UserId] = payout
 			end,
 		})
 	end)
@@ -142,6 +149,16 @@ describe("PayoutService", function()
 		tick()
 		expect(state.phase).toBe("Waiting")
 		expect(#counted).toBe(3)
+	end)
+
+	it("tells each player how their match went: place, hits and knock-offs", function()
+		startFight()
+		out(DUMMY, 1)
+		out(CAS, 2)
+		go(MatchMachine.playerRemoved(state, ANN, "Eliminated", BEN, 3))
+		tick()
+		expect(cards[BEN].summary).toEqual({ place = 1, secondsAlive = 0, hitCount = 6, knockOffs = 1, drew = false })
+		expect(cards[ANN].summary).toEqual({ place = 2, secondsAlive = 0, hitCount = 0, knockOffs = 0, drew = false })
 	end)
 
 	it("still pays the others when one player's data breaks", function()

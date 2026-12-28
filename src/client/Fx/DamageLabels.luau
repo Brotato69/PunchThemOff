@@ -2,7 +2,8 @@
 
 -- Shows every fighter's damage percentage over their head, in the comic headline letters: it turns from white to
 -- yellow, orange and red as the punches add up (see DamageTag), and pops bigger for a moment each time it goes up.
--- Above it stands the title the player wears, in its rarity's colour, so everyone sees it in a match.
+-- Above it stands the title the player wears, in its rarity's colour, so everyone sees it in a match. The dummies in the
+-- lobby only show their number once they have been hit.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,7 +15,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local DamageTag = require(ReplicatedStorage.Shared.Game.DamageTag)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
+local LobbyActivityRules = require(ReplicatedStorage.Shared.Game.LobbyActivityRules)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
+local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 local Style = require(script.Parent.Parent.UI.Style)
@@ -49,8 +52,15 @@ local function titleOf(owner: Player?): () -> Catalogue.Item?
 	end)
 end
 
--- One label over `head`, showing the damage kept under `id`, and the title of the player `owner` (if it is a player's).
-local function label(store: MatchStore.MatchStore, id: string, head: BasePart, owner: Player?): BillboardGui
+-- One label over `head`, showing the damage kept under `id` (not 0% if it `hidesZero`), and the title of the player
+-- `owner` (if it is a player's).
+local function label(
+	store: MatchStore.MatchStore,
+	id: string,
+	head: BasePart,
+	owner: Player?,
+	hidesZero: boolean
+): BillboardGui
 	local damages = VideCharm.useAtom(store.damages)
 	local damage = Vide.derive(function(): number
 		return math.floor(damages()[id] or 0)
@@ -107,6 +117,9 @@ local function label(store: MatchStore.MatchStore, id: string, head: BasePart, o
 			Position = UDim2.fromScale(0.5, 1),
 			Size = UDim2.fromScale(DAMAGE_SIZE.X / width, DAMAGE_SIZE.Y / height),
 			BackgroundTransparency = 1,
+			Visible = function(): boolean
+				return damage() > 0 or not hidesZero
+			end,
 			Text = function(): string
 				return `{damage()}%`
 			end,
@@ -119,6 +132,14 @@ local function label(store: MatchStore.MatchStore, id: string, head: BasePart, o
 			create("UIStroke")({ Color = Style.OUTLINE, Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round }),
 		}),
 	}) :: BillboardGui
+end
+
+-- While this player plays Punch-a-Pop or punches their training dummy, their own number would only hang in front of what
+-- they punch.
+local function ownLabelIsInTheWay(): boolean
+	local player = Players.LocalPlayer
+	return player:GetAttribute(ParkRules.PLAYING_ATTRIBUTE) ~= nil
+		or player:GetAttribute(LobbyActivityRules.TUTORIAL_ATTRIBUTE) ~= nil
 end
 
 function DamageLabels.start(store: MatchStore.MatchStore)
@@ -137,13 +158,13 @@ function DamageLabels.start(store: MatchStore.MatchStore)
 
 	local function show(body: Model, head: BasePart)
 		local owner = Players:GetPlayerFromCharacter(body)
-		-- (Bodies that are not players, like the practice dummy, carry their id themselves.)
+		-- (Bodies that are not players, like the training dummy, carry their id themselves.)
 		local id = Damages.bodyId(body, if owner ~= nil then owner.UserId else nil)
 		if id == nil then
 			return
 		end
 		local remove = Vide.mount(function()
-			local made = label(store, id, head, owner)
+			local made = label(store, id, head, owner, body:GetAttribute(Damages.HIDES_ZERO_ATTRIBUTE) == true)
 			-- Vide only stops updating what it mounted when that is taken away; the label itself has to go too, or
 			-- every label ever shown stays on the screen's list.
 			Vide.cleanup(made)
@@ -156,7 +177,7 @@ function DamageLabels.start(store: MatchStore.MatchStore)
 	RunService.Heartbeat:Connect(function()
 		local here: { [Model]: boolean } = {}
 		for _, body in Bodies.all() do
-			if body == Players.LocalPlayer.Character and Players.LocalPlayer:GetAttribute("ParkGame") ~= nil then
+			if body == Players.LocalPlayer.Character and ownLabelIsInTheWay() then
 				continue
 			end
 			local head = body:FindFirstChild("Head")

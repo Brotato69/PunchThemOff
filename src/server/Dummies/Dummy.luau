@@ -1,7 +1,7 @@
 --!strict
 
 -- Builds a dummy: a plain blocky avatar with no player behind it, which can be punched and thrown like a player. The
--- training dummy in the lobby and the test fighters in Studio are both dummies.
+-- training dummies and the hopping dummies in the lobby and the test fighters in Studio are all made here.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

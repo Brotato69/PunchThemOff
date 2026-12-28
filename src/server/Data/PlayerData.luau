@@ -280,9 +280,9 @@ function PlayerDataModule.start(): PlayerData
 		return if profile ~= nil then profile.Data.tutorialDone else nil
 	end
 
-	function self.finishTutorial(player: Player, reward: number?): boolean
+	function self.finishTutorial(player: Player): boolean
 		local profile = profiles[player]
-		if profile == nil or not PlayerProfile.finishTutorial(profile.Data, reward) then
+		if profile == nil or not profile:IsActive() or not PlayerProfile.finishTutorial(profile.Data) then
 			return false
 		end
 		publish(player)
@@ -344,56 +344,39 @@ function PlayerDataModule.start(): PlayerData
 		return PlayerProfile.totals(saved, gains)
 	end
 
-	function self.recordParkRound(player: Player, score: number, coins: number): PlayerDataApi.ParkRound?
+	function self.recordPopRound(player: Player, score: number, coins: number): PlayerDataApi.PopRound?
 		local profile = profiles[player]
-		if profile == nil then
+		if profile == nil or not profile:IsActive() then
 			return nil
 		end
 		local saved = profile.Data
-		local beaten = PlayerProfile.recordParkScore(saved, score)
+		local beaten = PlayerProfile.recordPopScore(saved, score)
 		local paid, capped = PlayerProfile.payPark(saved, coins, Calendar.dayOf(os.time()), Config.park.coinsPerDay)
 		if beaten or paid > 0 then
 			publish(player)
 		end
 		if beaten then
-			Log.info("Data", `{player.Name} set a new Punch Park best: {saved.parkBest}`)
+			Log.info("Data", `{player.Name} set a new Punch-a-Pop best: {saved.punchAPopBest}`)
 		end
-		return { best = saved.parkBest, beaten = beaten, coins = paid, capped = capped, balance = saved.coins }
+		return { best = saved.punchAPopBest, beaten = beaten, coins = paid, capped = capped, balance = saved.coins }
 	end
 
-	function self.recordParkMode(player: Player, mode: string, score: number, coins: number): PlayerDataApi.ParkRound?
+	function self.popBest(player: Player): number?
 		local profile = profiles[player]
-		if profile == nil or PlayerProfile.parkModeBest(profile.Data, mode) == nil then
+		return if profile ~= nil then profile.Data.punchAPopBest else nil
+	end
+
+	function self.payLobby(player: Player, coins: number): PlayerDataApi.LobbyPayment?
+		local profile = profiles[player]
+		if profile == nil or not profile:IsActive() then
 			return nil
 		end
 		local saved = profile.Data
-		local beaten = PlayerProfile.recordParkMode(saved, mode, score)
-		local paid, capped = PlayerProfile.payPark(
-			saved,
-			math.clamp(coins, 0, Config.park.coinsPerRound),
-			Calendar.dayOf(os.time()),
-			Config.park.coinsPerDay
-		)
-		if beaten or paid > 0 then
+		local paid, capped = PlayerProfile.payPark(saved, coins, Calendar.dayOf(os.time()), Config.park.coinsPerDay)
+		if paid > 0 then
 			publish(player)
 		end
-		return {
-			best = PlayerProfile.parkModeBest(saved, mode) or 0,
-			beaten = beaten,
-			coins = paid,
-			capped = capped,
-			balance = saved.coins,
-		}
-	end
-
-	function self.parkModeBest(player: Player, mode: string): number?
-		local profile = profiles[player]
-		return if profile ~= nil then PlayerProfile.parkModeBest(profile.Data, mode) else nil
-	end
-
-	function self.parkBest(player: Player): number?
-		local profile = profiles[player]
-		return if profile ~= nil then profile.Data.parkBest else nil
+		return { coins = paid, capped = capped, balance = saved.coins }
 	end
 
 	function self.setSetting(player: Player, setting: PlayerProfile.Setting, on: boolean): boolean
@@ -603,6 +586,17 @@ function PlayerDataModule.start(): PlayerData
 		profile.Data.coins += math.max(0, math.floor(coins))
 		publish(player)
 		return profile.Data.coins
+	end)
+	-- Studio only: as if the player never did the tutorial and earned nothing in the lobby today, to see both again.
+	DevHooks.add("NewPlayer", function(player: Player): boolean
+		local profile = profiles[player]
+		if profile == nil then
+			return false
+		end
+		profile.Data.tutorialDone = false
+		profile.Data.parkCoinsToday = 0
+		publish(player)
+		return true
 	end)
 	DevHooks.add("Grant", function(player: Player, id: string): boolean?
 		local profile = profiles[player]

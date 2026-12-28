@@ -13,8 +13,8 @@
 -- stood, their glove is aimed again: its whole way out is followed anew, slice by slice, against where everyone was at
 -- the time.
 --
--- Avatars are hit where their real body parts are (AdaptiveHitboxes); Punch Park's targets are round bodies of a fixed
--- size (PunchRules.hits).
+-- Avatars are hit where their real body parts are (AdaptiveHitboxes); the pops of Punch-a-Pop are round bodies of a
+-- fixed size (PunchRules.hits).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
@@ -23,16 +23,16 @@ local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 
 local Punches = {}
 
--- An avatar that can be hit (a player, a test fighter or the training dummy). `during` gives its body parts from one
--- moment to another, newest first (any of those moments counts). One without body parts cannot be hit.
+-- An avatar that can be hit (a player, a test fighter or a lobby dummy). `during` gives its body parts from one moment
+-- to another, newest first (any of those moments counts). One without body parts cannot be hit.
 export type Avatar = {
 	kind: "Avatar",
 	model: Model,
 	during: (from: number, to: number) -> { AdaptiveHitboxes.Snapshot },
 }
 
--- Something that is no avatar but can be punched (a Punch Park target). `during` gives the places its middle was at from
--- one moment to another (any of them counts).
+-- Something that is no avatar but can be punched (a pop of Punch-a-Pop). `during` gives the places its middle was at
+-- from one moment to another (any of them counts).
 export type Target = {
 	kind: "Target",
 	model: Model,

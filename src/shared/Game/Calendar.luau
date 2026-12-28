@@ -1,7 +1,7 @@
 --!strict
 
 -- Which day and which week a moment falls on, as the game counts them: a day starts at 00:00 UTC (for the first match
--- of the day, Punch Park's daily coins and the daily quests), and a week on Monday at 00:00 UTC (for the weekly
+-- of the day, the lobby's daily coins and the daily quests), and a week on Monday at 00:00 UTC (for the weekly
 -- leaderboard, the weekly quests and the Battle Pass seasons). A moment is in seconds since 1970, as `os.time()` gives
 -- it. Plain arithmetic, so every rule can be tested.
 local Calendar = {}

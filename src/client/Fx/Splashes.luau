@@ -223,9 +223,4 @@ function Splashes.start()
 	end)
 end
 
--- Practice dummy is not an avatar; reuse the existing game splash and its settings-controlled sound.
-function Splashes.practice(at: Vector3)
-	splash(at, Catalogue.splashLook(Cosmetics.wornBy(nil, "Splash")))
-end
-
 return Splashes

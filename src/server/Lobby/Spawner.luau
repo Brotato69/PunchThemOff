@@ -4,9 +4,9 @@
 -- really arrived: it has loaded the game and finished any pre-roll ad on mobile (Player.Presence is Connected). Until
 -- then the player has no character, so nothing can happen to them while they cannot play yet.
 --
--- A player always appears in the lobby, on the pad in front of the training dummy. A player who dies in the lobby (or
--- resets) is back a moment later. A fighter who is out of the running match watches the rest of it instead, and
--- everyone comes back to the lobby when it ends (MatchFlow asks for that).
+-- A player always appears in the lobby, on the pad (a new player is then taken to their own dummy for the tutorial, see
+-- TrainingDummy). A player who dies in the lobby (or resets) is back a moment later. A fighter who is out of the running
+-- match watches the rest of it instead, and everyone comes back to the lobby when it ends (MatchFlow asks for that).
 --
 -- Roblox sometimes fails to make a character. Then it is asked again, a little later each time, until the player has
 -- one: nobody is ever left behind without a character.
@@ -28,8 +28,9 @@ export type Options = {
 	retrySeconds: { number },
 	-- Told about every new character (to watch it).
 	onCharacter: (player: Player, character: Model) -> (),
-	spawnPad: SpawnLocation?,
-	placeOnArrival: ((Player, Model) -> ())?,
+	-- Told when a player has a new character standing in the lobby. It may take its time (to wait for their data): nothing
+	-- waits for it.
+	onLobbyReady: (player: Player, character: Model) -> (),
 }
 
 export type Spawner = {
@@ -89,6 +90,12 @@ function Spawner.start(options: Options): Spawner
 			if tries > 1 then
 				Log.info("Spawn", `{player.Name} needed {tries} tries to get a character`)
 			end
+			local character = player.Character
+			if player.Parent == Players and character ~= nil then
+				Safely.run("Spawn", function()
+					options.onLobbyReady(player, character)
+				end)
+			end
 		end)
 	end
 
@@ -99,9 +106,6 @@ function Spawner.start(options: Options): Spawner
 			return
 		end
 		Climbing.switchOff(humanoid)
-		if options.placeOnArrival ~= nil and player.Character == character then
-			options.placeOnArrival(player, character)
-		end
 		humanoid.Died:Connect(function()
 			task.delay(options.respawnSeconds, function()
 				-- Only if nothing gave them a new character meanwhile, and they are not watching the running match.
@@ -117,9 +121,6 @@ function Spawner.start(options: Options): Spawner
 	end
 
 	local function onPlayer(player: Player)
-		if options.spawnPad then
-			player.RespawnLocation = options.spawnPad
-		end
 		player.CharacterAdded:Connect(function(character: Model)
 			task.spawn(watchCharacter, player, character)
 		end)

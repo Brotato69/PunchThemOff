@@ -7,6 +7,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
+local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
+local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -22,8 +25,8 @@ local derive = Vide.derive
 local WIDTH = 330
 local LINE_HEIGHT = 28
 -- The room for the title above the lines, and for the totals below them.
-local TOP = 60
-local BOTTOM = 62
+local TOP = 82
+local BOTTOM = 88
 -- The card pops in: it starts this much smaller and grows to its size in this many seconds.
 local POP_SCALE = 0.6
 local POP_SECONDS = 0.25
@@ -57,7 +60,7 @@ end
 
 -- The pop-up, to put on the HUD. `role` says what the player is doing: a payout waits until they are in the lobby with
 -- no match running.
-local function PayoutPopup(role: () -> Role.Role): Instance
+local function PayoutPopup(role: () -> Role.Role, profile: () -> PlayerProfile.View?): Instance
 	local shown = source(nil :: Payout.Payout?)
 	-- A payout that arrived while the player was still in the match (the winner's name shows first).
 	local pending: Payout.Payout? = nil
@@ -110,7 +113,7 @@ local function PayoutPopup(role: () -> Role.Role): Instance
 		Text = "",
 		AutoButtonColor = false,
 		Visible = function(): boolean
-			return shown() ~= nil
+			return shown() ~= nil and role() == Role.Lobby
 		end,
 		Activated = function()
 			shown(nil)
@@ -130,6 +133,27 @@ local function PayoutPopup(role: () -> Role.Role): Instance
 				StrokeThickness = 3,
 				TextColor3 = Style.GOLD,
 				Text = "Match rewards",
+			}),
+			Style.text({
+				Name = "MatchStats",
+				Position = UDim2.fromOffset(12, 49),
+				Size = UDim2.new(1, -24, 0, 25),
+				StrokeThickness = 1.5,
+				Text = function(): string
+					local payout = shown()
+					local summary = if payout ~= nil then payout.summary else nil
+					if summary == nil then
+						return ""
+					end
+					local place = if summary.drew then "Draw" else Payout.ordinal(summary.place)
+					return string.format(
+						"%s • %ds • %d hits • %d KOs",
+						place,
+						summary.secondsAlive,
+						summary.hitCount,
+						summary.knockOffs
+					)
+				end,
 			}),
 			create("Frame")({
 				Name = "Lines",
@@ -153,12 +177,12 @@ local function PayoutPopup(role: () -> Role.Role): Instance
 			Style.coin(32, {
 				Name = "Coin",
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 18, 1, 4 - BOTTOM / 2),
+				Position = UDim2.new(0, 18, 1, -57),
 			}),
 			Style.text({
 				Name = "TotalCoins",
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 60, 1, 4 - BOTTOM / 2),
+				Position = UDim2.new(0, 60, 1, -57),
 				Size = UDim2.new(0.5, -60, 0, 34),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Comic = true,
@@ -172,7 +196,7 @@ local function PayoutPopup(role: () -> Role.Role): Instance
 			Style.text({
 				Name = "TotalXp",
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -18, 1, 4 - BOTTOM / 2),
+				Position = UDim2.new(1, -18, 1, -57),
 				Size = UDim2.new(0.5, -18, 0, 34),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Comic = true,
@@ -181,6 +205,33 @@ local function PayoutPopup(role: () -> Role.Role): Instance
 				Text = function(): string
 					local payout = shown()
 					return if payout ~= nil then `+{HudText.number(payout.xp)} XP` else ""
+				end,
+			}),
+			Style.text({
+				Name = "NextUnlock",
+				Position = UDim2.new(0, 12, 1, -34),
+				Size = UDim2.new(1, -24, 0, 24),
+				StrokeThickness = 1.5,
+				Text = function(): string
+					local view = profile()
+					if view == nil then
+						return ""
+					end
+					local cheapest: Catalogue.Item? = nil
+					local cost = math.huge
+					for _, item in Catalogue.all() do
+						local price = Catalogue.price(item)
+						if price ~= nil and price < cost and not Cosmetics.owns(view.locker, item.id) then
+							cheapest, cost = item, price
+						end
+					end
+					if cheapest == nil then
+						return "Keep building your collection!"
+					end
+					local remaining = math.max(0, cost - view.coins)
+					return if remaining == 0
+						then "Ready to unlock: " .. cheapest.name
+						else HudText.number(remaining) .. " coins to " .. cheapest.name
 				end,
 			}),
 		}),

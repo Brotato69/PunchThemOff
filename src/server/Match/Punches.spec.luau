@@ -41,8 +41,8 @@ local GLOVE: Config.GloveSettings = {
 local FORWARD = Vector3.new(0, 0, -1)
 local HELD = Vector3.new(0, 0.5, -2)
 
--- A round body of the old standard size (a Punch Park target), which keeps these tests about time and order simple. It
--- was at any of these places whenever it is asked about.
+-- A round body of the old standard size (like a pop of Punch-a-Pop), which keeps these tests about time and order
+-- simple. It was at any of these places whenever it is asked about.
 local function body(model: Model, ...: Vector3): Punches.Body
 	local places = { ... }
 	return {

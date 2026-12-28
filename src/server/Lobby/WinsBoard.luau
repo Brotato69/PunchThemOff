@@ -44,8 +44,8 @@ export type WinsBoard = {
 }
 
 local MAX_NAME_LENGTH = 16
--- Big enough that each of its ten lines is about as tall as one on the Punch Park board.
-local BOARD_SIZE = Vector2.new(11, 12)
+-- How big the sign is (across, up), in studs.
+local BOARD_SIZE = Vector2.new(11.6, 8.8)
 local UNKNOWN_NAME = "Player"
 
 local WinsBoardModule = {}
@@ -115,25 +115,18 @@ function WinsBoardModule.start(options: Options): WinsBoard
 	local trove = Trove.new()
 	local store = if RunService:IsStudio() then WinsBoardModule.memoryStore() else orderedStore(settings.storeName)
 
-	local bay = Workspace:FindFirstChild("GloveBay")
-	local authored = if bay then bay:FindFirstChild("Leaderboard") else nil
-	local marker = if authored then authored:FindFirstChild("BoardAnchor") else nil
-	local anchor = if marker and marker:IsA("BasePart") then marker else nil
-	local floor = if anchor then anchor.Position else lobby.center + lobby.leaderboardOffset
+	local floor = lobby.center + lobby.leaderboardOffset
 	local board = Signboard.build({
 		name = "WeeklyWinsBoard",
 		floor = floor,
-		facing = if anchor then anchor.CFrame.LookVector else lobby.center + lobby.spawnOffset - floor,
+		facing = lobby.center + lobby.spawnOffset - floor,
 		size = BOARD_SIZE,
 		title = "WEEKLY WINS",
-		subtitle = "",
-		titleHeight = 1.8,
-		subtitleHeight = 0.9,
-		lineCount = settings.rows,
+		note = "",
 	})
-	board.lines[1].Text = "Loading..."
-	board.model.Parent = if anchor and authored then authored else Workspace
-	trove:Add(board.model)
+	board.show({}, "Loading...")
+	board.model.Parent = Workspace
+	trove:Add(board.stop)
 
 	-- Display names, kept once known. Players in this server are named from their Player.
 	local names: { [number]: string } = {}
@@ -160,7 +153,7 @@ function WinsBoardModule.start(options: Options): WinsBoard
 	local function show()
 		local now = os.time()
 		local week = Calendar.weekOf(now)
-		board.subtitle.Text = WeeklyWins.resetText(Calendar.weekStartsAt(week + 1) - now)
+		board.setNote(WeeklyWins.resetText(Calendar.weekStartsAt(week + 1) - now))
 		local low, high = WeeklyWins.range(week)
 		local entries = store.top(settings.rows, low, high)
 		if entries == nil then
@@ -169,13 +162,15 @@ function WinsBoardModule.start(options: Options): WinsBoard
 		end
 		local rows = WeeklyWins.rows(entries, week)
 		lookUpNames(rows)
-		for index, label in board.lines do
-			local row = rows[index]
-			label.Text = if row ~= nil
-				then `{index}. {Feed.shortName(names[row.userId] or UNKNOWN_NAME, MAX_NAME_LENGTH)}   {row.wins}`
-				elseif index == 1 then "Win a match to get on the board!"
-				else ""
+		local list: { Signboard.Entry } = {}
+		for _, row in rows do
+			table.insert(list, {
+				userId = row.userId,
+				name = Feed.shortName(names[row.userId] or UNKNOWN_NAME, MAX_NAME_LENGTH),
+				value = row.wins,
+			})
 		end
+		board.show(list, "Win a match to get on the board!")
 	end
 
 	-- One read at a time: a read asked for while another is busy happens right after it.

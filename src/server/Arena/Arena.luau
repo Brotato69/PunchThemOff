@@ -51,7 +51,7 @@ local RING_COLORS: { { Color3 } } = {
 }
 local POST_COLOR = Color3.fromRGB(120, 84, 56)
 local SPOT_COLOR = Color3.fromRGB(255, 255, 255)
-local WATER_COLOR = Color3.fromRGB(24, 170, 200)
+local WATER_COLOR = Color3.fromRGB(0, 146, 196)
 -- How deep the sand floor under the water is.
 local SEABED_THICKNESS = 8
 
@@ -147,8 +147,9 @@ end
 local function fillWater(settings: Config.ArenaSettings, waterTop: number)
 	local terrain = Workspace.Terrain
 	terrain.WaterColor = WATER_COLOR
-	terrain.WaterTransparency = 0.6
-	terrain.WaterReflectance = 0.4
+	-- (Water that mirrors the sky looks grey from above. This is the bright turquoise of the owner's lobby picture.)
+	terrain.WaterTransparency = 0.3
+	terrain.WaterReflectance = 0
 	terrain.WaterWaveSize = 0.15
 	terrain.WaterWaveSpeed = 8
 	local width = settings.waterRadius * 2

@@ -1,23 +1,28 @@
 --!strict
 
--- Punch Park on screen: while a round runs, a bar shows the points so far and the seconds left; when it ends, the score
--- shows for a moment, with "New best!" when it beat the player's best, and the coins the round paid (or that the daily
--- coin limit is reached). It only shows what the server says.
+-- Punch-a-Pop on screen: while a round runs, a bar at the bottom shows the points so far, what the last punch was worth
+-- and the seconds left; when it ends, the score shows for a moment, with "New best!" when it beat the player's best, and
+-- the coins the round paid (or that the daily coin limit is reached). It only shows what the server says, and only in
+-- the lobby.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
+local Role = require(ReplicatedStorage.Shared.Game.Role)
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 local Style = require(script.Parent.Style)
 
 local create = Vide.create
 local source = Vide.source
 
--- How long the score of a finished round stays on screen, in seconds.
+-- How long the score of a finished round stays on screen, in seconds (a new round takes it away sooner).
 local RESULT_SECONDS = 4
+local STATUS_COLOR = Color3.fromRGB(120, 248, 213)
 
 type Result = {
 	score: number,
@@ -42,65 +47,31 @@ local function coinWords(result: Result): string
 	return if result.capped then "Daily coin limit reached" else ""
 end
 
--- Puts Punch Park's bar on this player's screen. Returns a function that takes it away.
-function ParkHud.mount(playerGui: Instance): () -> ()
+-- What the bar says under the score after a punch that was worth this much (0: the round just started).
+local function statusWords(gained: number): string
+	if gained <= 0 then
+		return "First punch wins the pop!"
+	end
+	return if gained >= Config.lobbyActivities.popGoldPoints then `GOLDEN POP! +{gained}` else `POP! +{gained}`
+end
+
+-- Puts Punch-a-Pop's bar on this player's screen. `myRole` says what the player is doing (see MyRole). Returns a function
+-- that takes it away.
+function ParkHud.mount(playerGui: Instance, myRole: () -> Role.Role): () -> ()
 	return Vide.mount(function()
+		local role = VideCharm.useAtom(myRole)
+		local function inLobby(): boolean
+			return role() == Role.Lobby or role() == Role.Sidelined
+		end
 		local endsAt = source(0)
 		local score = source(0)
-		local player = game:GetService("Players").LocalPlayer
-		local function title(): string
-			local mode = player:GetAttribute("ParkGame")
-			return if typeof(mode) == "string" then mode else "PUNCH PARK"
-		end
-		local gameTitle = source(title())
-		Vide.cleanup(player:GetAttributeChangedSignal("ParkGame"):Connect(function()
-			gameTitle(title())
-			-- Point toward the board once at the start. Leave zoom, camera controls and first-person players alone.
-			local park = Workspace:FindFirstChild("PunchPark")
-			local camera = Workspace.CurrentCamera
-			local body = player.Character
-			local root = if body then body:FindFirstChild("HumanoidRootPart") else nil
-			if
-				not park
-				or not root
-				or not root:IsA("BasePart")
-				or not camera
-				or camera.CameraType ~= Enum.CameraType.Custom
-			then
-				return
-			end
-			if (camera.Focus.Position - camera.CFrame.Position).Magnitude < 2 then
-				return
-			end
-			for _, station in park:GetChildren() do
-				local pad = station:FindFirstChild("Deck")
-				local board = station:FindFirstChild("Marquee")
-				if
-					player:GetAttribute("ParkGame")
-					and pad
-					and pad:IsA("BasePart")
-					and board
-					and board:IsA("BasePart")
-					and (root.Position - pad.Position).Magnitude < 17
-				then
-					local toward = (board.Position - pad.Position) * Vector3.new(1, 0, 1)
-					if toward.Magnitude > 1 then
-						local aim = root.Position + Vector3.yAxis * 1.6
-						local pitch = if station.Name == "GloveSurvival" then 13 else 8
-						camera.CFrame = CFrame.lookAt(aim - toward.Unit * 11 + Vector3.yAxis * pitch, aim)
-					end
-				end
-			end
-		end))
-		local status = source("")
-		Vide.cleanup(player:GetAttributeChangedSignal("ParkStatus"):Connect(function()
-			local value = player:GetAttribute("ParkStatus")
-			status(if typeof(value) == "string" then value else "")
-		end))
+		-- What the last punch was worth.
+		local gained = source(0)
 		local secondsLeft = source(0)
 		local result = source(nil :: Result?)
 
 		Vide.cleanup(Net.parkRound:connect(function(ends: number, points_: number)
+			gained(if ends == endsAt() then points_ - score() else 0)
 			endsAt(ends)
 			score(points_)
 			if ends > 0 then
@@ -153,13 +124,17 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 					Name = "Status",
 					Position = UDim2.fromOffset(8, 33),
 					Size = UDim2.new(1, -16, 0, 24),
-					Text = status,
-					TextColor3 = Color3.fromRGB(120, 248, 213),
+					Text = function(): string
+						return statusWords(gained())
+					end,
+					TextColor3 = function(): Color3
+						return if gained() >= Config.lobbyActivities.popGoldPoints then Style.GOLD else STATUS_COLOR
+					end,
 				}),
 				BackgroundColor3 = Style.PANEL,
 				BackgroundTransparency = 0.25,
 				Visible = function(): boolean
-					return secondsLeft() > 0
+					return inLobby() and secondsLeft() > 0
 				end,
 				Style.corner(14),
 				Style.text({
@@ -167,9 +142,7 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 					Position = UDim2.fromOffset(12, 4),
 					Size = UDim2.new(0.4, -12, 0, 26),
 					TextColor3 = Style.GOLD,
-					Text = function(): string
-						return gameTitle()
-					end,
+					Text = "PUNCH-A-POP",
 				}),
 				Style.text({
 					Name = "Score",
@@ -200,7 +173,7 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 				BackgroundColor3 = Style.PANEL,
 				BackgroundTransparency = 0.15,
 				Visible = function(): boolean
-					return result() ~= nil
+					return inLobby() and result() ~= nil
 				end,
 				Style.corner(16),
 				Style.text({
@@ -209,7 +182,7 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 					Size = UDim2.new(1, -24, 0, 46),
 					Text = function(): string
 						local shown = result()
-						return if shown ~= nil then `Round over! {points(shown.score)}` else ""
+						return if shown ~= nil then `Round ended! {points(shown.score)}` else ""
 					end,
 				}),
 				Style.text({

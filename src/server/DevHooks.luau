@@ -11,6 +11,8 @@
 --   game.ServerStorage.DevHooks.Tune:Invoke("knockback", "side", 12)
 --   game.ServerStorage.DevHooks.Coins:Invoke(player, 5000)
 --   game.ServerStorage.DevHooks.Grant:Invoke(player, "glove_lava")
+--   game.ServerStorage.DevHooks.NewPlayer:Invoke(player)
+--   game.ServerStorage.DevHooks.GoldenDummy:Invoke()
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 

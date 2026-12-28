@@ -2,9 +2,9 @@
 
 -- The coins and XP a fighter earns from one match (adapted from Bombastic's reward rules, with the design's numbers in
 -- Config.rewards). Every fighter who took part gets a small fixed amount, more for every 10 seconds alive and every
--- player knocked off, and a bonus for the top three places. XP is the coins from those lines; the one-time bonuses,
--- the friend bonus and boosts add coins only. Each line is rounded down on its own, so the pop-up's lines add up to its
--- total. Plain arithmetic, so every rule can be tested.
+-- player knocked off, and a bonus for the top three places. XP is the coins from those lines, except that taking part has
+-- its own XP; the one-time bonuses, the friend bonus and boosts add coins only. Each line is rounded down on its own, so
+-- the pop-up's lines add up to its total. Plain arithmetic, so every rule can be tested.
 local Config = require(script.Parent.Parent.Config)
 
 -- What decides a fighter's payout.
@@ -51,6 +51,8 @@ export type Payout = {
 	lines: { Line },
 	coins: number,
 	xp: number,
+	-- How the match went for this fighter, for the line at the top of the pop-up (PayoutService adds it).
+	summary: { place: number, secondsAlive: number, hitCount: number, knockOffs: number, drew: boolean }?,
 }
 
 local Payout = {}
@@ -80,7 +82,8 @@ function Payout.build(facts: Facts, settings: Config.RewardSettings): Payout
 	end
 
 	if facts.tookPart then
-		add("TakingPart", 0, settings.takingPart, true)
+		add("TakingPart", 0, settings.takingPart, false)
+		xp += whole(settings.takingPartXp)
 	end
 	local seconds = whole(facts.secondsAlive)
 	add("Alive", seconds, math.floor(seconds / settings.aliveSeconds) * settings.aliveCoins, true)

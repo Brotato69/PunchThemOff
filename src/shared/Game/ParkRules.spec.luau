@@ -10,65 +10,54 @@ local describe = JestGlobals.describe
 local expect = JestGlobals.expect
 local it = JestGlobals.it
 
-local TARGET: Config.ParkTarget = {
-	lane = Vector2.new(4, 2),
-	swing = 10,
-	swingSeconds = 4,
-	start = 0,
-	points = 1,
-	golden = false,
-}
-
-describe("ParkRules.targetOffset", function()
-	it("slides along its lane, out to the swing on either side and back", function()
-		expect(ParkRules.targetOffset(TARGET, 0)).toEqual(Vector3.new(4, 0, 2))
-		local quarter = ParkRules.targetOffset(TARGET, 1)
-		expect(quarter.X).toBe(4)
-		expect(quarter.Z).toBeCloseTo(12, 4)
-		expect(ParkRules.targetOffset(TARGET, 3).Z).toBeCloseTo(-8, 4)
-		expect(ParkRules.targetOffset(TARGET, 4).Z).toBeCloseTo(2, 4)
+describe("ParkRules.holes", function()
+	it("puts the holes in rows, evenly around the middle of the field", function()
+		local settings = table.clone(Config.park)
+		settings.columns = 2
+		settings.rows = 3
+		settings.spacing = Vector2.new(6, 5)
+		expect(ParkRules.holes(settings)).toEqual({
+			Vector2.new(-3, -5),
+			Vector2.new(-3, 0),
+			Vector2.new(-3, 5),
+			Vector2.new(3, -5),
+			Vector2.new(3, 0),
+			Vector2.new(3, 5),
+		})
 	end)
 
-	it("starts each target at its own place in the swing", function()
-		local later = table.clone(TARGET)
-		later.start = 0.25
-		expect(ParkRules.targetOffset(later, 0).Z).toBeCloseTo(12, 4)
-	end)
-
-	it("never leaves its lane", function()
-		for step = 0, 40 do
-			local offset = ParkRules.targetOffset(TARGET, step * 0.37)
-			expect(offset.X).toBe(4)
-			expect(math.abs(offset.Z - 2) <= 10 + 1e-6).toBe(true)
-		end
+	it("gives the game 24 holes", function()
+		expect(#ParkRules.holes(Config.park)).toBe(24)
 	end)
 end)
 
 describe("ParkRules.isUp", function()
-	it("is up until punched, and up again once its time down is over", function()
-		expect(ParkRules.isUp(nil, 5)).toBe(true)
-		expect(ParkRules.isUp(6, 5)).toBe(false)
-		expect(ParkRules.isUp(6, 6)).toBe(true)
+	it("is up until its time is over, and not at all while it is down", function()
+		expect(ParkRules.isUp(6, 5)).toBe(true)
+		expect(ParkRules.isUp(6, 6)).toBe(false)
+		expect(ParkRules.isUp(0, 5)).toBe(false)
 	end)
 end)
 
-describe("ParkRules.tilt", function()
-	local settings = table.clone(Config.park)
-	settings.targetDownSeconds = 1
-
-	it("stands up straight when never punched", function()
-		expect(ParkRules.tilt(nil, 5, settings)).toBe(0)
+describe("ParkRules.move", function()
+	it("comes up and goes down within a fraction of a second, and stays there", function()
+		local halfway = ParkRules.move(0, true, 0.08)
+		expect(halfway > 0 and halfway < 1).toBe(true)
+		expect(ParkRules.move(halfway, true, 0.2)).toBe(1)
+		expect(ParkRules.move(1, true, 5)).toBe(1)
+		local sinking = ParkRules.move(1, false, 0.05)
+		expect(sinking > 0 and sinking < 1).toBe(true)
+		expect(ParkRules.move(sinking, false, 0.2)).toBe(0)
+		expect(ParkRules.move(0, false, 5)).toBe(0)
 	end)
+end)
 
-	it("falls over at once, lies down, and pops back up when its time down is over", function()
-		-- Punched at 10, so down until 11.
-		expect(ParkRules.tilt(11, 9.9, settings)).toBe(0)
-		local falling = ParkRules.tilt(11, 10.05, settings)
-		expect(falling > 0 and falling < math.rad(80)).toBe(true)
-		expect(ParkRules.tilt(11, 10.5, settings)).toBeCloseTo(math.rad(80), 4)
-		local rising = ParkRules.tilt(11, 11.07, settings)
-		expect(rising > 0 and rising < math.rad(80)).toBe(true)
-		expect(ParkRules.tilt(11, 11.5, settings)).toBe(0)
+describe("ParkRules.drop", function()
+	it("draws a pop in its place when it is up, and out of sight when it is down", function()
+		expect(ParkRules.drop(1)).toBe(0)
+		expect(ParkRules.drop(0)).toBe(ParkRules.DEPTH)
+		-- It shoots up fast at first: halfway in time it is already most of the way up.
+		expect(ParkRules.drop(0.5) < ParkRules.DEPTH / 2).toBe(true)
 	end)
 end)
 
@@ -82,7 +71,7 @@ describe("ParkRules.secondsLeft", function()
 end)
 
 describe("ParkRules.spot", function()
-	it("measures places from the middle of the park in the lobby", function()
+	it("measures places from the middle of the field in the lobby", function()
 		local lobby = table.clone(Config.lobby)
 		lobby.center = Vector3.new(0, 20, 100)
 		lobby.miniGameOffset = Vector3.new(10, 0, 0)

@@ -36,8 +36,6 @@
 			}
 		},
 		"Workspace": {
-			"GloveBay": { "$path": "world/GloveBay.rbxm" },
-			"PunchPark": { "$path": "world/PunchPark.rbxm" },
 			"$className": "Workspace",
 			"$properties": {
 				"FilteringEnabled": true,

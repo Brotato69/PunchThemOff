@@ -18,10 +18,11 @@ export type PlayerData = {
 	isReady: (player: Player) -> boolean,
 	-- The player's own data as their screen should see it. Updates whenever the data changes. Nil until it has loaded.
 	viewGetter: (player: Player) -> (() -> PlayerProfile.View)?,
-	-- Whether the player has done the tutorial (punched the training dummy). Nil if their data is not loaded.
+	-- Whether the player has done the tutorial (knocked off their own training dummy). Nil if their data is not loaded.
 	tutorialDone: (player: Player) -> boolean?,
-	-- The player punched the training dummy. Saves it the first time; returns whether it was the first time.
-	finishTutorial: (player: Player, reward: number?) -> boolean,
+	-- The player knocked off their training dummy. Pays the tutorial's coins and saves it the first time; returns whether
+	-- it was the first time.
+	finishTutorial: (player: Player) -> boolean,
 	-- Which bonuses a match played on `day` (Calendar.dayOf) pays the player on top: their first match ever, and their
 	-- first that day. Nil if their data is not loaded.
 	matchBonuses: (player: Player, day: number) -> PlayerProfile.MatchBonuses?,
@@ -30,13 +31,14 @@ export type PlayerData = {
 	-- fails) none of it. Returns what they have after it, and what it earned on top of its payout, or nil if their data
 	-- is not loaded.
 	recordMatch: (player: Player, result: PlayerProfile.MatchResult) -> PlayerProfile.Totals?,
-	-- Counts a finished round of Punch Park and pays the coins it earned, up to the daily limit. Nil if the player's
-	-- data is not loaded.
-	recordParkRound: (player: Player, score: number, coins: number) -> ParkRound?,
-	-- The player's best Punch Park score, or nil if their data is not loaded.
-	parkBest: (player: Player) -> number?,
-	recordParkMode: (player: Player, mode: string, score: number, coins: number) -> ParkRound?,
-	parkModeBest: (player: Player, mode: string) -> number?,
+	-- Counts a finished round of Punch-a-Pop and pays the coins it earned, up to the lobby's daily limit. Nil if the
+	-- player's data is not loaded.
+	recordPopRound: (player: Player, score: number, coins: number) -> PopRound?,
+	-- The player's best Punch-a-Pop score, or nil if their data is not loaded.
+	popBest: (player: Player) -> number?,
+	-- Pays coins for something else in the lobby (a hopping dummy), up to the same daily limit. Nil if the player's data
+	-- is not loaded.
+	payLobby: (player: Player, coins: number) -> LobbyPayment?,
 	-- Turns one of the player's switches from the settings window on or off. Returns whether it changed (false if it
 	-- was already so, or their data is not loaded).
 	setSetting: (player: Player, setting: PlayerProfile.Setting, on: boolean) -> boolean,
@@ -80,15 +82,19 @@ export type Purchase = {
 	balance: number,
 }
 
--- What a finished round of Punch Park did to a player's data.
-export type ParkRound = {
-	-- Their best score after it, and whether this round beat it.
-	best: number,
-	beaten: boolean,
-	-- The coins it paid, whether the daily limit held some or all of them back, and the player's coins after it.
+-- What the lobby paid a player: the coins, whether the daily limit held some or all of them back, and the player's coins
+-- after it.
+export type LobbyPayment = {
 	coins: number,
 	capped: boolean,
 	balance: number,
+}
+
+-- What a finished round of Punch-a-Pop did to a player's data: what it paid, their best score after it, and whether this
+-- round beat it.
+export type PopRound = LobbyPayment & {
+	best: number,
+	beaten: boolean,
 }
 
 return {}

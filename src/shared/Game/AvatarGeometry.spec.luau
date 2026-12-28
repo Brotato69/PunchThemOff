@@ -131,7 +131,7 @@ describe("avatars of every size Roblox allows", function()
 		expect(missed).toEqual({})
 	end)
 
-	it("can all hit the Punch Park targets", function()
+	it("can all hit the pops of Punch-a-Pop", function()
 		for _, height in HEIGHTS do
 			local puncher, humanoid = avatarOf(height, Vector3.zero, FORWARD)
 			local held = heldBy(puncher, humanoid)
