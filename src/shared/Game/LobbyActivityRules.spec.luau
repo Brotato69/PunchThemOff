@@ -115,6 +115,27 @@ describe("The lobby's layout", function()
 	end)
 end)
 
+describe("LobbyActivityRules.leavesRoom", function()
+	local from, to = Vector3.new(0, 20, 0), Vector3.new(10, 20, 0)
+
+	it("keeps a dummy from hopping onto another one, or past it too closely", function()
+		expect(LobbyActivityRules.leavesRoom(from, to, to)).toBe(false)
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 20, 2))).toBe(false)
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(12, 20, 0))).toBe(false)
+	end)
+
+	it("lets it hop where the others are out of the way, whatever their height", function()
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 20, 4))).toBe(true)
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(14, 20, 0))).toBe(true)
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 26, 1))).toBe(false)
+	end)
+
+	it("also works for a dummy that appears on the spot", function()
+		expect(LobbyActivityRules.leavesRoom(to, to, to + Vector3.zAxis * 4)).toBe(true)
+		expect(LobbyActivityRules.leavesRoom(to, to, to + Vector3.zAxis)).toBe(false)
+	end)
+end)
+
 describe("LobbyActivityRules.tutorialPlace", function()
 	it("starts in the middle of the waterfront and fills up toward both ends", function()
 		local taken: { [number]: boolean } = {}

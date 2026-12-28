@@ -59,6 +59,8 @@ type Entry = {
 	bodyId: string,
 	rare: boolean,
 	moves: HopMoves.HopMoves,
+	-- Where it stands, or is hopping to.
+	spot: Vector3,
 	-- When each player hit it last (os.clock()), and who hit it last of all.
 	hits: { [number]: number },
 	last: number?,
@@ -72,9 +74,9 @@ local SINK_SECONDS = 1
 -- A dummy that lands on the arena, or this close around it, counts as knocked off too, in studs.
 local ARENA_MARGIN = 10
 -- A new dummy does not appear this close to a player, in studs, and no dummy goes and stands in a new player's view of
--- their training dummy, if there is another spot in this many tries.
+-- their training dummy, or in another dummy, if there is another spot in this many tries.
 local PLAYER_ROOM = 5
-local SPOT_TRIES = 8
+local SPOT_TRIES = 12
 
 local NORMAL: Dummy.Look = {
 	displayName = "",
@@ -128,30 +130,49 @@ function LobbyDummies.start(options: Options): LobbyDummies
 		return list
 	end
 
-	-- A spot out of everybody's way: this far from every player, and in nobody's view of their training dummy.
-	local function openSpot(players: { Here }, room: number): Vector3
-		local spot = randomSpot()
-		for _ = 2, SPOT_TRIES do
-			local taken = false
-			for _, here in players do
-				local at = here.root.Position
-				local apart = (at - spot) * Vector3.new(1, 0, 1)
-				taken = taken
-					or apart.Magnitude < room
-					or (here.learning and LobbyActivityRules.inTutorialView(at, spot))
+	-- Whether a spot is out of every player's way: this far from them, and not in their view of their training dummy.
+	local function isFree(spot: Vector3, players: { Here }, room: number): boolean
+		for _, here in players do
+			local at = here.root.Position
+			local apart = (at - spot) * Vector3.new(1, 0, 1)
+			if apart.Magnitude < room or (here.learning and LobbyActivityRules.inTutorialView(at, spot)) then
+				return false
 			end
-			if not taken then
-				break
-			end
-			spot = randomSpot()
 		end
-		return spot
+		return true
+	end
+
+	-- Whether the dummy with this place on the list can hop from one spot to another without coming too close to the
+	-- other dummies.
+	local function leavesRoom(slot: number, from: Vector3, to: Vector3): boolean
+		for otherSlot, other in entries do
+			if otherSlot ~= slot and not LobbyActivityRules.leavesRoom(from, to, other.spot) then
+				return false
+			end
+		end
+		return true
+	end
+
+	-- A spot for this dummy to hop to from where it is (or to appear at): out of the players' way, and if it can be, out
+	-- of the way of the other dummies too.
+	local function openSpot(slot: number, players: { Here }, room: number, from: Vector3?): Vector3
+		local free: Vector3? = nil
+		for _ = 1, SPOT_TRIES do
+			local spot = randomSpot()
+			if not isFree(spot, players, room) then
+				continue
+			elseif leavesRoom(slot, from or spot, spot) then
+				return spot
+			end
+			free = free or spot
+		end
+		return free or randomSpot()
 	end
 
 	local function add(slot: number, players: { Here })
 		local rare = slot == rareSlot
 		local bodyId = `LobbyDummy_{slot}`
-		local spot = openSpot(players, PLAYER_ROOM)
+		local spot = openSpot(slot, players, PLAYER_ROOM)
 		local floor = CFrame.new(spot) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
 		local body = Dummy.build({
 			look = if rare then GOLDEN else NORMAL,
@@ -180,6 +201,7 @@ function LobbyDummies.start(options: Options): LobbyDummies
 			bodyId = bodyId,
 			rare = rare,
 			moves = HopMoves.new(body, humanoid),
+			spot = spot,
 			hits = {},
 			last = nil,
 			nextHopAt = now,
@@ -258,7 +280,8 @@ function LobbyDummies.start(options: Options): LobbyDummies
 			elseif #players > 0 and now >= entry.nextHopAt and not options.isDown(entry.body) then
 				-- (With nobody in the lobby to see it, they stand still.)
 				entry.nextHopAt = now + tuning.roamingHopSeconds * random:NextNumber(0.85, 1.15)
-				entry.moves.hop(openSpot(players, 0))
+				entry.spot = openSpot(slot, players, 0, root.Position)
+				entry.moves.hop(entry.spot)
 			end
 		end
 		if #players == 0 then

@@ -3,7 +3,11 @@
 -- A big wooden sign in the lobby with a list of the best players on it: a carved title, three rows with a place, a face,
 -- a name and a number, and a line of small print. A longer list turns its pages by itself. The Punch-a-Pop scores and
 -- the weekly wins each have one. It is only there to look at: nothing bumps into it.
-local Safely = require(game:GetService("ReplicatedStorage").Shared.Safely)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
+local Safely = require(ReplicatedStorage.Shared.Safely)
 local Props = require(script.Parent.Art.Props)
 local Shapes = require(script.Parent.Art.Shapes)
 
@@ -53,6 +57,10 @@ local PIXELS = 48
 
 local ROWS = 3
 local PAGE_SECONDS = 5
+
+-- How big the lobby's two signs are (across, up), in studs.
+local POP_SIGN = Vector2.new(17, 10.4)
+local WINS_SIGN = Vector2.new(11.6, 8.8)
 
 local TITLE_FONT = Font.fromEnum(Enum.Font.LuckiestGuy)
 local TEXT_FONT = Font.fromEnum(Enum.Font.FredokaOne)
@@ -272,6 +280,34 @@ function Signboard.build(options: Options): Signboard
 			model:Destroy()
 		end,
 	}
+end
+
+-- The lobby's two signs, each at its place: the best scores behind the field of Punch-a-Pop, and the weekly wins in the
+-- corner. (They are here, and not with the parts of the game that fill them, because the copy of the lobby for editing
+-- in Studio has them too: see scripts/preview/lobby.luau.)
+function Signboard.punchAPop(): Signboard
+	return Signboard.build({
+		name = "Board",
+		floor = ParkRules.spot(Config.lobby, Config.park.board),
+		facing = Vector3.zAxis,
+		size = POP_SIGN,
+		title = "PUNCH-A-POP",
+		note = "Walk in to play! First punch wins the pop.",
+		gloves = true,
+	})
+end
+
+function Signboard.weeklyWins(): Signboard
+	local lobby = Config.lobby
+	local floor = lobby.center + lobby.leaderboardOffset
+	return Signboard.build({
+		name = "WeeklyWinsBoard",
+		floor = floor,
+		facing = lobby.center + lobby.spawnOffset - floor,
+		size = WINS_SIGN,
+		title = "WEEKLY WINS",
+		note = "",
+	})
 end
 
 return Signboard

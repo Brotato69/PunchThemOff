@@ -56,6 +56,8 @@ export type PunchPark = {
 	canHit: (attackerId: number, model: Model) -> boolean,
 	-- A punch by the player with this id hit `model`. Returns whether it counted.
 	hit: (attackerId: number, model: Model) -> boolean,
+	-- This player threw a punch (at anything), so they are not away.
+	punched: (player: Player) -> (),
 	-- Ends (and pays) the rounds of players who are put into a match.
 	listener: MatchListener.Listener,
 	-- Ends (and pays) the round of a player who is leaving, while their data can still be changed.
@@ -81,11 +83,10 @@ type Pop = {
 	freeAt: number,
 }
 
--- How big the sign is (across, up), in studs, and how often it is brought up to date, in seconds (also right after every
--- round).
-local BOARD_SIZE = Vector2.new(17, 10.4)
+-- How often the sign is brought up to date, in seconds (also right after every round).
 local BOARD_SECONDS = 5
--- A player who stood still through a whole round without a point starts no new one until they moved this far, in studs.
+-- After a whole round without a point, a player who is still there may be away: they start no new one until they punch,
+-- or move this far, in studs.
 local MOVED = 2
 
 local PunchPark = {}
@@ -121,15 +122,7 @@ function PunchPark.start(options: Options): PunchPark
 		pops[index] = pop
 		byModel[popModel] = pop
 	end
-	local board = Signboard.build({
-		name = "Board",
-		floor = ParkRules.spot(Config.lobby, settings.board),
-		facing = Vector3.zAxis,
-		size = BOARD_SIZE,
-		title = "PUNCH-A-POP",
-		note = "Walk in to play! First punch wins the pop.",
-		gloves = true,
-	})
+	local board = Signboard.punchAPop()
 	board.model.Parent = model
 	trove:Add(board.stop)
 	model.Parent = Workspace
@@ -331,6 +324,9 @@ function PunchPark.start(options: Options): PunchPark
 			round.score += pop.points
 			Net.parkRound:fire(player, round.endsAt, round.score)
 			return true
+		end,
+		punched = function(player: Player)
+			idleAt[player] = nil
 		end,
 		listener = {
 			onStateChanged = function(state, previous)

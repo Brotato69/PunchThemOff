@@ -75,9 +75,9 @@ if RunService:IsStudio() then
 	Log.setLevel("Debug")
 end
 
--- The see-through copy of the arena for editing in Studio (scripts/preview.sh) makes way for the real one. So does the
--- hand-made lobby of 25 Dec 2026 (kept in world/), if a place still holds a copy of it: the game builds its own.
-for _, name in { "ArenaPreview", "GloveBay", "PunchPark" } do
+-- The copies of the arena and the lobby for editing in Studio (scripts/preview.sh and scripts/preview/lobby.luau) make
+-- way for the real ones. So does the hand-made lobby of 25 Dec 2026 (kept in world/), if a place still shows it.
+for _, name in { "ArenaPreview", "LobbyPreview", "GloveBay", "PunchPark" } do
 	local old = workspace:FindFirstChild(name)
 	if old ~= nil then
 		old:Destroy()
@@ -270,6 +270,7 @@ punches = PunchService.start({
 	onPunched = function(player: Player)
 		referee.punched(player)
 		idle.punched(player.UserId)
+		park.punched(player)
 		analytics.firstPunch(player)
 		analytics.thrown(player.UserId)
 	end,

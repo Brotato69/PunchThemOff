@@ -44,8 +44,6 @@ export type WinsBoard = {
 }
 
 local MAX_NAME_LENGTH = 16
--- How big the sign is (across, up), in studs.
-local BOARD_SIZE = Vector2.new(11.6, 8.8)
 local UNKNOWN_NAME = "Player"
 
 local WinsBoardModule = {}
@@ -111,19 +109,10 @@ end
 
 function WinsBoardModule.start(options: Options): WinsBoard
 	local settings = Config.leaderboard
-	local lobby = Config.lobby
 	local trove = Trove.new()
 	local store = if RunService:IsStudio() then WinsBoardModule.memoryStore() else orderedStore(settings.storeName)
 
-	local floor = lobby.center + lobby.leaderboardOffset
-	local board = Signboard.build({
-		name = "WeeklyWinsBoard",
-		floor = floor,
-		facing = lobby.center + lobby.spawnOffset - floor,
-		size = BOARD_SIZE,
-		title = "WEEKLY WINS",
-		note = "",
-	})
+	local board = Signboard.weeklyWins()
 	board.show({}, "Loading...")
 	board.model.Parent = Workspace
 	trove:Add(board.stop)

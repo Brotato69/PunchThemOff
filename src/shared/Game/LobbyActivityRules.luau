@@ -1,7 +1,7 @@
 --!strict
 
 -- The rules of what players do in the lobby: who stands in the field of Punch-a-Pop and how many pops that brings up,
--- where the places for the tutorial are, and who is paid for knocking off a hopping dummy. The server owns the rounds,
+-- where the places for the tutorial are, where a dummy may hop, and who is paid for knocking one off. The server owns the rounds,
 -- the hits and the rewards. Plain arithmetic, so every rule can be tested.
 local Config = require(script.Parent.Parent.Config)
 local ParkRules = require(script.Parent.ParkRules)
@@ -19,6 +19,9 @@ LobbyActivityRules.TUTORIAL_TURN = 18
 local VIEW_LENGTH = 14
 local VIEW_ROOM = 5
 
+-- How much room a hopping dummy leaves the others, in studs.
+local DUMMY_ROOM = 3
+
 -- How far below and above the floor the middle of a player's body still counts as in the field, in studs.
 local FIELD_BELOW = 1
 local FIELD_ABOVE = 12
@@ -26,6 +29,16 @@ local FIELD_ABOVE = 12
 -- How much later than planned a next round of Punch-a-Pop can reach a player's screen, in seconds (the server looks a few
 -- times a second, and then the message travels).
 local NEXT_ROUND_LATE = 0.75
+
+-- How far a spot is from the straight line between two others, seen from above, in studs.
+local function awayFromLine(spot: Vector3, from: Vector3, to: Vector3): number
+	local flat = Vector3.new(1, 0, 1)
+	local line = (to - from) * flat
+	local offset = (spot - from) * flat
+	local length = line:Dot(line)
+	local along = if length > 0 then math.clamp(offset:Dot(line) / length, 0, 1) else 0
+	return (offset - line * along).Magnitude
+end
 
 -- Whether a body with its middle here is in the field of Punch-a-Pop (the whole left half of the island).
 function LobbyActivityRules.inPopArea(position: Vector3): boolean
@@ -86,12 +99,15 @@ end
 -- Whether a spot on the floor is in the view of a new player who stands here, at their training dummy: on the line to
 -- where their camera hangs (see TutorialView), or close beside it.
 function LobbyActivityRules.inTutorialView(player: Vector3, spot: Vector3): boolean
-	local flat = Vector3.new(1, 0, 1)
 	local facing = LobbyActivityRules.tutorialFrames(1).Rotation
 	local line = (facing * CFrame.Angles(0, math.rad(LobbyActivityRules.TUTORIAL_TURN), 0)).LookVector * -VIEW_LENGTH
-	local offset = (spot - player) * flat
-	local along = math.clamp(offset:Dot(line) / line:Dot(line), 0, 1)
-	return (offset - line * along).Magnitude < VIEW_ROOM
+	return awayFromLine(spot, player, player + line) < VIEW_ROOM
+end
+
+-- Whether a dummy that hops from one spot to another leaves another dummy its room, all the way. `other` is where that
+-- one stands, or is hopping to.
+function LobbyActivityRules.leavesRoom(from: Vector3, to: Vector3, other: Vector3): boolean
+	return awayFromLine(other, from, to) >= DUMMY_ROOM
 end
 
 -- The coins each player gets for a dummy that fell, by user id. `last` is who hit it last, and `hits` when each player
