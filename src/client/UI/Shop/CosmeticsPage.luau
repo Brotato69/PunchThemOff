@@ -34,18 +34,28 @@ local CATEGORY_GAP = 16
 local TALL: Shape = { narrowest = 146, height = 214 }
 local WIDE: Shape = { narrowest = 210, height = 108 }
 local LOW_PAGE = 340
-local MOST = 4
 local GAP = 10
 local MARGIN = ShopStyle.SCROLL_MARGIN
 
+-- The most cards side by side: four, or fewer while no category has that many items, so the cards fill the page instead
+-- of leaving a column empty in every category. (The same with a filter on, so the cards keep their size.)
+local function mostColumns(): number
+	local most = 1
+	for _, category: Catalogue.Category in UiNavigation.categories() do
+		most = math.max(most, #Catalogue.forSale(category))
+	end
+	return math.min(most, 4)
+end
+
 local function CosmeticsPage(shop: ShopContext.Shop, tab: () -> string, openFilter: () -> ()): Instance
 	local layout = shop.layout
+	local most = mostColumns()
 	local function isWide(): boolean
 		return layout().page.Y < LOW_PAGE
 	end
 	local grid = derive(function(): { columns: number, width: number, height: number }
 		local shape = if isWide() then WIDE else TALL
-		local columns, width = ShopLayout.cards(layout().page.X - 2 * MARGIN, shape.narrowest, GAP, MOST)
+		local columns, width = ShopLayout.cards(layout().page.X - 2 * MARGIN, shape.narrowest, GAP, most)
 		return { columns = columns, width = width, height = shape.height }
 	end)
 	local function header(): number

@@ -21,7 +21,7 @@ local LINE_GAP = 4
 -- How much of a wide card's width its picture gets, on a big and on a small card.
 local BIG_PICTURE, SMALL_PICTURE = 0.46, 0.4
 -- The largest letters of a name, on a big and on a small card, so the short names do not stand out.
-local BIG_NAME, SMALL_NAME = 30, 19
+local BIG_NAME, SMALL_NAME = 30, 22
 
 export type Props = {
 	item: Catalogue.Item,
