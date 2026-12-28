@@ -2,8 +2,9 @@
 
 -- Punch-a-Pop on screen: while a round runs, a bar at the bottom shows the points so far, what the last punch was worth
 -- and the seconds left; when it ends, the score shows for a moment, with "New best!" when it beat the player's best, and
--- the coins the round paid (or that the daily coin limit is reached). It only shows what the server says, and only in
--- the lobby.
+-- the coins the round paid (or that the daily coin limit is reached). On a phone the bar would lie over the nearest pops:
+-- there it is a small card at the top left, in the place of the coins, which hide during a round. It only shows what the
+-- server says, and only in the lobby.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -22,6 +23,10 @@ local source = Vide.source
 
 -- How long the score of a finished round stays on screen, in seconds (a new round takes it away sooner).
 local RESULT_SECONDS = 4
+-- The bar's largest size, and the card's place and size on a phone (where the coins are, see the HUD), in pixels.
+local BAR = Vector2.new(438, 63)
+local CARD_AT = Vector2.new(8, 4)
+local CARD = Vector2.new(137, 56)
 local STATUS_COLOR = Color3.fromRGB(120, 248, 213)
 
 type Result = {
@@ -48,11 +53,21 @@ local function coinWords(result: Result): string
 end
 
 -- What the bar says under the score after a punch that was worth this much (0: the round just started).
-local function statusWords(gained: number): string
+local function statusWords(gained: number, card: boolean): string
 	if gained <= 0 then
-		return "First punch wins the pop!"
+		-- (The card has no room for the game's name beside the score.)
+		return if card then "PUNCH-A-POP" else "First punch wins the pop!"
 	end
 	return if gained >= Config.lobbyActivities.popGoldPoints then `GOLDEN POP! +{gained}` else `POP! +{gained}`
+end
+
+-- What the HUD says about the screen in one of its attributes, for use inside a Vide component.
+local function fromHud(playerGui: Instance, name: string): () -> boolean
+	local value = source(playerGui:GetAttribute(name) == true)
+	Vide.cleanup(playerGui:GetAttributeChangedSignal(name):Connect(function()
+		value(playerGui:GetAttribute(name) == true)
+	end))
+	return value
 end
 
 -- Puts Punch-a-Pop's bar on this player's screen. `myRole` says what the player is doing (see MyRole). Returns a function
@@ -69,6 +84,8 @@ function ParkHud.mount(playerGui: Instance, myRole: () -> Role.Role): () -> ()
 		local gained = source(0)
 		local secondsLeft = source(0)
 		local result = source(nil :: Result?)
+		local menuOpen = fromHud(playerGui, "MenuVisible")
+		local card = fromHud(playerGui, "ShortScreen")
 
 		Vide.cleanup(Net.parkRound:connect(function(ends: number, points_: number)
 			gained(if ends == endsAt() then points_ - score() else 0)
@@ -100,35 +117,39 @@ function ParkHud.mount(playerGui: Instance, myRole: () -> Role.Role): () -> ()
 
 		return create("ScreenGui")({
 			Name = "ParkHud",
-			Enabled = (function()
-				local function showing(): boolean
-					return playerGui:GetAttribute("MenuVisible") ~= true
-				end
-				local visible = source(showing())
-				Vide.cleanup(playerGui:GetAttributeChangedSignal("MenuVisible"):Connect(function()
-					visible(showing())
-				end))
-				return visible
-			end)(),
+			Enabled = function(): boolean
+				return not menuOpen()
+			end,
 			ResetOnSpawn = false,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 
 			-- Keep the targets and approaching punches visible.
 			create("Frame")({
 				Name = "Round",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -14),
-				Size = UDim2.new(0.44, 0, 0, 63),
-				create("UISizeConstraint")({ MaxSize = Vector2.new(438, 63) }),
+				AnchorPoint = function(): Vector2
+					return if card() then Vector2.zero else Vector2.new(0.5, 1)
+				end,
+				Position = function(): UDim2
+					return if card() then UDim2.fromOffset(CARD_AT.X, CARD_AT.Y) else UDim2.new(0.5, 0, 1, -14)
+				end,
+				Size = function(): UDim2
+					return if card() then UDim2.fromOffset(CARD.X, CARD.Y) else UDim2.new(0.44, 0, 0, BAR.Y)
+				end,
+				create("UISizeConstraint")({ MaxSize = BAR }),
 				Style.text({
 					Name = "Status",
-					Position = UDim2.fromOffset(8, 33),
-					Size = UDim2.new(1, -16, 0, 24),
+					Position = function(): UDim2
+						return UDim2.fromOffset(8, if card() then 32 else 33)
+					end,
+					Size = function(): UDim2
+						return UDim2.new(1, -16, 0, if card() then 19 else 24)
+					end,
 					Text = function(): string
-						return statusWords(gained())
+						return statusWords(gained(), card())
 					end,
 					TextColor3 = function(): Color3
-						return if gained() >= Config.lobbyActivities.popGoldPoints then Style.GOLD else STATUS_COLOR
+						local gold = gained() >= Config.lobbyActivities.popGoldPoints or (card() and gained() <= 0)
+						return if gold then Style.GOLD else STATUS_COLOR
 					end,
 				}),
 				BackgroundColor3 = Style.PANEL,
@@ -143,19 +164,36 @@ function ParkHud.mount(playerGui: Instance, myRole: () -> Role.Role): () -> ()
 					Size = UDim2.new(0.4, -12, 0, 26),
 					TextColor3 = Style.GOLD,
 					Text = "PUNCH-A-POP",
+					Visible = function(): boolean
+						return not card()
+					end,
 				}),
 				Style.text({
 					Name = "Score",
-					Position = UDim2.new(0.4, 0, 0, 4),
-					Size = UDim2.new(0.35, 0, 0, 36),
+					Position = function(): UDim2
+						return if card() then UDim2.fromOffset(8, 4) else UDim2.new(0.4, 0, 0, 4)
+					end,
+					Size = function(): UDim2
+						return if card() then UDim2.new(0.62, -8, 0, 27) else UDim2.new(0.35, 0, 0, 36)
+					end,
+					TextXAlignment = function(): Enum.TextXAlignment
+						return if card() then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+					end,
 					Text = function(): string
 						return points(score())
 					end,
 				}),
 				Style.text({
 					Name = "Time",
-					Position = UDim2.new(0.75, 0, 0, 4),
-					Size = UDim2.new(0.25, -12, 0, 26),
+					Position = function(): UDim2
+						return UDim2.new(if card() then 0.7 else 0.75, 0, 0, 4)
+					end,
+					Size = function(): UDim2
+						return if card() then UDim2.new(0.3, -8, 0, 27) else UDim2.new(0.25, -12, 0, 26)
+					end,
+					TextXAlignment = function(): Enum.TextXAlignment
+						return if card() then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
+					end,
 					Text = function(): string
 						return `{secondsLeft()}s`
 					end,

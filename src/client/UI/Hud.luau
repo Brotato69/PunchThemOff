@@ -426,7 +426,13 @@ function Hud.mount(
 		Vide.effect(function()
 			local now = role()
 			GuiService.TouchControlsEnabled = now == Role.Fighting or (now ~= Role.Out and menu() == "")
+		end)
+		-- (Punch-a-Pop's score makes room for a window too, and goes to a corner on a short screen: see ParkHud.)
+		Vide.effect(function()
 			playerGui:SetAttribute("MenuVisible", menu() ~= "")
+		end)
+		Vide.effect(function()
+			playerGui:SetAttribute("ShortScreen", short())
 		end)
 		Vide.cleanup(function()
 			GuiService.TouchControlsEnabled = true
