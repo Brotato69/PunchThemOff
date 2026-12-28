@@ -7,6 +7,10 @@ local Dummy = require(script.Parent.Dummy)
 
 local TestFighters = {}
 
+-- Their ids count down from here. A real player's id is never below 1, and the players that Studio simulates in a test
+-- with several players have -1, -2 and so on: with the same ids, such a player and a test fighter would be one fighter.
+local FIRST_ID = -1001
+
 -- Grey, so nobody takes them for players.
 local LOOK: Dummy.Look = {
 	displayName = "",
@@ -16,7 +20,6 @@ local LOOK: Dummy.Look = {
 }
 
 export type TestFighters = {
-	-- Their ids: -1, -2 and so on. (A real player's id is never below 1.)
 	ids: () -> { number },
 	isTestFighter: (userId: number) -> boolean,
 	nameOf: (userId: number) -> string,
@@ -32,7 +35,7 @@ export type TestFighters = {
 function TestFighters.new(count: number): TestFighters
 	local ids: { number } = {}
 	for index = 1, count do
-		table.insert(ids, -index)
+		table.insert(ids, FIRST_ID - index + 1)
 	end
 	local bodies: { [number]: Model } = {}
 
@@ -47,7 +50,7 @@ function TestFighters.new(count: number): TestFighters
 	end
 
 	function self.nameOf(userId: number): string
-		return `Test Fighter {-userId}`
+		return `Test Fighter {FIRST_ID - userId + 1}`
 	end
 
 	function self.characterOf(userId: number): Model?

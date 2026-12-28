@@ -2,8 +2,9 @@
 
 -- The knock-off feed on the right of the screen: "Anna knocked Ben off!" (red), "Ben fell off!" (orange) and "Ben
 -- left the match" (grey), as the server reports them (Net.feed). The newest line comes in at the bottom with a pop;
--- each line stays Config.hud.feedSeconds and fades away, and at most Config.hud.feedLines show at once. Once the player
--- is back in the lobby after a match, it makes room for what the match paid them.
+-- each line stays Config.hud.feedSeconds and fades away, and at most Config.hud.feedLines show at once. Where it stands
+-- depends on the screen (see Hud). Once the player is back in the lobby after a match, it makes room for what the match
+-- paid them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -15,6 +16,16 @@ local Style = require(script.Parent.Style)
 
 local create = Vide.create
 
+-- Where the feed stands, and what fits there.
+export type Place = {
+	-- Its top right corner.
+	position: UDim2,
+	-- The most lines at once.
+	lines: number,
+	-- The widest a line may be, in the HUD's units. Longer words are cut off with dots.
+	widest: number,
+}
+
 type Line = {
 	text: string,
 	kind: Feed.Kind,
@@ -23,6 +34,7 @@ type Line = {
 }
 
 local LINE_HEIGHT = 32
+local LINE_EDGE = 14
 local TEXT_SIZE = 20
 local POP_SECONDS = 0.2
 local FADE_SECONDS = 0.4
@@ -50,7 +62,7 @@ local function fadeOut(line: Instance)
 	end
 end
 
-local function lineView(line: Line): Frame
+local function lineView(line: Line, widest: () -> number): Frame
 	local pop = create("UIScale")({ Scale = 0.6 }) :: UIScale
 	local panel = Style.panel({
 		Name = "FeedLine",
@@ -62,7 +74,7 @@ local function lineView(line: Line): Frame
 		Radius = LINE_HEIGHT // 2,
 		EdgeThickness = 2,
 		pop,
-		create("UIPadding")({ PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }),
+		create("UIPadding")({ PaddingLeft = UDim.new(0, LINE_EDGE), PaddingRight = UDim.new(0, LINE_EDGE) }),
 		create("TextLabel")({
 			Name = "Words",
 			Size = UDim2.fromOffset(0, LINE_HEIGHT),
@@ -72,6 +84,12 @@ local function lineView(line: Line): Frame
 			Text = line.text,
 			TextColor3 = Style.WHITE,
 			TextSize = TEXT_SIZE,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			create("UISizeConstraint")({
+				MaxSize = function(): Vector2
+					return Vector2.new(math.max(0, widest() - 2 * LINE_EDGE), LINE_HEIGHT)
+				end,
+			}),
 			create("UIStroke")({ Color = Style.OUTLINE, Thickness = 2 }),
 		}),
 	})
@@ -92,9 +110,14 @@ local function lineView(line: Line): Frame
 	return slot
 end
 
--- The feed, standing on the right of the screen, below Roblox's player list. It shows while `visible`.
-local function KillFeed(visible: () -> boolean): Frame
+-- The feed, which stands at `place` and shows while `visible`.
+local function KillFeed(visible: () -> boolean, place: () -> Place): Frame
 	local lines = Vide.source({} :: { Line })
+	-- The newest ones, as many as fit.
+	local shown = Vide.derive(function(): { Line }
+		local list = lines()
+		return table.move(list, math.max(1, #list - place().lines + 1), #list, 1, {})
+	end)
 	local count = 0
 
 	Vide.cleanup(Net.feed:connect(function(event: Feed.Event)
@@ -119,7 +142,9 @@ local function KillFeed(visible: () -> boolean): Frame
 	return create("Frame")({
 		Name = "KillFeed",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0.3, 0),
+		Position = function(): UDim2
+			return place().position
+		end,
 		Size = UDim2.fromOffset(420, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
@@ -129,8 +154,10 @@ local function KillFeed(visible: () -> boolean): Frame
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		}),
-		Vide.values(lines, function(line: Line): Frame
-			return lineView(line)
+		Vide.values(shown, function(line: Line): Frame
+			return lineView(line, function(): number
+				return place().widest
+			end)
 		end),
 	}) :: Frame
 end

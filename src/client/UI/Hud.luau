@@ -94,6 +94,14 @@ local SHORT_AFK_SIZE = Vector2.new(144, 48)
 -- The banner: as wide as the coins (and the gear) beside it allow.
 local BANNER_HEIGHT = 66
 local BANNER_NARROWEST, BANNER_WIDEST = 240, 440
+-- The badge that counts the players left.
+local BADGE_SIZE = Vector2.new(210, 40)
+-- The big words in the middle: their middle is this far down the screen, and they are this tall.
+local CENTER_AT = 0.3
+local CENTER_HEIGHT = 120
+-- The knock-off feed's room on its right, and its most lines on a short screen, where it stands in the top right corner.
+local FEED_RIGHT = 14
+local SHORT_FEED_LINES = 2
 -- The rewards at the top: as wide as the payout pop-up beside them allows (which is this wide with its room). On a short
 -- screen it is not beside them but at the bottom.
 local REWARD_NARROWEST, REWARD_WIDEST = 250, 440
@@ -447,6 +455,28 @@ function Hud.mount(
 			local open = menu()
 			return short() and open ~= "" and open ~= "Rewards" and open ~= "Settings"
 		end)
+		-- (During Punch-a-Pop the banner does not say that the match waits for more players.)
+		local showBanner = derive(function(): boolean
+			return words().title ~= "" and not bannerCovered() and (not inPark() or phase() ~= Phase.Waiting)
+		end)
+		-- The knock-off feed stands on the right, just lower than the big words in the middle, so a long winner's name never
+		-- runs into it. On a short screen the punch and jump buttons need that room: there it stands in the top right
+		-- corner, above the big words, beside the badge, and under the banner of a player who is out.
+		local feedPlace = derive(function(): KillFeed.Place
+			if short() then
+				local top = if showBanner() then TOP + BANNER_HEIGHT + TOP_GAP else TOP
+				return {
+					position = UDim2.new(1, -FEED_RIGHT, 0, top),
+					lines = SHORT_FEED_LINES,
+					widest = (area().X - BADGE_SIZE.X) / 2 - FEED_RIGHT - TOP_GAP,
+				}
+			end
+			return {
+				position = UDim2.new(1, -FEED_RIGHT, CENTER_AT, CENTER_HEIGHT / 2 + TOP_GAP),
+				lines = Config.hud.feedLines,
+				widest = math.huge,
+			}
+		end)
 		-- (The gear stays in its place when the other buttons are hidden.)
 		local settingsParts = SettingsWindow(settings, menu, area, function(): UDim2
 			return if short() then UDim2.fromOffset(SHORT_GEAR_LEFT, TOP) else inColumn(#COLUMN + 1)
@@ -619,19 +649,13 @@ function Hud.mount(
 						end) :: any,
 					}),
 
-					-- The banner. (During Punch-a-Pop it does not say that the match waits for more players.)
 					panel({
 						Name = "Banner",
 						LayoutOrder = 1,
 						Size = function(): UDim2
 							return UDim2.fromOffset(bannerWidth(), BANNER_HEIGHT)
 						end,
-						Visible = function(): boolean
-							if bannerCovered() then
-								return false
-							end
-							return words().title ~= "" and (not inPark() or phase() ~= Phase.Waiting)
-						end,
+						Visible = showBanner,
 						text({
 							Name = "Title",
 							Position = UDim2.fromOffset(14, 5),
@@ -657,7 +681,7 @@ function Hud.mount(
 					panel({
 						Name = "AliveBadge",
 						LayoutOrder = 2,
-						Size = UDim2.fromOffset(210, 40),
+						Size = UDim2.fromOffset(BADGE_SIZE.X, BADGE_SIZE.Y),
 						BackgroundColor3 = Style.RED,
 						Radius = 20,
 						Visible = function(): boolean
@@ -741,8 +765,8 @@ function Hud.mount(
 				text({
 					Name = "Center",
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.3),
-					Size = UDim2.new(0.8, 0, 0, 120),
+					Position = UDim2.fromScale(0.5, CENTER_AT),
+					Size = UDim2.new(0.8, 0, 0, CENTER_HEIGHT),
 					Comic = true,
 					StrokeThickness = 6,
 					TextColor3 = function(): Color3
@@ -757,7 +781,7 @@ function Hud.mount(
 
 				KillFeed(function(): boolean
 					return role() ~= Role.Lobby
-				end),
+				end, feedPlace),
 
 				-- The coins, and under them the bonuses that are active now.
 				panel({
