@@ -1,4 +1,6 @@
 # Current handoff
+28 Dec 2026: the owner's lobby update (RETENTION-HANDOFF.md, LOBBY-ART-BUILD.md) is built and tested. Do not redo it, and do not bring back Punch Park, the hand-made 90×66 island or a Dodge minigame. DECISIONS.md says where the game differs from those two texts and why; PLAYTEST-LOG.md says what was tested.
+
 Read current docs/design.md first: it explicitly supersedes the Dec 15 original design with owner-approved changes dated Dec 17. Read CLAUDE.md and AGENTS.md. This complete source archive replaces the earlier documentation-only starter. Preserve current code; audit stage 4 and confirm missing work before advancing. See GAME-DESIGN.md, TECHNICAL-REVIEW.md, BALANCING-PLAN.md, ROADMAP.md, DECISIONS.md and PLAYTEST-LOG.md. The older reference/Owner-GDD.txt is historical only.
 
 Status: the audit was done on 18 Dec 2026, and CLAUDE.md's "Done" line says which stages are finished since. See PLAYTEST-LOG.md for what was checked and DECISIONS.md for what changed. Claude follows these documents through CLAUDE.md.

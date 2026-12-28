@@ -49,6 +49,11 @@ matches about 1,900; the design aims at tier 30 (10,500 XP) in about 10 hours. O
 The agent recommends A and B together: they cost honest players almost nothing. A cuts what trading wins pays by
 about a third (25 instead of 35 a match), and B stops it from filling the win quests and the weekly board.
 
+Note, 28 Dec 2026: the new countdown (10 s instead of 15) and the new reward for taking part (15 coins instead of 5,
+still 5 XP) make trading wins pay more. A round now takes about 18 seconds, about 200 an hour, and taking turns each
+player earns about 45 coins and 35 XP a match: about 9,000 coins and 7,000 XP an hour, so tier 30 in about an hour and
+a half. With A it would be about 35 coins and 25 XP a match. The advice stays the same, and matters more now.
+
 ## Second outside review, 23 Dec 2026
 
 An outside review (ChatGPT, on the game's ZIP of that day) named ten points, PTO-01 to PTO-10, with proposed code. The

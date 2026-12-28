@@ -1,15 +1,15 @@
 # Testing checklist for the owner
 
-25 Dec 2026. This is what needs you: tests with several real players, real phones, controllers, real lag, saving and
-real Robux purchases. The agent can only play alone in Studio, with test fighters standing in for other players, so it
-cannot run these. Tick each box, and note anything odd (with the device and roughly when) in
-`docs/codex/PLAYTEST-LOG.md`, or tell the agent.
+28 Dec 2026. This is what needs you: tests with real people, real phones, controllers, real lag, saving and real Robux
+purchases. The agent plays in Studio, alone with test fighters or with two or three simulated players, so it cannot run
+these. Tick each box, and note anything odd (with the device and roughly when) in `docs/codex/PLAYTEST-LOG.md`, or tell
+the agent.
 
 ## What the agent already checked
 
-These passed between 22 and 25 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
+These passed between 22 and 28 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 660 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 685 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -25,8 +25,12 @@ These passed between 22 and 25 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`
 - The new shop (25 Dec): on five screen sizes, every tab and item, buying, equipping, too few coins, "coming soon", a
   match that starts while it is open, and every button by keyboard (see "The new shop").
 
-What the agent cannot check: more than one real player, phones, controllers, lag over the internet, saving to Roblox,
-real Robux purchases and the analytics dashboard.
+- The new lobby (28 Dec), with one, two and three simulated players, on a computer, on the smallest phone in Studio's
+  device preview and with a bad connection: the tutorial, Punch-a-Pop, the hopping and golden dummies, the daily limit,
+  whole matches, and leaving or resetting halfway (see "The new lobby").
+
+What the agent cannot check: real people, more than three players at once, real phones and controllers, lag over the
+internet, saving to Roblox, real Robux purchases and the analytics dashboard.
 
 ## Before you start
 
@@ -168,6 +172,32 @@ of the design note with test fighters; these need real players and your judgemen
 - [ ] On a phone and with a controller: the shake on a clash is small, and the Screen Shake switch turns it off.
 - [ ] Decide: a glove that hits someone standing between two players still clashes with the other glove if they meet
       after that (the open item in `docs/design.md`). Tell the agent if it should pass through instead.
+
+## The new lobby (new on 28 Dec)
+
+The island after your concept picture, 64 by 44 studs. Walk around on it first; your eye counts most here.
+
+To be a new player again in Studio, press Play, open the Command Bar on the Server (see "The new shop" for how) and run:
+
+```lua
+game.ServerStorage.DevHooks.NewPlayer:Invoke(game.Players:GetPlayers()[1])
+```
+
+This one makes the next golden dummy come at once:
+
+```lua
+game.ServerStorage.DevHooks.GoldenDummy:Invoke()
+```
+
+- [ ] Compare the island with your picture. Tell the agent what should be different.
+- [ ] The first minute as a new player: you see at once what to do, and the third punch feels great.
+- [ ] Punch-a-Pop with a friend: fighting over the same pops is fun, and it is clear who got which pop. The number of
+      pops, 2.2 seconds and 1 golden one in 8 are first guesses (`Config.lobbyActivities`).
+- [ ] The golden dummy: exciting, not annoying, and it comes often enough (now every 2 to 3.5 minutes).
+- [ ] On your phone: you can see the pops and the dummies behind your character, and it stays smooth.
+- [ ] With 4 to 8 players: enough room on the right half, and nobody stands in the way of new players.
+- [ ] The water around the arena is brighter now too, as in the picture. Tell the agent if you want the old water back.
+- [ ] Decide whether the stand with this week's three picks of the shop comes back, and where.
 
 ## The new shop (new on 25 Dec)
 

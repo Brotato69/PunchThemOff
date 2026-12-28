@@ -24,8 +24,11 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   owner's design note of 22 Dec (two gloves that meet spring back, and their players hop back unhurt with their arms
   up), the outside reviews of 23 and 24 Dec (punches hit the avatar's real body parts and count from where the player
   really stood and faced; nobody climbs back onto the platform; every match ends; saved data is loaded before a match
-  and saved right after it; Studio's Output lists what is left before launch), and the Glove Bay shop from the owner's
-  design of 24 Dec (`src/client/UI/Shop`; the game draws every picture itself until the owner's art and logo are there).
+  and saved right after it; Studio's Output lists what is left before launch), the Glove Bay shop from the owner's design
+  of 24 Dec (`src/client/UI/Shop`; the game draws every picture itself until the owner's art and logo are there), and the
+  owner's lobby update of 28 Dec (`docs/codex/RETENTION-HANDOFF.md`, `docs/codex/LOBBY-ART-BUILD.md`): the 64 by 44 stud
+  island after the concept picture, drawn by `src/server/Lobby/Art`, the three-punch tutorial, Punch-a-Pop, the hopping
+  and golden dummies, new starting rewards, and the analytics of a visit.
   What the reviews found is in `docs/codex/TECHNICAL-REVIEW.md`. The owner's own tests are in
   `docs/testing-checklist.md`.
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
@@ -42,6 +45,7 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
 | `src/shared` | `ReplicatedStorage.Shared` (`Config.luau` holds every tunable number) |
 | `src/server` | `ServerScriptService.Server` |
 | `src/client` | `StarterPlayer.StarterPlayerScripts.Client` |
+| `world` | Not loaded: the hand-made lobby of 25 to 27 Dec, kept as an archive |
 | `Packages`, `ServerPackages`, `DevPackages` | Wally installs (generated, git-ignored) |
 
 `default.project.json` is the game while developing, `test.project.json` the test place, `prod.project.json` the live

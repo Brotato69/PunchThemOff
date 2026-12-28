@@ -293,3 +293,30 @@ In Roblox Studio on PC, with one real player, two test fighters (bodies run by t
 ## 27 Dec 2026 - Lobby button styling
 - PASS. Checked the five menu windows, AFK toggle and lobby controls in Studio. In iPhone simulation opened and closed the Locker and Shop and hit the tutorial dummy for 25 session coins. Repeated iPhone 7 and 13 changes kept the punch control aligned with a 12 pixel gap next to Jump. Restored default simulator and Edit mode.
 - PASS. Six local modules matched Studio. Builds, static checks and 670 tests in 69 suites passed. No physical phone or gamepad test. Studio profile saving was unavailable.
+
+## 28 Dec 2026 — The new lobby
+In a separate test copy of the game in Studio on the agent's PC. "Real players" are simulated players of Studio's own local
+server: each has its own window, screen and connection, and is moved and punched by a test script outside the game.
+The package was only checked for formatting and building before (no Studio); those checks were done again here.
+
+| Date | Check | Setup | Expected | Observed | Result |
+|---|---|---|---|---|---|
+| 28 Dec | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 685 of 685 in 69 suites | PASS |
+| 28 Dec | The artwork | Play, PC at 1920 by 1080, looked at from above, at eye level, from the front and from the right | Built without errors, close to the concept picture, nothing solid | So; 575 things in the lobby at the start and the same after about 4 minutes of play. The known differences are in LOBBY-ART-BUILD.md | PASS |
+| 28 Dec | The tutorial | A new player on PC, and on the smallest phone in Studio's device simulator (Galaxy A06) with the PUNCH button | 33%, 66%, 99% and a throw into the sea, 25 coins, once | Exactly so. On that phone the top banner covers a part of the "33%" over the dummy | PASS |
+| 28 Dec | Punch-a-Pop alone | PC and the same phone, several rounds | A round by walking in, points, the best score, coins, the next round | So; the banner of the tutorial is gone during a round | PASS |
+| 28 Dec | The view of a new player | Four hopping dummies watched for 20 s from where the camera hangs | None in the way | 0 of 400 looks. One who crosses it on its way turns see-through | PASS |
+| 28 Dec | Matches against two test fighters | PC, real key presses | The match takes the player out of an unfinished tutorial; the card after it adds up | Three wins (160, 85 and 85 coins, 75 XP each time), a loss by falling off (3rd, 30 coins and 20 XP), the AFK switch, the weekly wins sign, and walking off the island brings the player back | PASS |
+| 28 Dec | The tutorial with two real players | Both new, at the same time | Each their own dummy and place, 25 coins each; nobody can hit the other's | So | PASS |
+| 28 Dec | One pop, two gloves | Two real players who punch the same pop, 10 times | Only the first glove gets the points | 10 of 10: the glove that arrived first. A golden pop gave 3 points | PASS |
+| 28 Dec | Every hole | One of them walks to all 24 holes and punches in each | All can be reached and hit | 24 of 24 | PASS |
+| 28 Dec | Dummies with two real players | A hopping one, a golden one knocked off together, and a golden one left alone | 2 coins; 10 for the helper and 25 for who finishes it; nothing | So | PASS |
+| 28 Dec | The daily limit | Lowered to 5 coins for the test | No coins above it, and the player is told | So | PASS |
+| 28 Dec | Reset in the middle of a round | A real player with 10 points resets | The points stay | 10 points saved, 3 coins | PASS |
+| 28 Dec | Leaving in the middle of a round, before the change | A real player with points leaves | The round is paid and saved | Nothing was paid or saved | FAIL, fixed below |
+| 28 Dec | The same after the change | The same | The same | 9 points and 3 coins, once | PASS |
+| 28 Dec | Matches with three real players | Two matches in a row; in the second one a player leaves in the middle of the fight | One winner, everyone paid once, rounds of Punch-a-Pop cut off and paid | 155, 115 and 85 coins in the first; the one who left got 25 coins and 15 XP; a running round paid its 5 points (1 coin); fresh training dummies after it | PASS |
+| 28 Dec | A bad connection | Two real players with Studio's 3G simulation (about 330 ms), both tutorials, pops for two and two whole matches | The same as without lag | So; no pop was ever paid twice | PASS |
+| — | Leaving in the middle of a round over a bad connection | — | — | Studio's test tool could not disconnect a slowed-down player | NOT RUN |
+| — | Eight real players at once | — | — | Every simulated player takes about 2.4 GB of memory, which this PC does not have. Three is the most that was tested | NOT RUN |
+| — | A real phone, a controller, and the numbers on Roblox's analytics page | — | — | See docs/testing-checklist.md | NOT RUN |

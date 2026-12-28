@@ -1,6 +1,6 @@
 # Punch Them Off — Game Design Document
 
-15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved.
+15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, and 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)).
 
 ## Overview
 
@@ -34,9 +34,10 @@ Every number below is a starting value and lives in one config file so it can be
 | Hop back after a glove clash | About 2.5 studs back and 1.5 up in 0.35 s |
 | Platform size | About 65 studs across, 3 rings |
 | Tiles start falling | After 25 s |
-| Lobby countdown | 15 s |
+| Lobby countdown | 10 s |
 | Winner name shown | 3 s |
-| Punch Park round | 20 s |
+| Lobby island | 64 × 44 studs |
+| Punch-a-Pop round | 20 s |
 
 ## Players and controls
 
@@ -56,14 +57,14 @@ There is no sprint, dash, block or aim assist, and no second attack button. Whil
 
 A match is one single fight with no rounds. The lobby and the arena sit in the same server, so players never teleport between places.
 
-1. **Lobby.** Players wait together. A 15-second countdown starts once at least 2 players who are not AFK are in the server. There are no bots.
+1. **Lobby.** Players wait together. A 10-second countdown starts once at least 2 players who are not AFK are in the server. There are no bots in matches; the practice dummies in the lobby never fight.
 2. **Setup.** Each fighter is placed on one of 8 start spots around the rim of the platform, facing the centre. Movement is locked during a 3-2-1 countdown, which keeps the start fair.
 3. **Fight.** After "GO!" everyone punches freely. From 25 seconds, tiles fall in announced sections, so a fight always ends. The target length is 60 to 90 seconds.
-4. **Elimination.** A player who touches the water is out. They watch the rest of the fight, or go back to the lobby and play Punch Park.
+4. **Elimination.** A player who touches the water is out. They watch the rest of the fight, or go back to the lobby and play Punch-a-Pop.
 5. **Winner.** When one player is left, that player wins and their name shows for 3 seconds. There is no other banner, cutscene or rank screen, and each player's coin and XP payout shows as a small pop-up in the lobby.
-6. **Back to the lobby.** Everyone returns to the lobby and the next 15-second countdown begins.
+6. **Back to the lobby.** Everyone returns to the lobby and the next 10-second countdown begins.
 
-A player who joins during a match waits in the lobby, where they can play Punch Park (see Lobby, new players and tutorial).
+A player who joins during a match waits in the lobby, where they can play Punch-a-Pop (see Lobby, new players and tutorial).
 
 ## The glove and hits
 
@@ -144,31 +145,44 @@ Touching the water eliminates a player, and the last player left wins. The rules
 - **Credit.** The last player to hit a falling player gets credit for the knock-out, as in Bombastic's damage tag.
 - **Leaving or resetting.** A player who leaves the game or resets their character counts as out immediately, and the match continues. If only one player is left, that player wins.
 - **AFK.** Idle players are handled like in Bombastic's referee, so they cannot stall the lobby countdown.
-- **Watch or go back.** Eliminated players watch the rest of the fight with Roblox's normal camera, which can follow the remaining fighters. A Back to lobby button takes them to the lobby instead, to play Punch Park until the next match.
+- **Watch or go back.** Eliminated players watch the rest of the fight with Roblox's normal camera, which can follow the remaining fighters. A Back to lobby button takes them to the lobby instead, to play Punch-a-Pop until the next match.
 
 ## Lobby, new players and tutorial
 
 The lobby is where players wait between matches, and the same place teaches new players how to punch.
 
-- **Lobby.** It sits in the same server as the arena. It shows the countdown and how many players are waiting.
-- **Joining mid-match.** A player who joins during a fight stays in the lobby until the next match, and can play Punch Park meanwhile.
-- **Knocked out.** Players who were knocked out choose: watch the rest of the fight, or press Back to lobby and play Punch Park.
-- **Tutorial.** A new player spawns in front of a training dummy. A prompt on screen says to punch it. Punching the dummy is the whole tutorial: it gets knocked back and gets up again. The agent decides the dummy's details.
-- **Returning players.** The tutorial shows only to players who have not punched the dummy before, saved the same way as other player data.
+The owner's picture of it is the [Glove Bay concept](codex/reference/Glove-Bay-Lobby-Concept.png) of 28 December 2026. The game builds the island after it when a server starts; the [building instructions](codex/LOBBY-ART-BUILD.md) say how, and what may not change. The picture sets the look. Its ropes around the arena, its names and its scores are only examples.
+
+- **Lobby.** It sits in the same server as the arena: an island of 64 × 44 studs. The whole left half is Punch-a-Pop. On the right are the spawn, the training dummies, the hopping dummies and the weekly wins sign. The screen shows the countdown and how many players are waiting.
+- **Decorations.** Palms, flowers, flags, rocks and signs stand at the edges, out of the way. Nobody can stand on them, bump into them or punch them, and what comes between a player and their camera turns see-through.
+- **Joining mid-match.** A player who joins during a fight stays in the lobby until the next match, and can play Punch-a-Pop meanwhile.
+- **Knocked out.** Players who were knocked out choose: watch the rest of the fight, or press Back to lobby and play Punch-a-Pop.
+- **Tutorial.** A new player starts right in front of a training dummy of their own, with the camera over their shoulder. Three punches bring it to 33%, 66% and 99%, which a sign beside it counts, and the third one throws it into the sea. That is the whole tutorial, and it pays 25 coins, once. Nobody else can hit that dummy. A match goes first: whoever is not done yet gets a fresh dummy after it.
+- **Returning players.** The tutorial shows only to players who have not finished it before, saved the same way as other player data.
 
 Bombastic's bots may be read as a reference for the dummy, but there are no bots in matches at launch.
 
-### Punch Park
+### Punch-a-Pop
 
-Punch Park is the lobby mini-game, part of the launch. It means the game is playable at once, even for a player alone in a server, and gives knocked-out players something to do while the fight finishes.
+Punch-a-Pop is the lobby mini-game, part of the launch. It means the game is playable at once, even for a player alone in a server, and gives knocked-out players something to do while the fight finishes. It took the place of Punch Park, with its moving targets and start button, on 28 December 2026.
 
-- **Targets.** Targets move back and forth in the Punch Park area. Punching one scores a point, and it pops back up a moment later.
-- **Rounds.** Punching the start button begins a 20-second round: hit as many targets as possible. The best score is saved as the player's personal best.
-- **Together.** Several players can play at the same time on the same targets, each with their own score. A board shows the best scores of the players in the server.
-- **Practice only.** Punch Park never counts toward wins, knock-offs, matches played or quests, and players in the lobby still cannot hit each other.
-- **Small rewards.** Once coins exist (stage 7), a round pays a few coins, at most 5, and Punch Park pays at most 50 coins a day, so matches stay the main way to earn.
+- **Holes and pops.** There are 24 holes, in 4 columns and 6 rows, for everyone together. Red pops come up out of random holes for 2.2 seconds, and about one in eight is golden. There are 5 at a time for one player and 2 more for every other player, up to all 24.
+- **Rounds.** Walking into the field starts a player's own round of 20 seconds; there is no button. Stepping out and back in does not start it anew. Whoever is still there 3 seconds after a round gets the next one. (After a round without a single point it waits until the player moves, so nobody plays on while they are away.)
+- **Points.** A red pop gives 1 point and a golden one 3. Only the first glove that reaches a pop gets its points.
+- **Scores.** The best score is saved as the player's personal best, and the sign shows the best scores of the players in the server.
+- **Matches go first.** When a player's match starts, or when they leave, their round ends and pays what they scored.
 
-The agent decides the details of the targets, the start button and the board within these rules.
+### Hopping dummies
+
+Four practice dummies hop around on the right half of the island. They never punch back. Whoever knocks one into the water gets 2 coins, and a new one comes about 2 seconds later.
+
+Every 2 to 3.5 minutes one of them is golden, for 45 seconds at most. When it is knocked into the water, everyone who hit it in the last 25 seconds gets 10 coins, and whoever knocked it in gets 15 more. If nobody manages it, it leaves and pays nothing.
+
+### Lobby rewards
+
+Punch-a-Pop pays 1 coin for every 3 points, at most 5 a round. Punch-a-Pop and the hopping dummies together pay at most 75 coins a day (the day changes at 00:00 UTC), so matches stay the main way to earn. The 25 coins of the tutorial come on top of that.
+
+Nothing in the lobby counts toward wins, knock-offs, matches played, quests or the Battle Pass, and players in the lobby still cannot hit each other. The agent decides the details of the holes, the dummies and the signs within these rules.
 
 The lobby also holds the Locker, Shop, Battle Pass and Quests buttons and shows each player's payout pop-up after a match (see Progression, rewards and cosmetics).
 
@@ -204,7 +218,7 @@ Every player in a match is paid by what they did, using Bombastic's reward rules
 
 | Source | Coins | Counts for XP |
 |---|---|---|
-| Taking part (walked or punched during the fight) | 5 | Yes |
+| Taking part (walked or punched during the fight) | 15 | Only 5 of them |
 | Every 10 seconds alive | 5 | Yes |
 | Each knock-off (the last player who hit the victim before the fall) | 10 | Yes |
 | Placement bonus | 1st 40, 2nd 20, 3rd 10 | Yes |
@@ -212,7 +226,9 @@ Every player in a match is paid by what they did, using Bombastic's reward rules
 | First match of the day (day changes at 00:00 UTC) | 25 | No |
 | Friend bonus (a friend is in the same server) | 5% on top | No |
 
-XP equals the coins from the lines marked Yes. The one-time bonuses, the friend bonus and boosts add coins only. In a draw, the players who drew all get the second-place bonus. Each line is rounded down on its own, so the payout pop-up in the lobby adds up to its total. Nothing for sale changes the base amounts.
+XP equals the coins from the lines marked Yes, plus 5 for taking part. The one-time bonuses, the friend bonus and boosts add coins only. In a draw, the players who drew all get the second-place bonus. Each line is rounded down on its own, so the payout pop-up in the lobby adds up to its total. Nothing for sale changes the base amounts.
+
+The pop-up also says how the match went (the place, the seconds alive, the punches that hit and the knock-offs), and which item from the shop the player can buy now or is saving for (28 December 2026). It goes away by itself and never holds up the next match.
 
 ### Battle Pass
 
@@ -356,7 +372,7 @@ For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau`
 - Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag, including two players punching each other at the same moment.
 - A body is hit where its real head, torso, arms and legs are, as the server sees them (owner's decision, 23 December 2026). Avatars are never resized, and there are no size-based bonuses.
 - Mobile controls (punching, turning and moving together) are tested in Studio's device simulator by the agent, and on real phones by the owner.
-- From launch, the game records analytics with Roblox's own analytics: match length, missed punches, players leaving early, knock-offs and how many matches players play in a row.
+- From launch, the game records analytics with Roblox's own analytics: match length, missed punches, players leaving early, knock-offs and how many matches players play in a row. Since 28 December 2026 also how each visit goes, from joining to the first fight and on to the second, how long every step takes, and what players do in the lobby.
 - Bombastic's architecture, UI parts, saving and general match code are reused, but the combat (glove, hits, knockdowns) is built for this game.
 
 ## Build order
@@ -366,7 +382,7 @@ The agent builds in six game stages, in this order. Since 16 December 2026 the a
 1. **Arena.** The octagon platform, the 8 start spots and the water. Walking off the edge eliminates the player.
 2. **Glove.** The punch button on all devices, the spring and glove animation, and server-side hit detection.
 3. **Damage and knockback.** Damage percentage and ragdoll knockback, borrowed from Bombastic and adapted for punches.
-4. **Lobby and match flow.** Lobby, 15-second countdown, 3-2-1, fight, winner name, return to the lobby, plus elimination, ties, the tutorial dummy, watching or going back to the lobby, and Punch Park.
+4. **Lobby and match flow.** Lobby, 10-second countdown, 3-2-1, fight, winner name, return to the lobby, plus elimination, ties, the tutorial dummy, watching or going back to the lobby, and Punch Park.
 5. **Falling tiles.** The modular tile removal, with the three-part schedule in announced sections.
 6. **HUD, effects and sound.** Damage numbers, alive counter, kill feed, hit shake, effects, sounds and music, in the tropical comic-book style.
 
@@ -379,6 +395,8 @@ After stage 6 the game is complete without progression. A closed playtest with f
 - **Stage 9: Battle Pass and quests.** Seasons, the 30-tier free and premium tracks, quests, boxes from weekly quests, and titles.
 - **Stage 10: Robux offers.** Coin bundles, the coin boost, the premium pass and the three exclusives, with "coming soon" until the product ids exist.
 
+On 28 December 2026 the owner's new lobby replaced the lobby and the Punch Park of stage 4: the three-punch tutorial, Punch-a-Pop, the hopping dummies and the island of the concept picture.
+
 ## Open items and assumptions
 
 These items are not decided yet. The agent builds a placeholder where needed and does not guess a final answer.
@@ -386,7 +404,8 @@ These items are not decided yet. The agent builds a placeholder where needed and
 | Item | Who decides | Status |
 |---|---|---|
 | Which tiles fall and when | Owner | Starting schedule set on 17 Dec; tuned while playing |
-| Lobby mini-game for waiting players | Owner | Punch Park, set on 17 Dec; the agent decides its details |
+| Lobby mini-game for waiting players | Owner | Punch-a-Pop, since 28 Dec (Punch Park before that); the agent decides its details |
+| The weekly shop display | Owner | The hand-made lobby of 25 Dec had a stand with this week's three picks. The concept picture has none, so the new lobby has none either. The code is still there: tell the agent if you want it back, and where (28 Dec) |
 | Closed playtest with friends | Owner | After stage 6 or at the end |
 | Cosmetics and glove skins | Owner | Owner makes the art and content; about 28 at launch, more added later |
 | The shop's art and the logo | Owner | The design of 24 Dec counts on a second package with the art and lettering of the cosmetics, and on the approved logo. Neither has come yet, so the game draws every picture itself, and a palm island stands in the logo's place (25 Dec) |
@@ -396,18 +415,18 @@ These items are not decided yet. The agent builds a placeholder where needed and
 | Server size on Roblox | Owner | Now 60, while a match takes 8, and the first 8 who joined always go first. The agent recommends a server size of 8; a fair queue for bigger servers would have to be built (23 Dec) |
 | A fight that gets stuck | Owner | Should not happen any more: tiles that fail are taken away, and a fighter without a body is out. If it does, it is only written to the log. Ending such a match without a winner, and what it would then pay, is the owner's choice (23 Dec) |
 | Weekly wins read from the saved data | Owner | Now every win is added to the board's own list, so after a crash or a lost answer from Roblox the board can be a win off. The agent recommends taking the number from the player's saved data, before launch, while there are no real wins to move over (24 Dec) |
-| Who can hit the targets in Punch Park | Owner | Now everybody in the lobby, also without a round of their own. The other way: while somebody plays a round, only players with a round (24 Dec) |
+| Who can hit the targets | Owner | Decided on 28 Dec: everyone in the field has a round of their own, and the first glove on a pop gets its points |
 | Trading wins with a friend or a second account | Owner | Three possible rules, with the agent's advice, are in docs/codex/TECHNICAL-REVIEW.md, "Farming in small servers" (22 Dec) |
 | A glove that already hit someone and then meets another glove | Owner | It clashes, because it is still on its way out (the agent's reading of the 22 Dec note, see Glove clash); the owner can choose to let it pass through instead |
 
 ### Assumptions
 
 - Glove reach is 8 studs. The original Wii Party minigame has a longer reach, so this may need tuning.
-- No bots at launch. Bombastic's bots are a reference for later. Punch Park makes sure a player alone in a server still has something to play.
+- No bots in matches at launch. Bombastic's bots are a reference for later. Punch-a-Pop and the hopping dummies make sure a player alone in a server still has something to play.
 - The starting numbers (33% per punch, the push curve, 0.2 s extra after a miss, the 1 s combo window, 0.5 s protection, and the glove clash's hop of 2.5 studs back and 1.5 up in 0.35 s) are guesses to tune while playing.
 - The match length of 60 to 90 seconds depends on the tile schedule.
 - Roblox's normal walking speed and jump are used. Bombastic's walk speed 20 and jump height 7.2 are only a reference.
 - The game copies no Nintendo or Wii Party branding, art, names or audio.
-- The progression numbers (5 coins for taking part, 5 per 10 seconds alive, 10 per knock-off, 350 XP per tier, shop prices, quest rewards, Punch Park coins) are starting values to tune while playing.
+- The progression numbers (15 coins and 5 XP for taking part, 5 per 10 seconds alive, 10 per knock-off, 350 XP per tier, shop prices, quest rewards, the coins in the lobby) are starting values to tune while playing.
 - Tier 30 in about 10 hours of play is a target, and the real pace is checked after the first season.
 - Boxes are never sold and never come from anything bought with Robux, so they are not paid random items. If boxes are ever sold or put in a paid reward, Roblox's rules on shown odds and restricted countries apply and the design must be revisited first.
