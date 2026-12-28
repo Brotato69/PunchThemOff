@@ -9,7 +9,7 @@ the agent.
 
 These passed between 22 and 28 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 685 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 697 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -22,9 +22,10 @@ These passed between 22 and 28 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`
 - About 350 of the player's own punches in Studio (23 Dec), comparing the glove on the screen with what the server
   counted: running, turning, jumping and standing, without lag and with Studio's 4G and 3G simulation (see "Punches on
   the run").
-- The new shop (25 Dec): on five screen sizes, every tab and item, buying, equipping, too few coins, "coming soon", a
-  match that starts while it is open, and every button by keyboard (see "The new shop").
-
+- The menus and the shop (28 Dec). On seven screen sizes, with a mouse, by touch and with a controller's selection: every
+  window and tab, buying, equipping, too few coins, double clicks, "coming soon", and a match that starts while a window
+  is open. With two simulated players, also on a bad connection: who sees which menus, and buying at the same moment
+  (see "The menus and the shop").
 - The new lobby (28 Dec), with one, two and three simulated players, on a computer, on the smallest phone in Studio's
   device preview and with a bad connection: the tutorial, Punch-a-Pop, the hopping and golden dummies, the daily limit,
   whole matches, and leaving or resetting halfway (see "The new lobby").
@@ -67,9 +68,11 @@ internet, saving to Roblox, real Robux purchases and the analytics dashboard.
 - [ ] Walking with the thumbstick and punching at the same time works; turning while the glove is out does not sweep
       it sideways.
 - [ ] The damage numbers, the alive counter and the kill feed are readable on a small phone held sideways.
-- [ ] The Shop, Locker, Battle Pass, Quests and Settings windows fit, scroll, and close.
-- [ ] While the Shop, Locker, Battle Pass or Quests are open, the thumbstick and the jump and PUNCH buttons are gone;
-      after closing they are back and work.
+- [ ] The Shop, Locker, Rewards, Battle Pass, Quests and Settings windows fit, scroll, and close.
+- [ ] While a window is open in the lobby, the thumbstick and the jump and PUNCH buttons are gone; after closing they are
+      back and work. They are also gone while you watch after a knock-out.
+- [ ] After a match, the payout card stands at the bottom between the menu buttons and PUNCH, and you can read it.
+- [ ] In Punch-a-Pop, the score at the top left is easy enough to see while you punch.
 - [ ] The game stays smooth in a full fight with splashes and effects, and the phone does not get very hot after
       10 minutes. It is still as smooth after ten matches as after the first one.
 - [ ] On an old or cheap phone: opponents on the far side of the platform never vanish.
@@ -79,11 +82,11 @@ internet, saving to Roblox, real Robux purchases and the analytics dashboard.
 ## 4. Controllers (Xbox or PlayStation, on a PC or a console)
 
 - [ ] X and the right trigger both punch, and the hint on screen says so.
-- [ ] Every lobby button (Locker, Shop, Battle Pass, Quests, Settings, AFK) and every window button can be reached and
-      pressed with the controller alone (Roblox's own menu selection).
+- [ ] Every lobby button (Shop, Locker, Rewards, the gear, Sit out) and every window button can be reached and pressed
+      with the controller alone (Roblox's own menu selection).
 - [ ] "Back to lobby" can be pressed with the controller after being knocked out.
-- [ ] In the shop, the selection stays inside the window. When a match starts, A jumps at once, whatever was selected in
-      the lobby.
+- [ ] The selection goes into every window that opens, stays inside it, and is back on its button after closing. When a
+      match starts, A jumps at once, whatever was selected in the lobby.
 
 ## 5. Saving and Robux (published game)
 
@@ -92,7 +95,9 @@ internet, saving to Roblox, real Robux purchases and the analytics dashboard.
 - [ ] The weekly wins board shows wins from every server.
 - [ ] Once you made the products (see `docs/robux-setup.md`): buy each one once. The coins or boost arrive, with a
       "Thank you" pop-up; buy two coin bundles quickly one after the other: both are paid once.
-- [ ] The analytics dashboard (Creator Dashboard) shows matches, punches and the referee count ("PutRight").
+- [ ] The analytics dashboard (Creator Dashboard) shows matches, punches and the referee count ("PutRight"), how visits
+      go ("TimeToFirstFight") and what players look at in the shop ("ShopOpened"). What to compare, and when, is under
+      "Measurement plan" in `docs/codex/UI-SHOP-UPDATE.md`.
 
 ## The referee (new on 22 Dec, corrected on 23 Dec)
 
@@ -177,7 +182,8 @@ of the design note with test fighters; these need real players and your judgemen
 
 The island after your concept picture, 64 by 44 studs. Walk around on it first; your eye counts most here.
 
-To be a new player again in Studio, press Play, open the Command Bar on the Server (see "The new shop" for how) and run:
+To be a new player again in Studio, press Play, open the Command Bar on the Server (see "The menus and the shop" for how)
+and run:
 
 ```lua
 game.ServerStorage.DevHooks.NewPlayer:Invoke(game.Players:GetPlayers()[1])
@@ -199,9 +205,11 @@ game.ServerStorage.DevHooks.GoldenDummy:Invoke()
 - [ ] The water around the arena is brighter now too, as in the picture. Tell the agent if you want the old water back.
 - [ ] Decide whether the stand with this week's three picks of the shop comes back, and where.
 
-## The new shop (new on 25 Dec)
+## The menus and the shop (new on 28 Dec)
 
-The shop follows your Glove Bay design. This is its first version in the game, so your opinion counts most here.
+The lobby has three buttons now: Shop, Locker and Rewards (the Battle Pass and the Quests are behind it), and a small
+gear for the settings. The shop has three tabs: Featured, Cosmetics and Robux. Its look is still your Glove Bay design of
+24 Dec. Your opinion counts most here.
 
 To give yourself 5,000 coins in Studio: press Play, click the Client/Server button at the top so that it says Server (the
 picture gets a green border), press Ctrl+9 for the Command Bar, paste this line and press Enter. Then click the button
@@ -211,7 +219,12 @@ again to go back to Client. It only works in Studio.
 game.ServerStorage.DevHooks.Coins:Invoke(game.Players:GetPlayers()[1], 5000)
 ```
 
-- [ ] Compare it with your four pictures, on a computer and on a phone. Tell the agent what should be different.
+- [ ] As a new player (see "The new lobby"): no menu is in the way, and the three buttons come up after the third punch.
+- [ ] Look for the Battle Pass and the Quests as if you did not know: do you find them behind Rewards?
+- [ ] Shop, then Cosmetics: scroll through everything on one page, and try the filter. Press a card: the item moves in
+      its own window, and only there you buy it or put it on.
+- [ ] Double click on "Buy" of something of 1,500 coins or more: it must ask first and take nothing.
+- [ ] Compare the shop with your four pictures, on a computer and on a phone. Tell the agent what should be different.
 - [ ] Send the two things that were not in the ZIP: the approved Punch Them Off logo (a palm island stands in its place
       now), and the package with the art and lettering of the cosmetics (the game draws every picture itself now).
 - [ ] The glove now looks like a boxing glove in the fight too, with a round spring, and Golden Knuckle is polished gold.

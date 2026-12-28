@@ -1,6 +1,6 @@
 # Punch Them Off — Game Design Document
 
-15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, and 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)).
+15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, and 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)) and the owner's simpler menus and shop ([the handoff](codex/UI-SHOP-UPDATE.md)).
 
 ## Overview
 
@@ -103,7 +103,7 @@ When two gloves on their way out touch, both punches end in a clash (owner's des
 
 ## Damage, knockback and ragdoll
 
-A punch adds about 33% damage to the victim, and the more damage a player has, the further a hit throws them. A player takes at most three hits: three punches reach about 100%, and a hit at about 100% throws a player off the platform from almost anywhere. There is no health bar: the water is the only way to be eliminated.
+A punch adds about 33% damage to the victim, and the more damage a player has, the further a hit throws them. A player takes at most three hits: three punches reach about 100%, and a hit at about 100% throws a player off the platform from almost anywhere. There is no health bar (Roblox's own is switched off): the water is the only way to be eliminated.
 
 - **Damage percentage.** Every player starts a match at 0%, with no ceiling. The number shows over each player's head and resets for the next match.
 - **Every hit ragdolls.** Any hit knocks the victim back and makes the character go limp, with no separate stagger. Damage decides how far they fly.
@@ -157,7 +157,7 @@ The owner's picture of it is the [Glove Bay concept](codex/reference/Glove-Bay-L
 - **Decorations.** Palms, flowers, flags, rocks and signs stand at the edges, out of the way. Nobody can stand on them, bump into them or punch them, and what comes between a player and their camera turns see-through.
 - **Joining mid-match.** A player who joins during a fight stays in the lobby until the next match, and can play Punch-a-Pop meanwhile.
 - **Knocked out.** Players who were knocked out choose: watch the rest of the fight, or press Back to lobby and play Punch-a-Pop.
-- **Tutorial.** A new player starts right in front of a training dummy of their own, with the camera over their shoulder. Three punches bring it to 33%, 66% and 99%, which a sign beside it counts, and the third one throws it into the sea. That is the whole tutorial, and it pays 25 coins, once. Nobody else can hit that dummy. A match goes first: whoever is not done yet gets a fresh dummy after it.
+- **Tutorial.** A new player starts right in front of a training dummy of their own, with the camera over their shoulder. Three punches bring it to 33%, 66% and 99%, which a sign beside it counts, and the third one throws it into the sea. That is the whole tutorial, and it pays 25 coins, once. Nobody else can hit that dummy. A match goes first: whoever is not done yet gets a fresh dummy after it. The shop and the other menus wait until the tutorial is done or that first match is over (see Lobby menu and notifications).
 - **Returning players.** The tutorial shows only to players who have not finished it before, saved the same way as other player data.
 
 Bombastic's bots may be read as a reference for the dummy, but there are no bots in matches at launch.
@@ -184,7 +184,7 @@ Punch-a-Pop pays 1 coin for every 3 points, at most 5 a round. Punch-a-Pop and t
 
 Nothing in the lobby counts toward wins, knock-offs, matches played, quests or the Battle Pass, and players in the lobby still cannot hit each other. The agent decides the details of the holes, the dummies and the signs within these rules.
 
-The lobby also holds the Locker, Shop, Battle Pass and Quests buttons and shows each player's payout pop-up after a match (see Progression, rewards and cosmetics).
+The lobby also holds the Shop, Locker and Rewards buttons (see Lobby menu and notifications) and shows each player's payout pop-up after a match (see Coins and XP per match).
 
 ## HUD, look, effects and sound
 
@@ -192,7 +192,7 @@ The game has an animated, tropical comic-book sports look: bright water, a sunny
 
 - **Damage percentage.** The percentage shows over every fighter's head and grows as they take hits.
 - **Alive counter.** A small counter shows how many players are still in the match.
-- **Kill feed.** A short feed shows who knocked whom into the water.
+- **Kill feed.** A short feed shows who knocked whom into the water. It stands on the right, a little lower than the big words in the middle, so it never covers the winner's name. On a phone the thumbs need that side: there it stands in the top right corner, with two lines at most.
 - **Hit feel.** Screen shake and a small zoom scale with the size of the hit, based on Bombastic's impact rules. A Screen Shake switch in settings turns them off.
 - **Effects.** A comic starburst and shockwave on hit (bigger for bigger hits), a big splash when someone lands in the water, and a clear flash and shake on tiles that are about to fall.
 - **Sound.** Punch whoosh, "boing" on the spring, hit thud, splash, plus one upbeat tropical music track.
@@ -228,7 +228,7 @@ Every player in a match is paid by what they did, using Bombastic's reward rules
 
 XP equals the coins from the lines marked Yes, plus 5 for taking part. The one-time bonuses, the friend bonus and boosts add coins only. In a draw, the players who drew all get the second-place bonus. Each line is rounded down on its own, so the payout pop-up in the lobby adds up to its total. Nothing for sale changes the base amounts.
 
-The pop-up also says how the match went (the place, the seconds alive, the punches that hit and the knock-offs), and which item from the shop the player can buy now or is saving for (28 December 2026). It goes away by itself and never holds up the next match.
+The pop-up also says how the match went (the place, the seconds alive, the punches that hit and the knock-offs), and which item from the shop the player can buy now or is saving for (28 December 2026). It goes away by itself and never holds up the next match. It stands on the right, and on a phone at the bottom, between the menu buttons and the PUNCH button. While a window is open it waits.
 
 ### Battle Pass
 
@@ -292,12 +292,20 @@ The coin shop is always open and lists every cosmetic that is not a pass exclusi
 
 About half of the launch cosmetics are unlocked through the pass and boxes, and the rest are sold here. Prices live in the catalogue file, as in Bombastic.
 
-The shop has its own tropical window, after the owner's Glove Bay design of 24 December 2026: a tab with this week's three picks, a tab for each category and the Robux tab.
+The shop has its own tropical window, after the owner's Glove Bay design of 24 December 2026. Since the owner's update of 28 December 2026 it has three tabs instead of seven:
 
-- **Cards and preview.** Every item has a card with a large picture, its rarity and one button. The chosen item moves in a preview: a glove turns and punches, a spring stretches, an effect bursts, water splashes, and a comic text set shows its three words.
-- **Buttons.** The button says the price, Equip or Equipped. It is grey while the player is short of coins, and then says how many are missing. A purchase of 1,500 coins or more asks first and shows how many coins are left after it.
+| Tab | What is on it |
+|---|---|
+| Featured | This week's three picks. The shop opens here |
+| Cosmetics | Everything sold for coins on one page that scrolls, category by category. A filter narrows it to one category |
+| Robux | The coin bundles, the coin boost and the three exclusives |
+
+- **Cards.** Every item has a card with its picture, its name, its rarity and its price, or "Owned" or "Equipped". The whole card is one button that opens the item. Nothing is bought from a card.
+- **The item's window.** A small window over the shop shows the item moving: a glove turns and punches, a spring stretches, an effect bursts, water splashes, and a comic text set shows its three words. Only here is the button that buys the item or puts it on.
+- **Buying.** The button says "Buy" with the price, "Equip" or "Equipped". While the player is short of coins it is grey, and the window says how many are missing. A purchase of 1,500 coins or more asks first and shows how many coins are left after it. A small window takes no presses until the player has stopped pressing for a moment, so a double click never buys anything by accident.
+- **Coin bundles and the boost** have their price on their card, because Roblox itself asks before it takes any Robux.
 - **Honest.** No countdowns, no fake discounts and no claims about popularity.
-- **Phones.** The tabs lie in a strip under the title, and the cards and buttons are bigger. The touch buttons for walking, jumping and punching make room while a lobby window is open.
+- **Phones.** The tabs lie in a strip under the title with the filter beside them, and the cards are lower and wider. The touch buttons for walking, jumping and punching make room while a lobby window is open.
 
 ### Boxes
 
@@ -318,8 +326,22 @@ Robux sells coins, a boost, the premium pass and a few cosmetics, and nothing th
 
 ### Lobby menu and notifications
 
-The lobby has four buttons: Locker, Shop, Battle Pass and Quests. Each shows a small dot when something is new, claimable or affordable, as Bombastic's shop alerts do. None of them can be opened during a match.
+The lobby has three buttons: Shop, Locker and Rewards, with a small gear for the settings under them (owner's update, 28 December 2026; before that there were six buttons of the same size). Rewards opens a small window with two choices, the Battle Pass and the Quests. The Locker and Rewards show a small dot when there is something new or a box to open. The Shop has none: having enough coins for something is no news.
 
+What is on the screen depends on what the player is doing:
+
+| The player | On the screen |
+|---|---|
+| Is new: the tutorial is not done, and no match yet on this visit | The three-punch prompt, the coins, the banner, Sit out and the gear. No menus |
+| Is in the lobby | Shop, Locker, Rewards and the gear, the coins with any friend bonus or boost, the banner and Sit out |
+| Plays Punch-a-Pop | The score and the timer (on a phone in the corner of the coins, so nothing lies over the pops), the banner once a match is coming, and the gear. The menus and the coins hide, also in the short pause between two rounds |
+| Is in a fight | What the fight needs, and the gear |
+| Is out and watches | The arrows to switch, Back to lobby and the gear. On a phone the stick, jump and PUNCH are gone |
+
+None of the lobby's windows can be opened during a player's match, and every window closes when it starts. Only the settings can be opened again during the fight. A press on a window never throws a punch behind it, and a controller's selection stays inside the window that is open.
+
+- **New players.** The menus come after the third punch of the tutorial, or after the first match when that came first. In that second case it counts for this visit only: the tutorial stays unfinished and pays nothing until the player does it.
+- **Sit out.** A small switch at the top takes a player out of the matches. It then says "AFK: Play", to join again.
 - **Locker.** One slot per category with a live preview of the glove and hit effect. A change is saved and applies from the next match. It also shows the player's profile and stats.
 - **Stats and leaderboard.** The game tracks wins, knock-offs and matches played. One lobby leaderboard shows weekly wins and resets every Monday at 00:00 UTC.
 
@@ -372,7 +394,7 @@ For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau`
 - Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag, including two players punching each other at the same moment.
 - A body is hit where its real head, torso, arms and legs are, as the server sees them (owner's decision, 23 December 2026). Avatars are never resized, and there are no size-based bonuses.
 - Mobile controls (punching, turning and moving together) are tested in Studio's device simulator by the agent, and on real phones by the owner.
-- From launch, the game records analytics with Roblox's own analytics: match length, missed punches, players leaving early, knock-offs and how many matches players play in a row. Since 28 December 2026 also how each visit goes, from joining to the first fight and on to the second, how long every step takes, and what players do in the lobby.
+- From launch, the game records analytics with Roblox's own analytics: match length, missed punches, players leaving early, knock-offs and how many matches players play in a row. Since 28 December 2026 also how each visit goes, from joining to the first fight and on to the second, how long every step takes, what players do in the lobby, and which parts of the shop they look at.
 - Bombastic's architecture, UI parts, saving and general match code are reused, but the combat (glove, hits, knockdowns) is built for this game.
 
 ## Build order
@@ -395,7 +417,7 @@ After stage 6 the game is complete without progression. A closed playtest with f
 - **Stage 9: Battle Pass and quests.** Seasons, the 30-tier free and premium tracks, quests, boxes from weekly quests, and titles.
 - **Stage 10: Robux offers.** Coin bundles, the coin boost, the premium pass and the three exclusives, with "coming soon" until the product ids exist.
 
-On 28 December 2026 the owner's new lobby replaced the lobby and the Punch Park of stage 4: the three-punch tutorial, Punch-a-Pop, the hopping dummies and the island of the concept picture.
+On 28 December 2026 the owner's new lobby replaced the lobby and the Punch Park of stage 4: the three-punch tutorial, Punch-a-Pop, the hopping dummies and the island of the concept picture. On the same day the owner's update of the menus took the place of the six buttons and the seven shop tabs of stages 8 to 10.
 
 ## Open items and assumptions
 

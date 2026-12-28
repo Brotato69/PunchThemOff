@@ -57,11 +57,12 @@ no change to the game.
 
 Purchases in Studio are test purchases and cost no Robux. After pasting the ids:
 
-1. Start a playtest, open the **Shop** and its **Robux** tab (or the coin counter's **+**).
+1. Start a playtest and open the **Shop** and its **Robux** tab. (A new player sees the Shop after three punches on
+   the training dummy.)
 2. Press an offer's price and confirm Roblox's test purchase.
 3. The coins, the boost or the item should arrive at once, with a pop-up once the window is closed. The Output shows a
    line like `[Shop] ... bought coins_1000 with Robux`.
-4. For the premium pass, press **Get Premium** in the Battle Pass window.
+4. For the premium pass, open **Rewards**, then **Battle Pass**, and press **Get Premium**.
 
 ## Selling outside the game (optional)
 

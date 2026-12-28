@@ -28,7 +28,9 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   of 24 Dec (`src/client/UI/Shop`; the game draws every picture itself until the owner's art and logo are there), and the
   owner's lobby update of 28 Dec (`docs/codex/RETENTION-HANDOFF.md`, `docs/codex/LOBBY-ART-BUILD.md`): the 64 by 44 stud
   island after the concept picture, drawn by `src/server/Lobby/Art`, the three-punch tutorial, Punch-a-Pop, the hopping
-  and golden dummies, new starting rewards, and the analytics of a visit.
+  and golden dummies, new starting rewards, and the analytics of a visit. And the owner's update of the menus and the
+  shop of the same day (`docs/codex/UI-SHOP-UPDATE.md`): three lobby buttons (Shop, Locker, Rewards) that wait until a
+  new player had the tutorial or a fight, a small gear, and a shop with three tabs.
   What the reviews found is in `docs/codex/TECHNICAL-REVIEW.md`. The owner's own tests are in
   `docs/testing-checklist.md`.
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and
