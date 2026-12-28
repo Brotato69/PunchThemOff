@@ -42,6 +42,19 @@ local function match(
 end
 
 describe("PlayerProfile", function()
+	it("preserves old park scores and separates new modes", function()
+		local data = PlayerProfile.new()
+		PlayerProfile.recordParkScore(data, 99)
+		expect(PlayerProfile.recordParkMode(data, "SplashShot", 20)).toBe(true)
+		expect(PlayerProfile.recordParkMode(data, "SplashShot", 10)).toBe(false)
+		expect(PlayerProfile.recordParkMode(data, "PopUpPunch", 30)).toBe(true)
+		expect(PlayerProfile.recordParkMode(data, "GloveSurvival", 50)).toBe(true)
+		expect(PlayerProfile.recordParkMode(data, "Invalid", 100)).toBe(false)
+		expect(data.parkBest).toBe(99)
+		expect(data.splashShotBest).toBe(20)
+		expect(data.popUpPunchBest).toBe(30)
+		expect(data.gloveSurvivalBest).toBe(50)
+	end)
 	it("starts a new player before the tutorial, with nothing counted and every switch on", function()
 		expect(PlayerProfile.new()).toEqual({
 			tutorialDone = false,
@@ -49,6 +62,9 @@ describe("PlayerProfile", function()
 			knockOffs = 0,
 			matchesPlayed = 0,
 			parkBest = 0,
+			splashShotBest = 0,
+			popUpPunchBest = 0,
+			gloveSurvivalBest = 0,
 			coins = 0,
 			xp = 0,
 			lastMatchDay = 0,
@@ -75,6 +91,9 @@ describe("PlayerProfile", function()
 			knockOffs = 2,
 			matchesPlayed = 0,
 			parkBest = 0,
+			splashShotBest = 0,
+			popUpPunchBest = 0,
+			gloveSurvivalBest = 0,
 			coins = 0,
 			xp = 0,
 			lastMatchDay = 0,
@@ -127,6 +146,17 @@ describe("PlayerProfile", function()
 		expect(view.music).toBe(true)
 		expect(view.soundEffects).toBe(false)
 		expect(#PlayerProfile.SETTINGS).toBe(3)
+	end)
+
+	it("awards the first-punch bonus exactly once and never retroactively", function()
+		local data = PlayerProfile.new()
+		expect(PlayerProfile.finishTutorial(data, 25)).toBe(true)
+		expect(PlayerProfile.finishTutorial(data, 25)).toBe(false)
+		expect(data.coins).toBe(25)
+		local returning = PlayerProfile.new()
+		PlayerProfile.finishTutorial(returning)
+		expect(PlayerProfile.finishTutorial(returning, 25)).toBe(false)
+		expect(returning.coins).toBe(0)
 	end)
 
 	it("finishes the tutorial only once", function()

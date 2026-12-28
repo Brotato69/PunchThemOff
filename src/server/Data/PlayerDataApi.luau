@@ -21,7 +21,7 @@ export type PlayerData = {
 	-- Whether the player has done the tutorial (punched the training dummy). Nil if their data is not loaded.
 	tutorialDone: (player: Player) -> boolean?,
 	-- The player punched the training dummy. Saves it the first time; returns whether it was the first time.
-	finishTutorial: (player: Player) -> boolean,
+	finishTutorial: (player: Player, reward: number?) -> boolean,
 	-- Which bonuses a match played on `day` (Calendar.dayOf) pays the player on top: their first match ever, and their
 	-- first that day. Nil if their data is not loaded.
 	matchBonuses: (player: Player, day: number) -> PlayerProfile.MatchBonuses?,
@@ -35,6 +35,8 @@ export type PlayerData = {
 	recordParkRound: (player: Player, score: number, coins: number) -> ParkRound?,
 	-- The player's best Punch Park score, or nil if their data is not loaded.
 	parkBest: (player: Player) -> number?,
+	recordParkMode: (player: Player, mode: string, score: number, coins: number) -> ParkRound?,
+	parkModeBest: (player: Player, mode: string) -> number?,
 	-- Turns one of the player's switches from the settings window on or off. Returns whether it changed (false if it
 	-- was already so, or their data is not loaded).
 	setSetting: (player: Player, setting: PlayerProfile.Setting, on: boolean) -> boolean,

@@ -280,9 +280,9 @@ function PlayerDataModule.start(): PlayerData
 		return if profile ~= nil then profile.Data.tutorialDone else nil
 	end
 
-	function self.finishTutorial(player: Player): boolean
+	function self.finishTutorial(player: Player, reward: number?): boolean
 		local profile = profiles[player]
-		if profile == nil or not PlayerProfile.finishTutorial(profile.Data) then
+		if profile == nil or not PlayerProfile.finishTutorial(profile.Data, reward) then
 			return false
 		end
 		publish(player)
@@ -359,6 +359,36 @@ function PlayerDataModule.start(): PlayerData
 			Log.info("Data", `{player.Name} set a new Punch Park best: {saved.parkBest}`)
 		end
 		return { best = saved.parkBest, beaten = beaten, coins = paid, capped = capped, balance = saved.coins }
+	end
+
+	function self.recordParkMode(player: Player, mode: string, score: number, coins: number): PlayerDataApi.ParkRound?
+		local profile = profiles[player]
+		if profile == nil or PlayerProfile.parkModeBest(profile.Data, mode) == nil then
+			return nil
+		end
+		local saved = profile.Data
+		local beaten = PlayerProfile.recordParkMode(saved, mode, score)
+		local paid, capped = PlayerProfile.payPark(
+			saved,
+			math.clamp(coins, 0, Config.park.coinsPerRound),
+			Calendar.dayOf(os.time()),
+			Config.park.coinsPerDay
+		)
+		if beaten or paid > 0 then
+			publish(player)
+		end
+		return {
+			best = PlayerProfile.parkModeBest(saved, mode) or 0,
+			beaten = beaten,
+			coins = paid,
+			capped = capped,
+			balance = saved.coins,
+		}
+	end
+
+	function self.parkModeBest(player: Player, mode: string): number?
+		local profile = profiles[player]
+		return if profile ~= nil then PlayerProfile.parkModeBest(profile.Data, mode) else nil
 	end
 
 	function self.parkBest(player: Player): number?

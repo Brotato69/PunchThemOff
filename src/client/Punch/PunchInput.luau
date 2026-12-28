@@ -11,13 +11,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
+local Style = require(script.Parent.Parent.UI.Style)
 local create = Vide.create
 local source = Vide.source
 
 local PunchInput = {}
 
 local BUTTON_COLOR = Color3.fromRGB(232, 64, 52)
-local OUTLINE_COLOR = Color3.fromRGB(30, 36, 70)
+
 -- How much bigger than the jump button the punch button is, and the gap between them, in pixels.
 local SIZE_FACTOR = 1.15
 local GAP = 12
@@ -89,7 +90,7 @@ function PunchInput.start(onPressed: () -> ()): PunchInput
 
 	local button: TextButton? = nil
 	local unmount = Vide.mount(function()
-		local made = create("TextButton")({
+		local made = Style.button({
 			Name = "PunchButton",
 			AnchorPoint = Vector2.zero,
 			Position = buttonPosition,
@@ -98,21 +99,8 @@ function PunchInput.start(onPressed: () -> ()): PunchInput
 			end,
 			BackgroundColor3 = BUTTON_COLOR,
 			Text = "PUNCH",
-			TextColor3 = Color3.new(1, 1, 1),
-			FontFace = Font.fromEnum(Enum.Font.FredokaOne),
-			TextScaled = true,
-			AutoButtonColor = true,
-			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
-			create("UIStroke")({
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				Color = OUTLINE_COLOR,
-				Thickness = 3,
-			}),
-			create("UIPadding")({
-				PaddingLeft = UDim.new(0.14, 0),
-				PaddingRight = UDim.new(0.14, 0),
-			}),
-		})
+			Round = true,
+		}) :: TextButton
 		button = made
 		return create("ScreenGui")({
 			Name = "PunchGui",
@@ -132,8 +120,27 @@ function PunchInput.start(onPressed: () -> ()): PunchInput
 	context.Parent = ReplicatedStorage
 	local pressed = action.Pressed:Connect(onPressed)
 
+	-- Roblox can finish moving the jump control after the viewport change has fired.
+	local watched: GuiObject? = nil
+	local layoutConnections: { RBXScriptConnection } = {}
+	local function watchJump(jump: GuiObject?)
+		if watched == jump then
+			return
+		end
+		for _, connection in layoutConnections do
+			connection:Disconnect()
+		end
+		table.clear(layoutConnections)
+		watched = jump
+		if jump then
+			for _, property in { "AbsolutePosition", "AbsoluteSize" } do
+				table.insert(layoutConnections, jump:GetPropertyChangedSignal(property):Connect(placeButton))
+			end
+		end
+	end
 	local function refresh()
 		showButton(isTouch())
+		watchJump(if isTouch() then findJumpButton(playerGui) else nil)
 		if isTouch() then
 			placeButton()
 		end
@@ -161,6 +168,7 @@ function PunchInput.start(onPressed: () -> ()): PunchInput
 			inputChanged:Disconnect()
 			controlsChanged:Disconnect()
 			guiChanged:Disconnect()
+			watchJump(nil)
 			if resized ~= nil then
 				resized:Disconnect()
 			end

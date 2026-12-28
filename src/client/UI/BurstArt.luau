@@ -43,6 +43,34 @@ function BurstArt.star(look: Catalogue.HitLook): Frame
 		square(0.62, rotation, fill, 2).Parent = star
 		square(0.34, rotation + step / 2, look.core, 3).Parent = star
 	end
+	if look.accent or look.rainbow then
+		for i = 1, 7 do
+			local angle = i * math.pi * 2 / 7
+			local bubble = look.accent == "Bubbles"
+			local bit = square(
+				if bubble then 0.105 else 0.065,
+				i * 51,
+				if look.rainbow then Color3.fromHSV(i / 7, 0.8, 1) else look.sparks,
+				2
+			)
+			bit.Position = UDim2.fromScale(0.5 + 0.51 * math.cos(angle), 0.5 + 0.51 * math.sin(angle))
+			if bubble then
+				local edge = Instance.new("UICorner")
+				edge.CornerRadius = UDim.new(1, 0)
+				edge.Parent = bit
+				local ring = Instance.new("UIStroke")
+				ring.Color = look.core
+				ring.Parent = bit
+			elseif look.accent == "Ice" then
+				bit.Size = UDim2.fromScale(0.037, 0.135)
+				bit.Rotation = math.deg(angle) + 90
+			else
+				local bar = square(1, 45, bit.BackgroundColor3, 2)
+				bar.Parent = bit
+			end
+			bit.Parent = star
+		end
+	end
 	return star
 end
 
@@ -57,6 +85,20 @@ function BurstArt.word(text: string, look: Catalogue.ComicLook, outline: number)
 	label.BackgroundTransparency = 1
 	label.FontFace = Style.COMIC
 	label.Text = string.upper(text)
+	if look.light == "BOP!" then
+		label.Font = Enum.Font.FredokaOne
+	end
+	if look.light == "MANGO!" then
+		for _, s in { -1, 1 } do
+			local leaf = square(0.1, s * 38, Color3.fromRGB(108, 210, 47), 4)
+			leaf.Size = UDim2.fromScale(0.065, 0.32)
+			leaf.Position = UDim2.fromScale(0.5 + 0.48 * s, 0.04)
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.5, 0)
+			corner.Parent = leaf
+			leaf.Parent = label
+		end
+	end
 	label.TextColor3 = look.color
 	label.TextScaled = true
 	label.ZIndex = 4

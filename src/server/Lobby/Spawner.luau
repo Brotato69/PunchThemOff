@@ -28,6 +28,8 @@ export type Options = {
 	retrySeconds: { number },
 	-- Told about every new character (to watch it).
 	onCharacter: (player: Player, character: Model) -> (),
+	spawnPad: SpawnLocation?,
+	placeOnArrival: ((Player, Model) -> ())?,
 }
 
 export type Spawner = {
@@ -97,6 +99,9 @@ function Spawner.start(options: Options): Spawner
 			return
 		end
 		Climbing.switchOff(humanoid)
+		if options.placeOnArrival ~= nil and player.Character == character then
+			options.placeOnArrival(player, character)
+		end
 		humanoid.Died:Connect(function()
 			task.delay(options.respawnSeconds, function()
 				-- Only if nothing gave them a new character meanwhile, and they are not watching the running match.
@@ -112,6 +117,9 @@ function Spawner.start(options: Options): Spawner
 	end
 
 	local function onPlayer(player: Player)
+		if options.spawnPad then
+			player.RespawnLocation = options.spawnPad
+		end
 		player.CharacterAdded:Connect(function(character: Model)
 			task.spawn(watchCharacter, player, character)
 		end)

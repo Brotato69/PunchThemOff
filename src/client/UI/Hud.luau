@@ -47,6 +47,7 @@ local RewardToasts = require(script.Parent.RewardToasts)
 local SettingsWindow = require(script.Parent.SettingsWindow)
 local ShopWindow = require(script.Parent.ShopWindow)
 local Style = require(script.Parent.Style)
+local WeeklyShowcase = require(script.Parent.WeeklyShowcase)
 
 local create = Vide.create
 local source = Vide.source
@@ -56,7 +57,7 @@ local text = Style.text
 local panel = Style.panel
 local button = Style.button
 local AFK_ON = Style.ORANGE
-local AFK_OFF = Style.GREY
+local AFK_OFF = Color3.fromRGB(120, 139, 184)
 -- How long the "you are now AFK" message stays, in seconds.
 local NOTICE_SECONDS = 6
 -- The big words in the middle pop in: they start this much bigger and shrink to their size in this many seconds.
@@ -75,8 +76,8 @@ local COIN_POP_SECONDS = 0.3
 -- The buttons on the left stand in a column, in this order, in the middle of the screen's height but never higher than
 -- just below the coin counter and the friend bonus.
 local COLUMN = { "Locker", "Shop", "Pass", "Quests", "Afk", "Settings" }
-local BUTTON_SIZE = Vector2.new(104, 46)
-local BUTTON_GAP = 8
+local BUTTON_SIZE = Style.MENU_SIZE
+local BUTTON_GAP = 10
 local COLUMN_LEFT = 12
 local COLUMN_HIGHEST = 96
 
@@ -211,7 +212,10 @@ function Hud.mount(
 		local showTutorial = derive(function(): boolean
 			local view = profile()
 			local now = role()
-			return view ~= nil and not view.tutorialDone and (now == Role.Lobby or now == Role.Sidelined)
+			return Workspace:FindFirstChild("GloveBay") == nil
+				and view ~= nil
+				and not view.tutorialDone
+				and (now == Role.Lobby or now == Role.Sidelined)
 		end)
 
 		-- The server switched this player to AFK for doing nothing.
@@ -283,6 +287,12 @@ function Hud.mount(
 		local function placeOf(name: string): () -> UDim2
 			local index = table.find(COLUMN, name) :: number
 			return function(): UDim2
+				if UserInputService.TouchEnabled and area().Y < 570 then
+					return UDim2.fromOffset(
+						COLUMN_LEFT + math.floor((index - 1) / 3) * (BUTTON_SIZE.X + BUTTON_GAP),
+						COLUMN_HIGHEST + ((index - 1) % 3) * (BUTTON_SIZE.Y + BUTTON_GAP)
+					)
+				end
 				return UDim2.fromOffset(COLUMN_LEFT, columnTop() + (index - 1) * (BUTTON_SIZE.Y + BUTTON_GAP))
 			end
 		end
@@ -324,10 +334,11 @@ function Hud.mount(
 		-- On a touch screen, Roblox's stick and jump button (and the punch button, which follows them) make room while one
 		-- of those windows is open: they would lie over its right side.
 		local windowOpen = derive(function(): boolean
-			return canShop() and menu() ~= "" and menu() ~= "Settings"
+			return canShop() and menu() ~= ""
 		end)
 		Vide.effect(function()
 			GuiService.TouchControlsEnabled = not windowOpen()
+			playerGui:SetAttribute("MenuVisible", menu() ~= "")
 		end)
 		Vide.cleanup(function()
 			GuiService.TouchControlsEnabled = true
@@ -337,7 +348,14 @@ function Hud.mount(
 			return menu() == "Shop" and canShop()
 		end)
 		local leftShows = derive(function(): boolean
-			return not (shopOpen() and ShopLayout.of(area()).covers)
+			if UserInputService.TouchEnabled and area().Y < 570 and menu() ~= "" then
+				return false
+			end
+			if shopOpen() then
+				return not ShopLayout.of(area()).covers
+					and area().X >= ShopLayout.LARGEST.X + 2 * (COLUMN_LEFT + BUTTON_SIZE.X + 14)
+			end
+			return menu() == "" or area().X >= 780 + 2 * (COLUMN_LEFT + BUTTON_SIZE.X + 14)
 		end)
 		local showMenus = derive(function(): boolean
 			return canShop() and leftShows()
@@ -368,6 +386,11 @@ function Hud.mount(
 			end
 		end
 
+		WeeklyShowcase(function(): boolean
+			return canShop() and menu() == ""
+		end, function(id: string)
+			openShop(ShopWindow.PICKS, id)
+		end)
 		-- The coins counter, and whether a friend is in the server (the friend bonus).
 		local coins = derive(function(): number?
 			local view = profile()
@@ -388,6 +411,10 @@ function Hud.mount(
 			lastCoins = now
 		end)
 		local localPlayer = Players.LocalPlayer
+		local inPark = source(localPlayer:GetAttribute("ParkGame") ~= nil)
+		Vide.cleanup(localPlayer:GetAttributeChangedSignal("ParkGame"):Connect(function()
+			inPark(localPlayer:GetAttribute("ParkGame") ~= nil)
+		end))
 		local hasFriend = source(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
 		Vide.cleanup(localPlayer:GetAttributeChangedSignal(FriendBonus.ATTRIBUTE):Connect(function()
 			hasFriend(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
@@ -440,7 +467,7 @@ function Hud.mount(
 					Position = UDim2.new(0.5, 0, 0, BANNER_TOP),
 					Size = UDim2.fromOffset(440, BANNER_HEIGHT),
 					Visible = function(): boolean
-						return words().title ~= ""
+						return words().title ~= "" and (not inPark() or phase() ~= Phase.Waiting)
 					end,
 					text({
 						Name = "Title",
@@ -607,6 +634,10 @@ function Hud.mount(
 				-- The AFK switch. A fighter in the running match does not need it.
 				button({
 					Name = "AfkButton",
+					Icon = "Afk",
+					Selected = function()
+						return afk()
+					end,
 					Position = placeOf("Afk"),
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = function(): Color3
@@ -626,9 +657,13 @@ function Hud.mount(
 				-- The Locker, the Shop, the Battle Pass and the Quests, above the AFK switch.
 				button({
 					Name = "LockerButton",
+					Icon = "Locker",
+					Selected = function()
+						return menu() == "Locker"
+					end,
 					Position = placeOf("Locker"),
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
-					BackgroundColor3 = Style.PURPLE,
+					BackgroundColor3 = Color3.fromRGB(170, 89, 255),
 					Text = "Locker",
 					Visible = showMenus,
 					Activated = function()
@@ -643,9 +678,13 @@ function Hud.mount(
 				}),
 				button({
 					Name = "ShopButton",
+					Icon = "Shop",
+					Selected = function()
+						return menu() == "Shop"
+					end,
 					Position = placeOf("Shop"),
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
-					BackgroundColor3 = Style.GREEN,
+					BackgroundColor3 = Color3.fromRGB(42, 218, 122),
 					Text = "Shop",
 					Visible = showMenus,
 					Activated = function()
@@ -664,9 +703,13 @@ function Hud.mount(
 				}),
 				button({
 					Name = "PassButton",
+					Icon = "Pass",
+					Selected = function()
+						return menu() == "Pass"
+					end,
 					Position = placeOf("Pass"),
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
-					BackgroundColor3 = Style.GOLD,
+					BackgroundColor3 = Color3.fromRGB(255, 182, 30),
 					Text = "Pass",
 					Visible = showMenus,
 					Activated = function()
@@ -676,9 +719,13 @@ function Hud.mount(
 				}),
 				button({
 					Name = "QuestsButton",
+					Icon = "Quests",
+					Selected = function()
+						return menu() == "Quests"
+					end,
 					Position = placeOf("Quests"),
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
-					BackgroundColor3 = Style.TEAL,
+					BackgroundColor3 = Color3.fromRGB(22, 209, 204),
 					Text = "Quests",
 					Visible = showMenus,
 					Activated = function()

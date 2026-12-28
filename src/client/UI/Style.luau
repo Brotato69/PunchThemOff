@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
+local ButtonIcon = require(script.Parent.ButtonIcon)
 local create = Vide.create
 
 local Style = {}
@@ -175,28 +176,123 @@ function Style.tick(size: number, props: { [any]: any }): Instance
 	return create("Frame")(props)
 end
 
-function Style.button(props: { [any]: any }): Instance
-	props.FontFace = Style.FONT
-	props.TextColor3 = Style.WHITE
-	props.TextScaled = true
-	props.AutoButtonColor = true
+-- The button below the face stays in place, keeping the hit area steady while the top moves.
+Style.MENU_SIZE = Vector2.new(142, 48)
+
+function Style.buttonShade(): Instance
+	return create("UIGradient")({
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Style.WHITE),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(249, 249, 255)),
+			ColorSequenceKeypoint.new(0.48, Color3.fromRGB(234, 232, 248)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(209, 199, 242)),
+		}),
+	})
+end
+
+local function raised(props: { [any]: any }, radius: number, lip: number, content: { Instance }): TextButton
+	local color = props.BackgroundColor3
+	local selected = props.Selected
+	props.Selected = nil
+	local state = Vide.source(Enum.GuiState.Idle :: Enum.GuiState)
+	local function read(): Color3
+		return if type(color) == "function" then color() else color
+	end
+	local function active(): boolean
+		return selected ~= nil and selected()
+	end
+	props.AutoButtonColor = false
 	props.BorderSizePixel = 0
-	table.insert(props, Style.corner(12))
-	table.insert(props, Style.edge(3))
+	props.BackgroundColor3 = function(): Color3
+		return read():Lerp(Style.OUTLINE, 0.56)
+	end
+	props.TextTransparency = 1
+	table.insert(props, Style.corner(radius))
+	table.insert(props, Style.edge(if lip < 4 then 2 else 3))
+	table.insert(props, Vide.changed("GuiState", state) :: any)
 	table.insert(
 		props,
-		create("UIStroke")({ Color = Style.OUTLINE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round })
+		create("Frame")({
+			Name = "Face",
+			Position = function(): UDim2
+				return UDim2.fromOffset(0, if state() == Enum.GuiState.Press then lip - 1 else 0)
+			end,
+			Size = UDim2.new(1, 0, 1, -lip),
+			BackgroundColor3 = function(): Color3
+				if state() == Enum.GuiState.Press then
+					return read():Lerp(Style.OUTLINE, 0.14)
+				end
+				return if state() == Enum.GuiState.Hover or active() then read():Lerp(Style.WHITE, 0.17) else read()
+			end,
+			BorderSizePixel = 0,
+			Style.corner(radius),
+			Style.buttonShade(),
+			create("UIStroke")({
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+				Thickness = 2,
+				Color = function(): Color3
+					return if active() then Style.YELLOW else Style.WHITE
+				end,
+				Transparency = function(): number
+					return if active() then 0 elseif state() == Enum.GuiState.Hover then 0.22 else 0.59
+				end,
+			}),
+			content :: any,
+		}) :: any
 	)
-	table.insert(
-		props,
-		create("UIPadding")({
-			PaddingLeft = UDim.new(0, 8),
-			PaddingRight = UDim.new(0, 8),
-			PaddingTop = UDim.new(0, 4),
-			PaddingBottom = UDim.new(0, 4),
-		})
-	)
-	return create("TextButton")(props)
+	return create("TextButton")(props) :: TextButton
+end
+
+local function takeContent(props: { [any]: any }): { Instance }
+	local children: { Instance } = {}
+	while props[1] ~= nil do
+		table.insert(children, table.remove(props, 1) :: any)
+	end
+	return children
+end
+
+function Style.button(props: { [any]: any }): Instance
+	local icon = props.Icon
+	local round = props.Round
+	props.Icon = nil
+	props.Round = nil
+	local content = takeContent(props)
+	local elements: { Instance } = {}
+	if icon then
+		table.insert(elements, ButtonIcon(icon))
+	end
+	if props.Text ~= "" then
+		local left = if icon then 41 elseif round then 11 else 7
+		local right = if round then 11 else 7
+		table.insert(
+			elements,
+			Style.text({
+				Name = "Caption",
+				Text = props.Text,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, left, 0.5, 0),
+				Size = UDim2.new(1, -left - right, 1, -6),
+				StrokeThickness = if icon then 2.2 else 2,
+				create("UITextSizeConstraint")({ MaxTextSize = if icon then 24 else 30 }),
+			})
+		)
+	end
+	if #content > 0 then
+		table.insert(
+			elements,
+			create("Frame")({
+				Name = "Content",
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(8, 4),
+				Size = UDim2.new(1, -16, 1, -8),
+				ZIndex = 2,
+				content,
+			})
+		)
+	end
+	return raised(props, if round then 500 else 12, if icon or round then 5 else 4, elements)
 end
 
 -- A small green button with a "+", `size` pixels across, on a coin counter: it opens the shop's Robux tab. Set where it
@@ -206,10 +302,7 @@ function Style.plus(size: number, props: { [any]: any }): Instance
 	props.Size = UDim2.fromOffset(size, size)
 	props.BackgroundColor3 = Style.GREEN
 	props.BorderSizePixel = 0
-	props.AutoButtonColor = true
 	props.Text = ""
-	table.insert(props, Style.corner(math.floor(size / 3)))
-	table.insert(props, Style.edge(math.max(2, size / 14)))
 	-- The sign is two bars (a letter's "+" comes out too small): first its dark outline, then the white bars over it.
 	local outline = math.max(2, size / 12)
 	for layer, look in { { color = Style.OUTLINE, grow = 2 * outline }, { color = Style.WHITE, grow = 0 } } do
@@ -229,7 +322,7 @@ function Style.plus(size: number, props: { [any]: any }): Instance
 			)
 		end
 	end
-	return create("TextButton")(props)
+	return raised(props, math.floor(size / 3), 3, takeContent(props))
 end
 
 return Style

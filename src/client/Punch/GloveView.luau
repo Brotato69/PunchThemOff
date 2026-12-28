@@ -144,7 +144,19 @@ function GloveView.start(): GloveView
 			local middle = AvatarGeometry.punchOrigin(character, humanoid, direction)
 			entry.rig.setVisible(middle ~= nil)
 			if middle ~= nil then
-				entry.rig.pose(CFrame.lookAt(middle, middle + direction), extension)
+				-- Only the wearer gets the close-up pose. Check the actual zoom so scrolling in
+				-- and forced first person work alike, and spectators keep the world-space rig.
+				local camera = workspace.CurrentCamera
+				local firstPerson = entry.owner == Players.LocalPlayer
+					and camera ~= nil
+					and camera.CameraSubject == humanoid
+					and camera.CameraType ~= Enum.CameraType.Scriptable
+					and (camera.CFrame.Position - camera.Focus.Position).Magnitude < 1
+				entry.rig.pose(
+					CFrame.lookAt(middle, middle + direction),
+					extension,
+					if firstPerson then camera else nil
+				)
 			end
 		end
 	end)

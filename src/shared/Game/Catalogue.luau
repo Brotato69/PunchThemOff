@@ -20,6 +20,7 @@ export type Source = "Default" | "Shop" | "Pass" | "Robux" | "Milestone"
 -- A glove skin: the glove's colour and material, the cuff's colour, an optional thumb colour, and for the flashier
 -- ones sparkles around the glove, or a glove that slowly runs through every colour.
 export type GloveLook = {
+	motif: string?,
 	glove: Color3,
 	cuff: Color3,
 	thumb: Color3?,
@@ -39,6 +40,7 @@ export type SpringLook = {
 -- A hit effect: the comic star (its points, edge, fill and middle), the ring that spreads out, and the sparks. The
 -- flashier ones add extra glitter, or run the star and sparks through every colour.
 export type HitLook = {
+	accent: string?,
 	points: number,
 	edge: Color3,
 	fill: Color3,
@@ -51,6 +53,8 @@ export type HitLook = {
 
 -- A splash effect: the colours of the drops, the spray and the foam, and for the flashier ones sparkles in the spray.
 export type SplashLook = {
+	bubbles: boolean?,
+	crown: boolean?,
 	drops: Color3,
 	dropsFade: Color3,
 	spray: Color3,
@@ -127,7 +131,7 @@ local items: { Item } = {
 		rarity = "Common",
 		source = "Shop",
 		order = 1,
-		glove = { glove = rgb(36, 118, 232), cuff = WHITE, material = Enum.Material.SmoothPlastic },
+		glove = { motif = "Seam", glove = rgb(36, 118, 232), cuff = WHITE, material = Enum.Material.SmoothPlastic },
 	},
 	{
 		id = "glove_lime",
@@ -136,7 +140,12 @@ local items: { Item } = {
 		rarity = "Rare",
 		source = "Shop",
 		order = 2,
-		glove = { glove = rgb(132, 222, 52), cuff = rgb(40, 44, 70), material = Enum.Material.SmoothPlastic },
+		glove = {
+			motif = "Citrus",
+			glove = rgb(132, 222, 52),
+			cuff = rgb(40, 44, 70),
+			material = Enum.Material.SmoothPlastic,
+		},
 	},
 	{
 		id = "glove_coconut",
@@ -169,6 +178,7 @@ local items: { Item } = {
 		source = "Shop",
 		order = 5,
 		glove = {
+			motif = "Star",
 			glove = rgb(255, 190, 40),
 			cuff = WHITE,
 			material = Enum.Material.Metal,
@@ -201,7 +211,7 @@ local items: { Item } = {
 			cuff = rgb(30, 24, 60),
 			material = Enum.Material.SmoothPlastic,
 			sparkles = rgb(255, 160, 240),
-			rainbow = true,
+			motif = "Nebula",
 		},
 	},
 	{
@@ -361,6 +371,7 @@ local items: { Item } = {
 		hit = {
 			points = 8,
 			edge = rgb(20, 50, 90),
+			accent = "Ice",
 			fill = rgb(150, 225, 255),
 			core = WHITE,
 			ring = rgb(200, 240, 255),
@@ -377,6 +388,7 @@ local items: { Item } = {
 		hit = {
 			points = 12,
 			edge = rgb(90, 20, 60),
+			accent = "Bubbles",
 			fill = rgb(255, 120, 190),
 			core = rgb(255, 220, 240),
 			ring = rgb(255, 190, 225),
@@ -476,6 +488,7 @@ local items: { Item } = {
 		source = "Shop",
 		order = 1,
 		splash = {
+			bubbles = true,
 			drops = rgb(255, 210, 240),
 			dropsFade = rgb(200, 235, 255),
 			spray = rgb(255, 235, 250),
@@ -490,6 +503,7 @@ local items: { Item } = {
 		source = "Shop",
 		order = 2,
 		splash = {
+			crown = true,
 			drops = rgb(90, 230, 180),
 			dropsFade = rgb(30, 170, 150),
 			spray = rgb(190, 255, 230),

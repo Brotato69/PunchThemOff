@@ -134,3 +134,25 @@ Add new entries with date, decision, owner sign-off where necessary, rationale a
 | 25 Dec 2026 | What the shop's buttons say: green can be bought, grey is short of coins (pressing it says how many coins are missing), blue puts on, and light green is worn. The question before a purchase of 1,500 coins or more says how many coins are left after it, and stays open until the server has answered. A tab with something the player can buy has a small red dot instead of a "!" | Agent, within the design | The design asks for states that do not mislead, and for few badges | ShopDesk.spec; PLAYTEST-LOG.md 25 Dec |
 | 25 Dec 2026 | On a touch screen, Roblox's thumbstick and jump button and the PUNCH button are gone while the Shop, the Locker, the Battle Pass or the Quests are open. On a narrow screen the open shop lies over the HUD's buttons on the left, which are gone just as long | Agent | They lay over the right side of the window, just where the Buy buttons are. Nobody walks or punches while a window covers the screen | Studio: switched off and on with the window; a real phone is NOT RUN |
 | 25 Dec 2026 | With a controller, the selection goes to the open tab when the shop opens, cannot leave the shop, the question or the item window, and goes back to the Shop button when the shop closes. When the player's match starts, the selection is let go, whatever window was open | Agent (found while testing) | The selection could walk off to the buttons behind the window. And one that stayed on a menu button at the start of a match made A press that button instead of jumping (the old shop had that too) | PLAYTEST-LOG.md 25 Dec; a real controller is NOT RUN |
+
+## 25 Dec 2026 — Glove Bay
+- Used the combined handoff once. Authored Workspace models live in world/ in the default and production builds. Preserve Studio edits by re-exporting those models before rebuilding.
+- The pier uses the existing server punch and tutorial flag. The package's proposed 25 coins are one time per new profile. No backfill. The three stations have separate personal records and share the existing daily allowance. Only the player who starts a station can score there.
+- Kept the current combat, respawn retry, profile storage and purchase handling. The technical review alternatives overlap the fixes documented in TECHNICAL-REVIEW.md. No live product IDs or launch settings changed.
+- Used original part-based glove details, viewport previews and effects. First Punch uses a screen prompt because the original billboard did not appear in the small landscape viewport.
+
+## 25 Dec 2026 — Punch Park on opposite piers
+- Built from the owner's revised Studio world. Retired Splash Shot and its menu entry, keeping profile history intact. Removed the clubhouse and kept the menus on the HUD.
+- Pop-Up Punch now faces the player in a fan. Three hits trigger gold on the fourth, and the final five seconds shorten that chain. Glove Survival has six launchers, three timed waves and three hearts, with one restored per clash. Both games keep the same daily coin limit.
+
+## 25 Dec 2026 - Boxing glove shape
+- GloveRig uses the same padded shell, tucked thumb, curled fingers, vented palm and bound strap in the shop and on players. The skin supplies the finish, cuff and thumb colours. The client moves the panels together with BulkMoveTo.
+- Kept the compact first-person camera framing, spring anchor, extension and server hit checks. The detail is made of local, non-colliding parts and requires no asset upload.
+
+## 27 Dec 2026 - Punch Park on the main island
+- Angled both games toward the arrival pier and brought them to the sides of the plaza. The start buttons are 48 and 47 studs from spawn, measured horizontally. Wide tiled paths with coloured arrows and larger illuminated signs lead players to the right activity.
+- Moved the weekly wins podium to the rear left and adjusted the palms and flowers to clear the view. Retained game zone sizes, start mechanics, tutorial, scores and rewards. The previous world models are backed up in the local ParkUpdate/world folder.
+
+## 27 Dec 2026 - Lobby button styling
+- Drew six menu icons with local UI shapes. The menu and action buttons have raised faces with a highlight, hover and press feedback. An open menu and active AFK use a yellow inner border. Kept the shop's existing colours and applied shared shading.
+- The wider column hides beside open windows when space is limited. The touch punch button follows changes to the jump button's bounds so it stays aligned after a viewport resize.

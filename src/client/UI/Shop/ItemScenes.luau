@@ -318,7 +318,8 @@ local function splashScene(look: Catalogue.SplashLook): { view: GuiObject, show:
 			local angle = (index + splash.round * 0.4) * 2 * math.pi * 0.382
 			local up, out = lerp(slowest, fastest, spread(index)), lerp(1.1, 2.5, spread(index * 5))
 			local far, height = PreviewMotion.drop(splash.into, up, out)
-			drop.Size = Vector3.one * size
+			drop.Size = Vector3.one * size * (if look.bubbles then 1.35 else 1)
+			drop.Transparency = if look.bubbles then 0.26 else 0
 			drop.CFrame = if height > size / 3
 				then CFrame.new(math.cos(angle) * (0.4 + far), height, math.sin(angle) * (0.4 + far))
 				else away

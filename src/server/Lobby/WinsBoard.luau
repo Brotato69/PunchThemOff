@@ -115,11 +115,15 @@ function WinsBoardModule.start(options: Options): WinsBoard
 	local trove = Trove.new()
 	local store = if RunService:IsStudio() then WinsBoardModule.memoryStore() else orderedStore(settings.storeName)
 
-	local floor = lobby.center + lobby.leaderboardOffset
+	local bay = Workspace:FindFirstChild("GloveBay")
+	local authored = if bay then bay:FindFirstChild("Leaderboard") else nil
+	local marker = if authored then authored:FindFirstChild("BoardAnchor") else nil
+	local anchor = if marker and marker:IsA("BasePart") then marker else nil
+	local floor = if anchor then anchor.Position else lobby.center + lobby.leaderboardOffset
 	local board = Signboard.build({
 		name = "WeeklyWinsBoard",
 		floor = floor,
-		facing = lobby.center + lobby.spawnOffset - floor,
+		facing = if anchor then anchor.CFrame.LookVector else lobby.center + lobby.spawnOffset - floor,
 		size = BOARD_SIZE,
 		title = "WEEKLY WINS",
 		subtitle = "",
@@ -128,7 +132,7 @@ function WinsBoardModule.start(options: Options): WinsBoard
 		lineCount = settings.rows,
 	})
 	board.lines[1].Text = "Loading..."
-	board.model.Parent = Workspace
+	board.model.Parent = if anchor and authored then authored else Workspace
 	trove:Add(board.model)
 
 	-- Display names, kept once known. Players in this server are named from their Player.

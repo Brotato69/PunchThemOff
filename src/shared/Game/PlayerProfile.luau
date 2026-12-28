@@ -25,6 +25,9 @@ export type Data = {
 	matchesPlayed: number,
 	-- The best score in a round of Punch Park (the lobby mini-game). It never counts toward match stats.
 	parkBest: number,
+	splashShotBest: number,
+	popUpPunchBest: number,
+	gloveSurvivalBest: number,
 	-- Coins to spend (in the shop, from stage 8) and XP (for the Battle Pass, from stage 9), earned in matches; Punch
 	-- Park pays a few coins too.
 	coins: number,
@@ -58,6 +61,9 @@ export type View = {
 	knockOffs: number,
 	matchesPlayed: number,
 	parkBest: number,
+	splashShotBest: number,
+	popUpPunchBest: number,
+	gloveSurvivalBest: number,
 	coins: number,
 	xp: number,
 	screenShake: boolean,
@@ -158,6 +164,9 @@ local COUNTERS = {
 	"knockOffs",
 	"matchesPlayed",
 	"parkBest",
+	"splashShotBest",
+	"popUpPunchBest",
+	"gloveSurvivalBest",
 	"coins",
 	"xp",
 	"lastMatchDay",
@@ -172,6 +181,9 @@ function PlayerProfile.new(): Data
 		knockOffs = 0,
 		matchesPlayed = 0,
 		parkBest = 0,
+		splashShotBest = 0,
+		popUpPunchBest = 0,
+		gloveSurvivalBest = 0,
 		coins = 0,
 		xp = 0,
 		lastMatchDay = 0,
@@ -261,6 +273,9 @@ function PlayerProfile.view(data: Data, now: number): View
 		knockOffs = data.knockOffs,
 		matchesPlayed = data.matchesPlayed,
 		parkBest = data.parkBest,
+		splashShotBest = data.splashShotBest,
+		popUpPunchBest = data.popUpPunchBest,
+		gloveSurvivalBest = data.gloveSurvivalBest,
 		coins = data.coins,
 		xp = data.xp,
 		screenShake = data.screenShake,
@@ -274,11 +289,16 @@ function PlayerProfile.view(data: Data, now: number): View
 end
 
 -- The player punched the training dummy. Returns whether this was the first time.
-function PlayerProfile.finishTutorial(data: Data): boolean
+function PlayerProfile.finishTutorial(data: Data, reward: number?): boolean
 	if data.tutorialDone then
 		return false
 	end
 	data.tutorialDone = true
+	-- Same profile mutation as completion. Existing completed profiles never get paid again.
+	local grant = reward or 0
+	if grant == grant and grant > 0 and grant < math.huge then
+		data.coins += math.clamp(math.floor(grant), 0, 25)
+	end
 	return true
 end
 
@@ -409,6 +429,36 @@ function PlayerProfile.recordParkScore(data: Data, score: number): boolean
 		return false
 	end
 	data.parkBest = points
+	return true
+end
+
+-- Keep old moving-board best intact. Scores from different games are not comparable.
+function PlayerProfile.parkModeBest(data: Data, mode: string): number?
+	if mode == "SplashShot" then
+		return data.splashShotBest
+	end
+	if mode == "PopUpPunch" then
+		return data.popUpPunchBest
+	end
+	if mode == "GloveSurvival" then
+		return data.gloveSurvivalBest
+	end
+	return nil
+end
+
+function PlayerProfile.recordParkMode(data: Data, mode: string, score: number): boolean
+	local best = PlayerProfile.parkModeBest(data, mode)
+	local points = whole(score)
+	if best == nil or points <= best then
+		return false
+	end
+	if mode == "SplashShot" then
+		data.splashShotBest = points
+	elseif mode == "PopUpPunch" then
+		data.popUpPunchBest = points
+	elseif mode == "GloveSurvival" then
+		data.gloveSurvivalBest = points
+	end
 	return true
 end
 

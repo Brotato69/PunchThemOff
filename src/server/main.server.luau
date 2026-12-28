@@ -36,9 +36,11 @@ local PlayerData = require(script.Parent.Data.PlayerData)
 local SettingsService = require(script.Parent.Data.SettingsService)
 local TestFighters = require(script.Parent.Dummies.TestFighters)
 local TrainingDummy = require(script.Parent.Dummies.TrainingDummy)
+local FirstPunch = require(script.Parent.Lobby.FirstPunch)
+local FirstPunchRules = require(ReplicatedStorage.Shared.Game.FirstPunchRules)
 local LaunchChecks = require(script.Parent.LaunchChecks)
 local Lobby = require(script.Parent.Lobby.Lobby)
-local PunchPark = require(script.Parent.Lobby.PunchPark)
+local PunchPark = require(script.Parent.Lobby.ParkGames.Controller)
 local Spawner = require(script.Parent.Lobby.Spawner)
 local WinsBoard = require(script.Parent.Lobby.WinsBoard)
 local AfkService = require(script.Parent.Match.AfkService)
@@ -91,13 +93,6 @@ local arena = Arena.build()
 local tileFall = TileFall.new(arena)
 local lobby = Lobby.build()
 -- The lobby mini-game. Its best scores are saved and it pays a few coins, but it never counts toward match stats.
-local park = PunchPark.start({
-	record = data.recordParkRound,
-	onPaid = function(player: Player, coins: number, balance: number)
-		analytics.parkPaid(player, coins, balance)
-	end,
-	bestOf = data.parkBest,
-})
 local store = MatchStore.new()
 local control = CharacterControl.default()
 local afk = AfkService.start()
@@ -125,6 +120,30 @@ end, testFighters)
 -- The hop back from a glove clash: the server moves the players in it for a moment.
 local hops = ClashHops.start({ control = control })
 
+-- PUNCH_PARK_V1_INTEGRATION
+local park = PunchPark.start({
+	record = data.recordParkMode,
+	bestOf = data.parkModeBest,
+	onPaid = function(player: Player, coins: number, balance: number)
+		analytics.parkPaid(player, coins, balance)
+	end,
+	canStart = function(player: Player): boolean
+		return match ~= nil and not match.isAlive(player.UserId) and data.parkModeBest(player, "PopUpPunch") ~= nil
+	end,
+	api = {
+		punchFrom = function(id, model, origin, direction)
+			return if punches ~= nil then punches.punchFrom(id, model, origin, direction) else nil
+		end,
+		cancelLauncher = function(id)
+			if punches ~= nil then
+				punches.forgetLauncher(id)
+			end
+		end,
+		bump = function(body, point)
+			hops.hop(body, point)
+		end,
+	},
+})
 local knockdowns = Knockdowns.new(store, control, function(body: Model)
 	-- Knocked down while throwing a punch: the punch stops.
 	local id = fighters.userIdOfCharacter(body)
@@ -166,6 +185,20 @@ end
 
 -- Who may hit whom: anyone may punch the training dummy. Fighters can only be hit by other fighters, during the fight.
 -- Players in the lobby cannot be hit at all.
+-- GLOVE_BAY_V1_INTEGRATION
+local firstPunch = FirstPunch.start({
+	lobby = lobby.model,
+	waterTop = arena.waterTop,
+	canPractice = function(player: Player): boolean
+		return match ~= nil and not match.isAlive(player.UserId)
+	end,
+	onFirstHit = function(player: Player)
+		if data.waitUntilLoaded(player) and data.finishTutorial(player, FirstPunchRules.REWARD) then
+			analytics.tutorialDone(player)
+		end
+	end,
+})
+
 local function mayHit(attackerId: number, victim: Model): boolean
 	if TrainingDummy.is(victim) then
 		return true
@@ -187,12 +220,32 @@ punches = PunchService.start({
 	canPunch = canPunch,
 	canBeHit = knockdowns.canBeHit,
 	mayHit = function(attackerId: number, victim: Model): boolean
+		if park.isLauncher(attackerId) then
+			return park.launcherMayHit(attackerId, victim)
+		end
+		if firstPunch and firstPunch.owns(victim) then
+			return firstPunch.canHit(attackerId, victim)
+		end
 		return if park.owns(victim) then park.canHit(attackerId, victim) else mayHit(attackerId, victim)
 	end,
-	targets = park.bodies,
-	onHit = function(attackerId: number, victim: Model, _position: Vector3, direction: Vector3): number?
+	targets = function(): { Punches.Body }
+		local targets = park.bodies()
+		if firstPunch then
+			for _, target in firstPunch.bodies() do
+				table.insert(targets, target)
+			end
+		end
+		return targets
+	end,
+	onHit = function(attackerId: number, victim: Model, position: Vector3, direction: Vector3): number?
+		if park.isLauncher(attackerId) then
+			return if park.launcherHit(attackerId, victim, position, direction) then 0 else nil
+		end
 		if park.owns(victim) then
-			return if park.hit(attackerId, victim) then 0 else nil
+			return if park.hit(attackerId, victim, direction) then 0 else nil
+		end
+		if firstPunch and firstPunch.owns(victim) then
+			return if firstPunch.hit(attackerId, victim) then 0 else nil
 		end
 		local damage = if mayHit(attackerId, victim) then knockdowns.hit(victim, direction) else nil
 		if damage == nil then
@@ -229,11 +282,16 @@ punches = PunchService.start({
 		idle.punched(player.UserId)
 		analytics.thrown(player.UserId)
 	end,
-	mayClash = mayClash,
+	mayClash = function(a, b)
+		return park.mayClash(a, b) or (not park.isLauncher(a) and not park.isLauncher(b) and mayClash(a, b))
+	end,
 	-- A glove clash: nobody is hurt, and everyone in it hops back from where the gloves met. If one of them falls in the
 	-- water soon after, the one whose glove met theirs gets the knock-off (unless someone hits them after). A clash
 	-- itself earns nothing.
 	onClash = function(clash: Punches.Clash)
+		if park.clash(clash) then
+			return
+		end
 		local now = os.clock()
 		local names: { string } = {}
 		for _, id in clash.attackers do
@@ -392,9 +450,11 @@ ProgressService.start({
 	onBoxOpened = analytics.boxOpened,
 })
 
-TrainingDummy.start(arena.waterTop, function()
-	knockdowns.resetDamage(TrainingDummy.bodyId)
-end)
+if not firstPunch then
+	TrainingDummy.start(arena.waterTop, function()
+		knockdowns.resetDamage(TrainingDummy.bodyId)
+	end)
+end
 
 -- Studio only: a test can hit any body as if it was punched, and make a test fighter throw a punch (see DevHooks).
 DevHooks.add("Hit", function(body: Model, direction: Vector3): boolean
@@ -432,6 +492,18 @@ spawner = Spawner.start({
 	keepsWatching = backToLobby.keepsWatching,
 	respawnSeconds = Config.lobby.respawnSeconds,
 	retrySeconds = Config.lobby.respawnRetrySeconds,
+	spawnPad = lobby.spawnPad,
+	placeOnArrival = function(player: Player, character: Model)
+		if lobby.model.Name ~= "GloveBay" or match.isAlive(player.UserId) then
+			return
+		end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if humanoid and root and root:IsA("BasePart") and player.Character == character then
+			character:PivotTo(lobby.spawnFrame(AvatarGeometry.hipHeight(humanoid), root.Size.Y))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end,
 	onCharacter = function(player: Player, character: Model)
 		elimination.watch(player.UserId, character)
 	end,

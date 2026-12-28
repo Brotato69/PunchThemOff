@@ -11,10 +11,12 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 local Settings = require(script.Parent.Parent.Settings)
 local Style = require(script.Parent.Style)
+local MenuWindow = require(script.Parent.MenuWindow)
+local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 
-local ROW_HEIGHT = 52
+local ROW_HEIGHT = 62
 local SWITCH_WIDTH = 96
 
 local function row(
@@ -24,32 +26,51 @@ local function row(
 	setting: PlayerProfile.Setting,
 	settings: Settings.Settings
 ): Instance
-	return create("Frame")({
+	return MenuWindow.card({
 		Name = setting,
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
-		BackgroundTransparency = 1,
-		Style.text({
+		ShopStyle.text({
 			Name = "Label",
-			Position = UDim2.fromOffset(0, 8),
-			Size = UDim2.new(1, -SWITCH_WIDTH - 12, 0, ROW_HEIGHT - 16),
+			Position = UDim2.fromOffset(16, 18),
+			Size = UDim2.new(1, -SWITCH_WIDTH - 46, 0, 26),
 			Text = label,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}),
-		Style.button({
+		ShopStyle.button({
 			Name = "Switch",
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.fromScale(1, 0.5),
-			Size = UDim2.fromOffset(SWITCH_WIDTH, ROW_HEIGHT - 12),
-			BackgroundColor3 = function(): Color3
-				return if on() then Style.GREEN else Style.GREY
-			end,
-			Text = function(): string
-				return if on() then "ON" else "OFF"
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(SWITCH_WIDTH, 40),
+			Radius = 20,
+			Color = function(): Color3
+				return if on() then ShopStyle.GREEN else ShopStyle.SOFT
 			end,
 			Activated = function()
 				settings.set(setting, not on())
 			end,
+			create("Frame")({
+				Name = "Thumb",
+				Size = UDim2.fromOffset(26, 26),
+				BorderSizePixel = 0,
+				BackgroundColor3 = Style.WHITE,
+				Position = function(): UDim2
+					return if on() then UDim2.new(1, -31, 0, 5) else UDim2.fromOffset(5, 5)
+				end,
+				ShopStyle.corner(14),
+				ShopStyle.shadow(3),
+			}),
+			ShopStyle.text({
+				Name = "State",
+				Position = function(): UDim2
+					return UDim2.fromOffset(if on() then 6 else 32, 8)
+				end,
+				Size = UDim2.fromOffset(58, 20),
+				TextColor3 = Style.WHITE,
+				Text = function(): string
+					return if on() then "ON" else "OFF"
+				end,
+			}),
 		}),
 	})
 end
@@ -77,9 +98,11 @@ local function SettingsWindow(
 
 	local button = Style.button({
 		Name = "SettingsButton",
+		Icon = "Settings",
+		Selected = open,
 		Position = position,
-		Size = UDim2.fromOffset(104, 46),
-		BackgroundColor3 = Style.BLUE,
+		Size = UDim2.fromOffset(Style.MENU_SIZE.X, Style.MENU_SIZE.Y),
+		BackgroundColor3 = Color3.fromRGB(47, 159, 255),
 		Text = "Settings",
 		Visible = function(): boolean
 			return ready() and leftShows()
@@ -89,46 +112,26 @@ local function SettingsWindow(
 		end,
 	})
 
-	local window = Style.panel({
+	local window = MenuWindow.frame("Settings", function()
+		menu("")
+	end, {
 		Name = "SettingsWindow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(380, 300),
+		Size = UDim2.fromOffset(426, 302),
 		ZIndex = 5,
-		Radius = 18,
-		EdgeThickness = 4,
-		Visible = function(): boolean
+		Visible = function()
 			return open() and ready()
 		end,
-		Style.text({
-			Name = "Title",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 12),
-			Size = UDim2.new(1, -32, 0, 44),
-			Comic = true,
-			StrokeThickness = 3,
-			Text = "Settings",
-		}),
 		create("Frame")({
 			Name = "Switches",
-			Position = UDim2.fromOffset(24, 66),
-			Size = UDim2.new(1, -48, 0, ROW_HEIGHT * 3),
+			Position = UDim2.fromOffset(18, 76),
+			Size = UDim2.new(1, -36, 0, 210),
 			BackgroundTransparency = 1,
-			create("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder }),
+			create("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 11) }),
 			row(1, "Screen shake", screenShake, "ScreenShake", settings),
 			row(2, "Music", music, "Music", settings),
 			row(3, "Sound effects", soundEffects, "SoundEffects", settings),
-		}),
-		Style.button({
-			Name = "Close",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -14),
-			Size = UDim2.fromOffset(150, 42),
-			BackgroundColor3 = Style.RED,
-			Text = "Close",
-			Activated = function()
-				menu("")
-			end,
 		}),
 	})
 

@@ -7,8 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local ItemScenes = require(script.Parent.Shop.ItemScenes)
 local ItemArt = require(script.Parent.ItemArt)
 local Style = require(script.Parent.Style)
+local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 
@@ -69,6 +71,13 @@ function ItemCard.padlock(): Instance
 	})
 end
 
+function ItemCard.picture(item: Catalogue.Item?, size: number): GuiObject
+	if item and item.category ~= "Title" then
+		return ItemScenes.still(item)
+	end
+	return ItemArt.draw(item, size)
+end
+
 function ItemCard.new(props: Props): Instance
 	local item = props.item
 	local rarity = if item ~= nil then Catalogue.rarityColor(item.rarity) else Style.GREY
@@ -79,7 +88,7 @@ function ItemCard.new(props: Props): Instance
 		Name = if item ~= nil then item.id else "None",
 		LayoutOrder = props.layoutOrder,
 		Size = UDim2.fromOffset(ItemCard.SIZE.X, ItemCard.SIZE.Y),
-		BackgroundColor3 = rarity:Lerp(Style.PANEL, 0.72),
+		BackgroundColor3 = ShopStyle.CARD,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		Selectable = onPress ~= nil,
@@ -93,28 +102,23 @@ function ItemCard.new(props: Props): Instance
 		create("UIStroke")({
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Color = function(): Color3
-				return if chosen() then Style.GOLD else Style.OUTLINE
+				return if chosen() then ShopStyle.CORAL else ShopStyle.EDGE
 			end,
 			Thickness = function(): number
-				return if chosen() then 4 else 3
+				return if chosen() then 3 else 1.5
 			end,
 		}),
-		Style.shade(),
-		Style.text({
-			Name = "Rarity",
-			Position = UDim2.fromOffset(8, 5),
-			Size = UDim2.new(1, -16, 0, 16),
-			StrokeThickness = 1.5,
-			TextColor3 = rarity,
-			Text = if item ~= nil then string.upper(item.rarity) else "",
-		}),
+		ShopStyle.shadow(5),
+		ShopStyle.rarity(if item then item.rarity else "Common", function()
+			return 16
+		end, { Visible = item ~= nil, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5) }),
 		create("Frame")({
 			Name = "Glow",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, PICTURE_TOP),
 			Size = UDim2.fromOffset(PICTURE, PICTURE),
 			BackgroundColor3 = rarity,
-			BackgroundTransparency = 0.6,
+			BackgroundTransparency = 0.78,
 			BorderSizePixel = 0,
 			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 		}),
@@ -124,7 +128,7 @@ function ItemCard.new(props: Props): Instance
 			Position = UDim2.new(0.5, 0, 0, PICTURE_TOP + 6),
 			Size = UDim2.fromOffset(PICTURE - 12, PICTURE - 12),
 			BackgroundTransparency = 1,
-			ItemArt.draw(item, PICTURE - 12),
+			ItemCard.picture(item, PICTURE - 12),
 		}),
 		-- Not owned: the picture is dimmed and a padlock shows.
 		create("Frame")({
@@ -133,17 +137,16 @@ function ItemCard.new(props: Props): Instance
 			Position = UDim2.new(0.5, 0, 0, PICTURE_TOP),
 			Size = UDim2.fromOffset(PICTURE, PICTURE),
 			BackgroundColor3 = Style.OUTLINE,
-			BackgroundTransparency = 0.45,
+			BackgroundTransparency = 0.78,
 			BorderSizePixel = 0,
 			Visible = locked,
 			create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 			ItemCard.padlock(),
 		}),
-		Style.text({
+		ShopStyle.text({
 			Name = "ItemName",
 			Position = UDim2.fromOffset(6, PICTURE_TOP + PICTURE + 4),
 			Size = UDim2.new(1, -12, 0, 22),
-			StrokeThickness = 1.5,
 			Text = if item ~= nil then item.name else "None",
 		}),
 		create("Frame")({

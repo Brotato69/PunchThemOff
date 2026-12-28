@@ -12,7 +12,7 @@ local function rgb(red: number, green: number, blue: number): Color3
 end
 
 local GOLD, DEEP = rgb(255, 200, 48), rgb(238, 160, 22)
-local SILVER, WOOD, DARK = rgb(176, 184, 198), rgb(150, 62, 40), rgb(70, 30, 24)
+local SILVER, WOOD, DARK = rgb(64, 59, 70), rgb(150, 62, 40), rgb(70, 30, 24)
 local SACK, SACK_RIM, ROPE = rgb(158, 100, 58), rgb(120, 72, 40), rgb(240, 214, 160)
 local BOLT = rgb(255, 226, 70)
 local SAND, TRUNK = rgb(255, 214, 140), rgb(168, 116, 66)
@@ -35,7 +35,19 @@ end
 
 -- A coin standing on its edge, leaning back by `lean` degrees.
 local function standing(parent: Instance, at: Vector3, wide: number, yaw: number, lean: number)
-	coin(parent, CFrame.new(at) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(90 - lean), 0, 0), wide)
+	local face = CFrame.new(at) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(90 - lean), 0, 0)
+	coin(parent, face, wide)
+	if wide < 2 then
+		Studio.piece(parent, "Ball", Vector3.one * 0.32 * wide, face * CFrame.new(0, 0.12 * wide, -0.06 * wide), GOLD)
+		Studio.piece(parent, "Ball", Vector3.one * 0.16 * wide, face * CFrame.new(0.14 * wide, 0.15 * wide, 0), GOLD)
+		Studio.piece(
+			parent,
+			"Block",
+			Vector3.new(0.23, 0.1, 0.11) * wide,
+			face * CFrame.new(0, 0.14 * wide, 0.14 * wide),
+			GOLD
+		)
+	end
 end
 
 local function pile(view: Instance)
@@ -162,6 +174,15 @@ function OfferModels.boost(): Instance
 	local picture = Studio.new(22)
 	local view = picture.view
 	standing(view, Vector3.new(-0.15, 1, 0), 2, 12, 6)
+	for i = 1, 8 do
+		Studio.piece(
+			view,
+			"Block",
+			Vector3.new(0.095, 0.38, 0.13),
+			CFrame.new(-0.15, 1, -0.25) * CFrame.Angles(0, 0, i * math.pi / 4) * CFrame.new(0, 1.22, 0),
+			rgb(35, 226, 201)
+		)
+	end
 	local bolt = CFrame.new(0.75, 1.05, 0.55) * CFrame.Angles(0, 0, math.rad(-12))
 	local half = Vector3.new(0.24, 1.15, 0.72)
 	local sideways = CFrame.Angles(0, math.rad(90), 0)

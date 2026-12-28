@@ -156,6 +156,9 @@ function DamageLabels.start(store: MatchStore.MatchStore)
 	RunService.Heartbeat:Connect(function()
 		local here: { [Model]: boolean } = {}
 		for _, body in Bodies.all() do
+			if body == Players.LocalPlayer.Character and Players.LocalPlayer:GetAttribute("ParkGame") ~= nil then
+				continue
+			end
 			local head = body:FindFirstChild("Head")
 			if head ~= nil and head:IsA("BasePart") then
 				here[body] = true

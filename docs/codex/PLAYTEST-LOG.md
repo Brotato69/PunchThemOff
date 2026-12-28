@@ -267,3 +267,29 @@ In Roblox Studio on PC, with one real player, two test fighters (bodies run by t
 | — | The new shop on a real phone, with a real controller, over a slow line, and with real Robux prices | — | — | — | NOT RUN: see docs/testing-checklist.md |
 | 25 Dec | Static checks and unit tests with the new shop | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 660 of 660 in 67 suites. No errors or warnings of the game in the log of any of these playtests | PASS |
 | 25 Dec | The line in the testing checklist that gives coins in Studio | A short Studio playtest with the version on GitHub, the line run on the server | 5,000 coins more | 5,000 coins on the HUD and in the shop; no errors | PASS |
+
+## 25 Dec 2026 — Glove Bay
+- PASS. Studio model contract (126 entries) and edit-place script comparison. Project checks passed. Staged Jest suite passed 668 tests in 69 suites.
+- PASS. Studio solo with the test profile. F from spawn, dummy reset, two launches with one 25-coin award. Respawn at pier. Match countdown and arena entry with two Studio test fighters.
+- PASS. Splash Shot 250 points and 5 coins, Pop-Up Punch 45, Glove Survival 28 and 2 coins. Checked the first two scores on their boards. Used Studio positioning and normal punch input.
+- PASS. Simulated iPhone 17 Pro landscape layout, clubhouse prompts via E for Shop, Locker, Pass and Quests. Fixed the invisible prompt and Locker reactive scope error found in testing. Desktop test purchase of Golden Knuckle for 4000 with 5025 test coins left 1025 and equipped it. Checked the splash slot preview.
+- NOT RUN. Real multiplayer clients, touch hardware, controller navigation, high latency, live purchases, cross-session persistence and sustained performance. Studio API access disabled. Launch audit still reports first season date, 9 zero IDs and server size 60.
+
+## 25 Dec 2026 — Two-pier remodel
+- PASS. Project checks, builds and 670 tests in 69 suites. Ten scripts compared with Studio. Verified walkable connections by raycasts every half stud across both bridges.
+- PASS. Solo Studio, with scripted positioning and normal punch input. Pop-Up Punch paid one coin for 80 points including the 50-point gold hit. Survival ended at 6 points when idle. A scripted dodge run cleared three waves with 50 points and five coins. Checked the revised HUD in both games.
+- NOT RUN. Real multiplayer, phone controls in the new games, cross-session persistence and network testing. Heart recovery covered by rules tests, not a live player clash.
+
+## 25 Dec 2026 - Boxing glove shape
+- PASS. Project checks, builds and 670 tests in 69 suites. The edited GloveRig source matched Studio.
+- PASS. Studio rig checks covered 12 skins, three springs, five camera angles and nine punch positions. Checked scale, offsets, full extension and restoration after zooming out. Rendered all shop cards and checked poses for moving previews. Captured Classic Red from three sides and in first person in a temporary client preview.
+- The active playtest remained open. No new multiplayer or mobile session was run.
+
+## 27 Dec 2026 - Punch Park on the main island
+- PASS. Checked 975 walkable ground samples from the pier and central plaza in Edit. Both station controllers started and finished with cloned geometry. Four simulated target hits scored 80. Verified all six launchers point inward and a simulated warning led to a punch toward a test character.
+- PASS. Inspected client previews from the dock, paths and above the island. Both model exports matched the local project. Checks and builds passed, 670 tests passed in 69 suites.
+- NOT RUN. Full new play session, multiplayer and mobile device checks. Kept the owner's existing playtest running.
+
+## 27 Dec 2026 - Lobby button styling
+- PASS. Checked the five menu windows, AFK toggle and lobby controls in Studio. In iPhone simulation opened and closed the Locker and Shop and hit the tutorial dummy for 25 session coins. Repeated iPhone 7 and 13 changes kept the punch control aligned with a 12 pixel gap next to Jump. Restored default simulator and Edit mode.
+- PASS. Six local modules matched Studio. Builds, static checks and 670 tests in 69 suites passed. No physical phone or gamepad test. Studio profile saving was unavailable.

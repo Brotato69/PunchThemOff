@@ -10,10 +10,13 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local LobbyLayout = require(ReplicatedStorage.Shared.Game.LobbyLayout)
 
+local GloveBayLayout = require(script.Parent.GloveBayLayout)
+
 local Lobby = {}
 
 export type Lobby = {
 	model: Model,
+	spawnPad: SpawnLocation?,
 	-- Where a character's body (HumanoidRootPart) goes to stand on the pad facing the training dummy, given the
 	-- character's hip height and the height of its body part.
 	spawnFrame: (hipHeight: number, rootHeight: number) -> CFrame,
@@ -57,6 +60,12 @@ end
 -- Builds the lobby from `settings` (Config.lobby unless given) into `parent` (the world unless given). `preview` makes
 -- a copy to look at while editing in Studio: the pad is then a plain part, not a real spawn.
 function Lobby.build(settings: Config.LobbySettings?, parent: Instance?, preview: boolean?): Lobby
+	if settings == nil and parent == nil and preview ~= true then
+		local authored = GloveBayLayout.find()
+		if authored then
+			return authored
+		end
+	end
 	local options = settings or Config.lobby
 	local width, depth = options.size.X, options.size.Y
 
@@ -121,6 +130,7 @@ function Lobby.build(settings: Config.LobbySettings?, parent: Instance?, preview
 
 	return {
 		model = model,
+		spawnPad = if pad:IsA("SpawnLocation") then pad else nil,
 		spawnFrame = function(hipHeight: number, rootHeight: number): CFrame
 			return LobbyLayout.spawnFrame(options) + Vector3.new(0, MARK_HEIGHT + hipHeight + rootHeight / 2 + 0.1, 0)
 		end,

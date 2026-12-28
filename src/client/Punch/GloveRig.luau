@@ -12,16 +12,11 @@ local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 
--- The glove, in studs from its middle; the punch goes along -Z, and the thumb is on the right (+X), a little up. The
--- fist is a ball; behind it the palm narrows to the cuff, with a thicker rim at the wrist.
-local FIST = 2
-local PALM_SIZE, PALM_AT = Vector3.new(1.66, 1.66, 1.7), CFrame.new(0, -0.05, 0.6)
-local THUMB_SIZE = Vector3.new(0.78, 0.8, 1.5)
-local THUMB_AT = CFrame.new(0.78, 0.42, 0.12) * CFrame.Angles(math.rad(8), math.rad(14), 0)
--- (A cylinder's length runs along its X axis: this turns it to run along the punch.)
+-- The dorsal padding faces +Y, the palm faces -Y and the punch travels along -Z.
+-- Keep the nose one stud ahead of the rig origin, even as the padding tapers into the wrist.
+local BACK_SIZE = Vector3.new(1.94, 1.675, 2.14)
+local BACK = CFrame.new(0, 0.118, 0.025) * CFrame.Angles(math.rad(6), 0, 0)
 local ALONG = CFrame.Angles(0, math.rad(90), 0)
-local CUFF_SIZE, CUFF_AT = Vector3.new(0.6, 1.5, 1.5), CFrame.new(0, 0, 1.12) * ALONG
-local RIM_SIZE, RIM_AT = Vector3.new(0.2, 1.68, 1.68), CFrame.new(0, 0, 1.36) * ALONG
 -- A zigzag spring: how many straight pieces it is made of, and how far it zigzags to each side, in studs.
 local ZIGZAG_PIECES = 10
 local ZIGZAG = 0.6
@@ -49,20 +44,20 @@ local GloveRig = {
 -- A glove without its spring.
 export type Glove = {
 	-- Puts its middle at `facing`, punching the way that looks.
-	place: (facing: CFrame) -> (),
+	place: (facing: CFrame, scale: number?) -> (),
 	setVisible: (visible: boolean) -> (),
 }
 
 -- A spring without its glove.
 export type Spring = {
 	-- Lets it run `length` studs from `from`, the way that looks.
-	place: (from: CFrame, length: number) -> (),
+	place: (from: CFrame, length: number, scale: number?) -> (),
 	setVisible: (visible: boolean) -> (),
 }
 
 export type GloveRig = {
 	-- Puts the glove `extension` studs out (0: held) for a body whose middle is at `root`.
-	pose: (root: CFrame, extension: number) -> (),
+	pose: (root: CFrame, extension: number, firstPerson: Camera?) -> (),
 	setVisible: (visible: boolean) -> (),
 	destroy: () -> (),
 }
@@ -130,32 +125,169 @@ local function addSparkles(fist: BasePart, color: Color3): ParticleEmitter
 	return sparkles
 end
 
--- Builds a glove in this skin into `parent`. (The cuff is plain cloth, whatever the glove is made of.)
+local function scaled(offset: CFrame, factor: number): CFrame
+	if factor == 1 then
+		return offset
+	end
+	return offset.Rotation + offset.Position * factor
+end
+
+-- The same panels are used for gameplay and the shop. Only the outer shell takes the skin's finish.
 function GloveRig.glove(parent: Instance, look: Catalogue.GloveLook): Glove
 	local material = look.material
-	local fist = makePart("Fist", Enum.PartType.Ball, Vector3.one * FIST, look.glove, material)
-	local palm = makeOval("Palm", PALM_SIZE, look.glove, material)
-	local thumb = makeOval("Thumb", THUMB_SIZE, look.thumb or look.glove, material)
-	local cuff = makePart("Cuff", Enum.PartType.Cylinder, CUFF_SIZE, look.cuff, Enum.Material.SmoothPlastic)
-	local rim = makePart("Rim", Enum.PartType.Cylinder, RIM_SIZE, look.cuff, Enum.Material.SmoothPlastic)
-	local parts: { BasePart } = { fist, palm, thumb, cuff, rim }
-	for _, part in parts do
+	local v, cf, rotate = Vector3.new, CFrame.new, CFrame.Angles
+	local ink = Color3.fromRGB(20, 23, 37)
+	local white = Color3.fromRGB(250, 248, 241)
+	local lining = look.glove:Lerp(ink, 0.48)
+	local parts: { BasePart } = {}
+	local offsets: { CFrame } = {}
+	local function attach(part: Part, at: CFrame): Part
+		table.insert(offsets, at)
+		table.insert(parts, part)
+		return part
+	end
+	local function pad(name: string, at: CFrame, size: Vector3, color: Color3, finish: Enum.Material?): Part
+		return attach(makeOval(name, size, color, finish or material), at)
+	end
+	local function band(name: string, z: number, width: number, diameter: number, color: Color3)
+		attach(
+			makePart(name, Enum.PartType.Cylinder, v(width, diameter, diameter), color, Enum.Material.SmoothPlastic),
+			cf(0, 0, z) * ALONG
+		)
+	end
+	local function patch(name: string, at: CFrame, size: Vector3, color: Color3)
+		attach(makePart(name, Enum.PartType.Block, size, color, Enum.Material.SmoothPlastic), at)
+	end
+
+	local fist = pad("Fist", BACK, BACK_SIZE, look.glove)
+	local fingers = pad("FingerRoll", cf(-0.04, -0.352, -0.29), v(1.68, 1.11, 1.16), look.glove)
+	local palm = pad("Palm", cf(-0.04, -0.1, 0.43), v(1.51, 1.22, 1.35), look.glove)
+	-- A recessed grip under the curled fingers, with the thumb sewn to its outer edge.
+	pad("Grip", cf(-0.09, -0.58, 0.08), v(1.36, 0.455, 0.47), lining, Enum.Material.SmoothPlastic)
+	pad("PalmPanel", cf(-0.055, -0.56, 0.456), v(1.18, 0.46, 0.8), look.cuff, Enum.Material.SmoothPlastic)
+	local thumbAt = cf(0.78, -0.37, 0.19) * rotate(math.rad(-22), math.rad(-17), 0)
+	pad("ThumbSeam", thumbAt * cf(-0.09, 0.077, 0), v(0.65, 0.73, 1.37), lining, Enum.Material.SmoothPlastic)
+	local thumb = pad("Thumb", thumbAt, v(0.72, 0.78, 1.49), look.thumb or look.glove)
+	for i = -1, 1 do
+		pad(
+			"Vent",
+			cf(-0.12 + 0.155 * i, -0.779 + 0.01 * i * i, 0.4),
+			v(0.071, 0.044, 0.071),
+			ink,
+			Enum.Material.SmoothPlastic
+		)
+	end
+
+	-- Bound wrist wrap with an inset opening for the spring.
+	band("Cuff", 1.14, 0.68, 1.48, look.cuff)
+	band("Binding", 0.815, 0.085, 1.54, ink)
+	band("Rim", 1.455, 0.095, 1.54, ink)
+	band("Lining", 1.508, 0.022, 1.35, lining)
+	band("Opening", 1.52, 0.018, 1.13, ink)
+	patch("Strap", cf(0, 0.691, 1.135), v(0.758, 0.156, 0.452), look.cuff)
+	patch("Label", cf(0, 0.77, 1.135), v(0.656, 0.036, 0.36), ink)
+	for i = -1, 1 do
+		patch(
+			"Stripe",
+			cf(0.139 * i, 0.793, 1.135) * rotate(0, -0.48, 0),
+			v(0.093, 0.02, 0.253),
+			if i == -1 then Color3.fromRGB(255, 181, 31) else white
+		)
+	end
+	for _, side in { -1, 1 } do
+		patch(
+			"Lace",
+			cf(0, -0.738, 1.135) * rotate(0, side * 0.68, 0),
+			v(0.49, 0.065, 0.058),
+			if look.cuff.R + look.cuff.G + look.cuff.B > 1.5 then ink else white
+		)
+	end
+
+	local function piece(at: CFrame, size: Vector3, color: Color3, round: boolean?)
+		if round then
+			pad("Embroidery", at, size, color)
+		else
+			attach(makePart("Stitch", Enum.PartType.Block, size, color, material), at)
+		end
+	end
+	local function spot(x: number, z: number): CFrame
+		local n = v(x, math.sqrt(1 - x * x - z * z), z)
+		local pos = n * BACK_SIZE * 0.5
+		return BACK * CFrame.lookAt(pos, pos + n / BACK_SIZE, Vector3.new(0, 0, -1))
+	end
+	if look.motif == "Citrus" then
+		piece(cf(-0.12, 0.936, 0), v(0.92, 0.105, 0.92), Color3.fromRGB(86, 166, 19), true)
+		piece(cf(-0.12, 0.956, 0), v(0.8, 0.115, 0.8), Color3.fromRGB(193, 245, 52), true)
+		for i = 1, 3 do
+			piece(
+				cf(-0.12, 1.014, 0) * CFrame.Angles(0, i * math.pi / 3, 0),
+				v(0.04, 0.023, 0.8),
+				Color3.fromRGB(106, 180, 24)
+			)
+		end
+	elseif look.motif == "Star" then
+		-- Two triangular halves per point make a crisp stamped star on the knuckle.
+		local gold = Color3.fromRGB(255, 230, 106)
+		local center = cf(-0.08, 0.975, 0)
+		local medallion = makePart("StarCenter", Enum.PartType.Cylinder, v(0.101, 0.349, 0.349), gold, material)
+		attach(medallion, center * CFrame.Angles(0, 0, math.pi / 2))
+		for i = 1, 5 do
+			local axis = center * CFrame.Angles(0, i * 2 * math.pi / 5, 0)
+			for _, side in { -1, 1 } do
+				local ray = makePart("StarTip", Enum.PartType.Wedge, v(0.1, 0.111, 0.31), gold, material)
+				attach(ray, axis * cf(side * 0.0555, 0, -0.294) * CFrame.Angles(0, 0, side * math.pi / 2))
+			end
+		end
+	elseif look.motif == "Nebula" then
+		for i = 1, 15 do
+			local x = 0.78 * math.sin(2.4 * i)
+			local z = 0.55 * math.cos(1.7 * i)
+			local size = if i % 3 == 0 then 0.135 else 0.077
+			piece(
+				spot(x, z),
+				v(size, size, size * 0.6),
+				if i % 3 == 0
+					then Color3.fromRGB(95, 236, 255)
+					elseif i % 2 == 0 then Color3.fromRGB(255, 131, 246)
+					else Color3.new(1, 1, 1),
+				true
+			)
+		end
+	elseif look.motif == "Seam" then
+		for i = -3, 3 do
+			local angle = i * 0.19
+			piece(spot(-0.54, 0.8 * math.sin(angle)), v(0.035, 0.115, 0.032), Color3.fromRGB(94, 172, 255), true)
+		end
+	end
+	local sizes: { Vector3 } = {}
+	local places: { CFrame } = table.create(#parts)
+	for i, part in parts do
+		sizes[i] = part.Size
 		part.Parent = parent
 	end
+	local currentScale = 1
 	local sparkles = if look.sparkles ~= nil then addSparkles(fist, look.sparkles) else nil
 	local setVisible = visibility(parts)
 
 	return {
-		place = function(facing: CFrame)
-			fist.CFrame = facing
-			palm.CFrame = facing * PALM_AT
-			thumb.CFrame = facing * THUMB_AT
-			cuff.CFrame = facing * CUFF_AT
-			rim.CFrame = facing * RIM_AT
+		place = function(facing: CFrame, scale: number?)
+			local factor = scale or 1
+			if factor ~= currentScale then
+				for i, part in parts do
+					part.Size = sizes[i] * factor
+					part.CastShadow = factor == 1
+				end
+				currentScale = factor
+			end
+			for i, offset in offsets do
+				places[i] = facing * scaled(offset, factor)
+			end
+			Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 			if look.rainbow then
 				local color = Color3.fromHSV((os.clock() / RAINBOW_SECONDS) % 1, 0.7, 1)
 				fist.Color = color
 				palm.Color = color
+				fingers.Color = color
 				thumb.Color = look.thumb or color
 			end
 		end,
@@ -175,11 +307,11 @@ function GloveRig.spring(parent: Instance, look: Catalogue.SpringLook, fine: boo
 	local coil = look.shape == "Coil"
 	local detail = if coil and fine then FINE else 1
 	local count = (if coil then COIL_PIECES else ZIGZAG_PIECES) * detail
-	local thickness = look.thickness
+	local baseThickness = look.thickness
 	local pieces: { BasePart } = {}
 	for index = 1, count do
 		local color = look.colors[(index - 1) // detail % #look.colors + 1]
-		local piece = makePart(`Coil{index}`, Enum.PartType.Cylinder, Vector3.one * thickness, color, look.material)
+		local piece = makePart(`Coil{index}`, Enum.PartType.Cylinder, Vector3.one * baseThickness, color, look.material)
 		piece.CastShadow = false
 		piece.Parent = parent
 		table.insert(pieces, piece)
@@ -199,16 +331,20 @@ function GloveRig.spring(parent: Instance, look: Catalogue.SpringLook, fine: boo
 
 	local places: { CFrame } = table.create(count)
 	local placed = -1
+	local previousScale = 1
 	return {
-		place = function(from: CFrame, length: number)
+		place = function(from: CFrame, length: number, scale: number?)
+			local factor = scale or 1
+			local thickness = baseThickness * factor
 			-- (The pieces are only made longer or shorter when the spring is: a held glove just moves along with its body.)
-			local resize = length ~= placed
+			local resize = length ~= placed or previousScale ~= factor
+			previousScale = factor
 			placed = length
 			local start, right, up = from.Position, from.RightVector, from.UpVector
 			local step = from.LookVector * (length / count)
 			local previous = start
 			for index, piece in pieces do
-				local bend = bends[index]
+				local bend = bends[index] * factor
 				local at = start + step * index + right * bend.X + up * bend.Y
 				if resize then
 					piece.Size = Vector3.new((at - previous).Magnitude + thickness / 2, thickness, thickness)
@@ -233,9 +369,39 @@ function GloveRig.new(parent: Instance, look: Catalogue.GloveLook, springLook: C
 	model.Parent = parent
 
 	return {
-		pose = function(root: CFrame, extension: number)
+		pose = function(root: CFrame, extension: number, firstPerson: Camera?)
 			local direction = PunchRules.flatDirection(root.LookVector)
 			local center = PunchRules.heldPosition(root.Position, direction, settings) + direction * extension
+			if firstPerson then
+				-- At rest the fist occupies about a fifth of the screen height. Place the wrist below
+				-- the frame, then converge on the same locked world-space endpoint as the normal rig.
+				local camera = firstPerson.CFrame
+				local size = firstPerson.ViewportSize
+				local depth = 1.8
+				local halfHeight = depth * math.tan(math.rad(firstPerson.FieldOfView) * 0.5)
+				local x = halfHeight * math.min(0.64, 0.52 * size.X / math.max(1, size.Y))
+				local rest = camera:PointToWorldSpace(Vector3.new(x, -0.69 * halfHeight, -depth))
+				local wrist = camera:PointToWorldSpace(Vector3.new(x * 1.14, -halfHeight, -depth * 0.5))
+				local progress = math.clamp(extension / settings.reach, 0, 1)
+				local held = center - direction * extension
+				local tip = center + (rest - held) * (1 - progress)
+				local scale = math.clamp(0.21 * halfHeight, 0.1, 0.42)
+				scale += (1 - scale) * progress
+				-- Looking away mid-swing should never bring a locked punch through the lens.
+				if (tip - camera.Position):Dot(camera.LookVector) < scale * 2.35 then
+					glove.setVisible(false)
+					spring.setVisible(false)
+					return
+				end
+				local aim = CFrame.lookAt(wrist, tip, camera.UpVector)
+				glove.place(aim.Rotation + tip, scale)
+				spring.place(
+					aim,
+					math.max(0.05, (tip - wrist).Magnitude - GloveRig.SPRING_END * scale),
+					math.min(scale, 0.39)
+				)
+				return
+			end
 			local facing = CFrame.lookAt(center, center + direction)
 			glove.place(facing)
 			-- The spring runs from just in front of the body into the cuff.

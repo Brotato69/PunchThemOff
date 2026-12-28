@@ -24,6 +24,7 @@ local Clock = require(script.Parent.Clock)
 local ItemArt = require(script.Parent.ItemArt)
 local MenuWindow = require(script.Parent.MenuWindow)
 local Style = require(script.Parent.Style)
+local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 local source = Vide.source
@@ -35,7 +36,7 @@ local LARGEST = Vector2.new(780, 560)
 local STRIP_HEIGHT = 76
 local GAP = 10
 local HEADING_HEIGHT = 30
-local ROW_CONTENT = 44
+local ROW_CONTENT = 48
 -- The box shakes for at least this long when opened, even if the server answers sooner, and this much each way.
 local SHAKE_SECONDS = 0.7
 local SHAKE_DEGREES = 12
@@ -83,11 +84,13 @@ local function QuestsWindow(props: Props): Instance
 		local done = derive(function(): boolean
 			return Quests.isDone(quests(), quest)
 		end)
-		return Style.panel({
+		return MenuWindow.card({
 			Name = quest.id,
 			LayoutOrder = order,
 			Size = UDim2.new(1, 0, 1 / 3, -GAP * 2 / 3),
-			BackgroundColor3 = Style.OUTLINE,
+			BackgroundColor3 = function(): Color3
+				return if done() then ShopStyle.WORN else ShopStyle.CARD
+			end,
 			Radius = 12,
 			EdgeThickness = 2,
 			create("Frame")({
@@ -96,21 +99,21 @@ local function QuestsWindow(props: Props): Instance
 				Position = UDim2.new(0, 10, 0.5, 0),
 				Size = UDim2.new(1, -20, 0, ROW_CONTENT),
 				BackgroundTransparency = 1,
-				Style.text({
+				ShopStyle.text({
 					Name = "Task",
 					Size = UDim2.new(0.56, 0, 0, 20),
 					TextXAlignment = Enum.TextXAlignment.Left,
-					StrokeThickness = 1.5,
+
 					Text = RewardNotes.questText(quest),
 				}),
-				Style.text({
+				ShopStyle.text({
 					Name = "Reward",
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.fromScale(1, 0),
 					Size = UDim2.new(0.44, -6, 0, 18),
 					TextXAlignment = Enum.TextXAlignment.Right,
-					StrokeThickness = 1.5,
-					TextColor3 = Style.GOLD,
+
+					TextColor3 = ShopStyle.WARNING,
 					Text = RewardNotes.amounts(quest.coins, quest.xp),
 				}),
 				create("Frame")({
@@ -118,26 +121,26 @@ local function QuestsWindow(props: Props): Instance
 					AnchorPoint = Vector2.new(0, 1),
 					Position = UDim2.fromScale(0, 1),
 					Size = UDim2.new(1, 0, 0, 18),
-					BackgroundColor3 = Style.PANEL,
+					BackgroundColor3 = ShopStyle.MINT,
 					BorderSizePixel = 0,
 					create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
-					create("UIStroke")({ Color = Style.OUTLINE, Thickness = 2 }),
+					create("UIStroke")({ Color = ShopStyle.LAGOON, Thickness = 1.5 }),
 					create("Frame")({
 						Name = "Fill",
 						Size = function(): UDim2
 							return UDim2.fromScale(Quests.progressOf(quests(), quest) / quest.goal, 1)
 						end,
 						BackgroundColor3 = function(): Color3
-							return if done() then Style.GREEN else Style.BLUE
+							return if done() then ShopStyle.GREEN else ShopStyle.TURQUOISE
 						end,
 						BorderSizePixel = 0,
 						create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 					}),
-					Style.text({
+					ShopStyle.text({
 						Name = "Progress",
 						Position = UDim2.fromOffset(6, 1),
 						Size = UDim2.new(1, -12, 1, -2),
-						StrokeThickness = 1.5,
+
 						Text = function(): string
 							if done() then
 								return "Done!"
@@ -162,22 +165,22 @@ local function QuestsWindow(props: Props): Instance
 			Position = UDim2.fromScale(side, 0),
 			Size = UDim2.new(0.5, -GAP / 2, 1, -STRIP_HEIGHT - GAP),
 			BackgroundTransparency = 1,
-			Style.text({
+			ShopStyle.text({
 				Name = "Heading",
 				Size = UDim2.new(0.5, 0, 0, HEADING_HEIGHT),
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Comic = true,
-				StrokeThickness = 2.5,
+				Headline = true,
+
 				Text = name,
 			}),
-			Style.text({
+			ShopStyle.text({
 				Name = "NewIn",
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, 0, 0, 6),
 				Size = UDim2.new(0.5, 0, 0, 20),
 				TextXAlignment = Enum.TextXAlignment.Right,
-				StrokeThickness = 1.5,
-				TextColor3 = Style.XP,
+
+				TextColor3 = ShopStyle.SOFT,
 				Text = function(): string
 					return ProgressText.newIn(newIn())
 				end,
@@ -440,7 +443,19 @@ local function QuestsWindow(props: Props): Instance
 		area = props.area,
 		largest = LARGEST,
 		onClose = props.onClose,
-		message = message,
+		message = function(): string
+			local notice = message()
+			if notice ~= "" then
+				return notice
+			end
+			local completed = 0
+			for _, quest in Config.quests.daily do
+				if Quests.isDone(quests(), quest) then
+					completed += 1
+				end
+			end
+			return `Daily quests completed  {completed} / {#Config.quests.daily}`
+		end,
 		extras = { revealView },
 		body = {
 			questList("Daily", Config.quests.daily, function(): number
@@ -450,12 +465,13 @@ local function QuestsWindow(props: Props): Instance
 				return Calendar.weekStartsAt(week() + 1) - clock()
 			end, 1),
 			-- The weekly box.
-			Style.panel({
+			MenuWindow.card({
 				Name = "WeeklyBox",
+				EdgeColor = ShopStyle.TURQUOISE,
 				AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.fromScale(0, 1),
 				Size = UDim2.new(1, 0, 0, STRIP_HEIGHT),
-				BackgroundColor3 = Style.OUTLINE,
+				BackgroundColor3 = ShopStyle.NAVY,
 				Radius = 14,
 				create("Frame")({
 					Name = "Picture",

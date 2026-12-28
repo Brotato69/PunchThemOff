@@ -29,10 +29,10 @@ local ProgressActions = require(script.Parent.Parent.Progress.ProgressActions)
 local Prices = require(script.Parent.Parent.Shop.Prices)
 local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
 local Clock = require(script.Parent.Clock)
-local ItemArt = require(script.Parent.ItemArt)
 local ItemCard = require(script.Parent.ItemCard)
 local MenuWindow = require(script.Parent.MenuWindow)
 local Style = require(script.Parent.Style)
+local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 local source = Vide.source
@@ -48,7 +48,7 @@ local NUMBER_HEIGHT = 24
 local GAP = 8
 local SCROLL_BAR = 10
 local SMALLEST_CELL = 64
-local LARGEST_CELL = 118
+local LARGEST_CELL = 148
 -- How big a reward's picture is drawn, about (for the thickness of its lines).
 local PICTURE_PIXELS = 60
 -- How long the row of tiers takes to slide to the player's tier when the window opens, in seconds.
@@ -66,6 +66,28 @@ type Reward = {
 	item: string?,
 	coins: number,
 }
+
+-- Only build 3D previews while the pass is open, including after a season changes.
+local function rewardPicture(id: () -> string?, visible: () -> boolean): Frame
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	Vide.effect(function()
+		if not visible() then
+			return
+		end
+		local key = id()
+		if not key then
+			return
+		end
+		local art = ItemCard.picture(Catalogue.item(key), PICTURE_PIXELS)
+		art.Parent = holder
+		Vide.cleanup(function()
+			art:Destroy()
+		end)
+	end)
+	return holder
+end
 
 local function BattlePassWindow(props: Props): Instance
 	local message, say = MenuWindow.messages()
@@ -153,7 +175,7 @@ local function BattlePassWindow(props: Props): Instance
 				return UDim2.fromOffset(cell(), cell())
 			end,
 			BackgroundColor3 = function(): Color3
-				return rarity():Lerp(Style.PANEL, 0.72)
+				return if track == "Premium" then Color3.fromRGB(255, 235, 174) else ShopStyle.CARD
 			end,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
@@ -168,13 +190,16 @@ local function BattlePassWindow(props: Props): Instance
 			create("UIStroke")({
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 				Color = function(): Color3
-					return if given() then Style.GOLD else Style.OUTLINE
+					return if given()
+						then ShopStyle.GREEN
+						elseif track == "Premium" then ShopStyle.GOLD
+						else ShopStyle.EDGE
 				end,
 				Thickness = function(): number
 					return if given() then 3 else 2
 				end,
 			}),
-			Style.shade(),
+			ShopStyle.shadow(4),
 			create("Frame")({
 				Name = "Glow",
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -197,9 +222,9 @@ local function BattlePassWindow(props: Props): Instance
 				Visible = function(): boolean
 					return not isCoins()
 				end,
-				ItemArt.live(function(): string
-					return reward().item or ""
-				end, PICTURE_PIXELS),
+				rewardPicture(function(): string?
+					return reward().item
+				end, props.visible),
 			}),
 			-- A coin tier: a coin and how many.
 			create("Frame")({
@@ -207,19 +232,19 @@ local function BattlePassWindow(props: Props): Instance
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
 				Visible = isCoins,
-				Style.coin(30, {
+				ShopStyle.coin(30, {
 					Name = "Coin",
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.4),
 				}),
-				Style.text({
+				ShopStyle.text({
 					Name = "Amount",
 					AnchorPoint = Vector2.new(0.5, 0),
 					Position = UDim2.fromScale(0.5, 0.64),
 					Size = UDim2.new(1, -12, 0.24, 0),
-					Comic = true,
-					StrokeThickness = 1.5,
-					TextColor3 = Style.GOLD,
+					Headline = true,
+
+					TextColor3 = ShopStyle.NAVY,
 					Text = function(): string
 						return `+{HudText.number(reward().coins)}`
 					end,
@@ -230,7 +255,7 @@ local function BattlePassWindow(props: Props): Instance
 				Name = "Dim",
 				Size = UDim2.fromScale(1, 1),
 				BackgroundColor3 = Style.OUTLINE,
-				BackgroundTransparency = 0.45,
+				BackgroundTransparency = 0.9,
 				BorderSizePixel = 0,
 				ZIndex = 2,
 				Visible = function(): boolean
@@ -273,18 +298,19 @@ local function BattlePassWindow(props: Props): Instance
 				Padding = UDim.new(0, GAP),
 			}),
 			-- The tier's number: gold once reached, blue for the next one.
-			Style.panel({
+			MenuWindow.card({
 				Name = "Number",
 				LayoutOrder = 1,
 				Size = UDim2.new(1, 0, 0, NUMBER_HEIGHT),
 				Radius = 8,
-				EdgeThickness = 2,
+				EdgeThickness = 1,
+				EdgeColor = ShopStyle.EDGE,
 				BackgroundColor3 = function(): Color3
 					local now = tier()
 					if number <= now then
 						return Style.GOLD
 					end
-					return if number == now + 1 then Style.BLUE else Style.GREY
+					return if number == now + 1 then ShopStyle.LAGOON else ShopStyle.SOFT
 				end,
 				Style.text({
 					Position = UDim2.fromOffset(4, 2),
@@ -311,6 +337,7 @@ local function BattlePassWindow(props: Props): Instance
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = ShopStyle.LAGOON,
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
@@ -350,13 +377,15 @@ local function BattlePassWindow(props: Props): Instance
 	end)
 
 	local function trackName(name: string, color: Color3, order: number): Instance
-		return Style.panel({
+		return MenuWindow.card({
 			Name = name,
 			LayoutOrder = order,
 			Size = function(): UDim2
 				return UDim2.new(1, 0, 0, cell())
 			end,
 			BackgroundColor3 = color,
+			EdgeColor = color,
+			Style.buttonShade(),
 			Radius = 12,
 			Style.text({
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -386,7 +415,7 @@ local function BattlePassWindow(props: Props): Instance
 			Style.button({
 				Name = "GetPremium",
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -72, 0, 12),
+				Position = UDim2.new(1, -72, 0, 8),
 				Size = UDim2.fromOffset(240, 38),
 				BackgroundColor3 = Style.GOLD,
 				Text = function(): string
@@ -401,10 +430,10 @@ local function BattlePassWindow(props: Props): Instance
 					end
 				end,
 			}),
-			Style.panel({
+			MenuWindow.card({
 				Name = "PremiumOwned",
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -72, 0, 12),
+				Position = UDim2.new(1, -72, 0, 8),
 				Size = UDim2.fromOffset(190, 38),
 				BackgroundColor3 = Style.GOLD,
 				Radius = 12,
@@ -430,33 +459,35 @@ local function BattlePassWindow(props: Props): Instance
 					Name = "Season",
 					Size = UDim2.new(0, 300, 1, 0),
 					BackgroundTransparency = 1,
-					Style.text({
+					ShopStyle.text({
 						Name = "SeasonName",
 						Position = UDim2.fromOffset(0, 2),
 						Size = UDim2.new(1, 0, 0, 30),
 						TextXAlignment = Enum.TextXAlignment.Left,
-						Comic = true,
-						StrokeThickness = 2.5,
-						TextColor3 = Style.GOLD,
+						Headline = true,
+
+						TextColor3 = ShopStyle.NAVY,
 						Text = function(): string
 							local current = rewards()
 							return if current ~= nil then `Season {season()}: {current.name}` else ""
 						end,
 					}),
-					Style.text({
+					ShopStyle.text({
 						Name = "Ends",
 						Position = UDim2.fromOffset(0, 38),
 						Size = UDim2.new(1, 0, 0, 22),
 						TextXAlignment = Enum.TextXAlignment.Left,
-						StrokeThickness = 1.5,
-						TextColor3 = Style.XP,
+
+						TextColor3 = ShopStyle.SOFT,
 						Text = function(): string
 							return ProgressText.seasonEnds(Seasons.endsAt(season()) - clock())
 						end,
 					}),
 				}),
-				Style.panel({
+				MenuWindow.card({
 					Name = "Tier",
+					EdgeColor = ShopStyle.BRASS,
+					Style.buttonShade(),
 					Position = UDim2.fromOffset(312, 0),
 					Size = UDim2.fromOffset(TOP_HEIGHT, TOP_HEIGHT),
 					BackgroundColor3 = Style.GOLD,
@@ -484,12 +515,12 @@ local function BattlePassWindow(props: Props): Instance
 					Position = UDim2.fromOffset(312 + TOP_HEIGHT + 16, 0),
 					Size = UDim2.new(1, -(312 + TOP_HEIGHT + 16), 1, 0),
 					BackgroundTransparency = 1,
-					Style.text({
+					ShopStyle.text({
 						Name = "Words",
 						Position = UDim2.fromOffset(0, 6),
 						Size = UDim2.new(1, 0, 0, 22),
 						TextXAlignment = Enum.TextXAlignment.Left,
-						StrokeThickness = 1.5,
+
 						Text = function(): string
 							local into, needed = BattlePass.intoTier(pass().xp)
 							return ProgressText.tierXp(into, needed, tier(), Config.pass.tiers)
@@ -499,17 +530,18 @@ local function BattlePassWindow(props: Props): Instance
 						Name = "Bar",
 						Position = UDim2.fromOffset(0, 34),
 						Size = UDim2.new(1, 0, 0, 22),
-						BackgroundColor3 = Style.OUTLINE,
+						BackgroundColor3 = ShopStyle.MINT,
 						BorderSizePixel = 0,
 						create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
-						create("UIStroke")({ Color = Style.OUTLINE, Thickness = 2 }),
+						create("UIStroke")({ Color = ShopStyle.LAGOON, Thickness = 2 }),
 						create("Frame")({
 							Name = "Fill",
 							Size = function(): UDim2
 								local into, needed = BattlePass.intoTier(pass().xp)
 								return UDim2.fromScale(if needed > 0 then into / needed else 0, 1)
 							end,
-							BackgroundColor3 = Style.XP,
+							BackgroundColor3 = ShopStyle.TURQUOISE,
+							Style.buttonShade(),
 							BorderSizePixel = 0,
 							create("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 						}),
@@ -537,8 +569,8 @@ local function BattlePassWindow(props: Props): Instance
 						Size = UDim2.new(1, 0, 0, NUMBER_HEIGHT),
 						BackgroundTransparency = 1,
 					}),
-					trackName("Free", Style.BLUE, 2),
-					trackName("Premium", Style.ORANGE, 3),
+					trackName("Free", ShopStyle.TURQUOISE, 2),
+					trackName("Premium", ShopStyle.CORAL, 3),
 				}),
 				scroller,
 			}),
@@ -550,14 +582,14 @@ local function BattlePassWindow(props: Props): Instance
 				Visible = function(): boolean
 					return not hasPass()
 				end,
-				Style.text({
+				ShopStyle.text({
 					Name = "Headline",
 					AnchorPoint = Vector2.new(0.5, 1),
 					Position = UDim2.new(0.5, 0, 0.5, -6),
 					Size = UDim2.new(1, -40, 0, 40),
-					Comic = true,
-					StrokeThickness = 3,
-					TextColor3 = Style.GOLD,
+					Headline = true,
+
+					TextColor3 = ShopStyle.NAVY,
 					Text = function(): string
 						if season() == 0 then
 							return `The Battle Pass starts in {HudText.timeLeft(Seasons.startsAt(1) - clock())}`
@@ -565,12 +597,12 @@ local function BattlePassWindow(props: Props): Instance
 						return "A new season is coming soon!"
 					end,
 				}),
-				Style.text({
+				ShopStyle.text({
 					Name = "Line",
 					AnchorPoint = Vector2.new(0.5, 0),
 					Position = UDim2.new(0.5, 0, 0.5, 6),
 					Size = UDim2.new(1, -40, 0, 26),
-					StrokeThickness = 1.5,
+
 					Text = "Matches still pay coins and XP, and the quests go on",
 				}),
 			}),

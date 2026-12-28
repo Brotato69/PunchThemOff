@@ -22,11 +22,13 @@ local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local ShopText = require(ReplicatedStorage.Shared.Game.ShopText)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
+local ItemPicture = require(script.Parent.Shop.ItemPicture)
 local GlovePreview = require(script.Parent.GlovePreview)
 local ItemArt = require(script.Parent.ItemArt)
 local ItemCard = require(script.Parent.ItemCard)
 local MenuWindow = require(script.Parent.MenuWindow)
 local Style = require(script.Parent.Style)
+local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 local source = Vide.source
@@ -76,22 +78,25 @@ end
 local function stat(order: number, label: string, value: () -> number): Instance
 	return create("Frame")({
 		Name = label,
+		Style.corner(6),
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, 22),
-		BackgroundTransparency = 1,
-		Style.text({
+		BackgroundTransparency = if order % 2 == 1 then 0.45 else 1,
+		BackgroundColor3 = ShopStyle.MINT,
+		ShopStyle.text({
+			Position = UDim2.fromOffset(6, 0),
 			Size = UDim2.fromScale(0.7, 1),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			StrokeThickness = 1.5,
-			TextColor3 = Style.XP,
+
+			TextColor3 = ShopStyle.SOFT,
 			Text = label,
 		}),
-		Style.text({
+		ShopStyle.text({
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
+			Position = UDim2.new(1, -6, 0, 0),
 			Size = UDim2.fromScale(0.3, 1),
 			TextXAlignment = Enum.TextXAlignment.Right,
-			StrokeThickness = 1.5,
+
 			Text = function(): string
 				return HudText.number(value())
 			end,
@@ -128,6 +133,7 @@ local function LockerWindow(props: Props): Instance
 		end
 	end
 
+	local selectedSplash = showing("Splash")
 	local function choose(category: Catalogue.Category)
 		slot(category)
 		trying("")
@@ -183,7 +189,7 @@ local function LockerWindow(props: Props): Instance
 			Name = category,
 			LayoutOrder = order,
 			BackgroundColor3 = function(): Color3
-				return if slot() == category then Style.ORANGE else Style.GREY
+				return if slot() == category then ShopStyle.CORAL else ShopStyle.MINT
 			end,
 			Text = "",
 			Activated = function()
@@ -197,13 +203,16 @@ local function LockerWindow(props: Props): Instance
 				BackgroundTransparency = 1,
 				ItemArt.live(wearing(category), SLOT_PICTURE),
 			}),
-			Style.text({
+			ShopStyle.text({
 				Name = "Label",
+				TextColor3 = function(): Color3
+					return if slot() == category then Style.WHITE else ShopStyle.NAVY
+				end,
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, SLOT_PICTURE + 6, 0.5, 0),
 				Size = UDim2.new(1, -SLOT_PICTURE - 6, 0, SLOT_TEXT),
 				TextXAlignment = Enum.TextXAlignment.Left,
-				StrokeThickness = 1.5,
+
 				Text = ShopText.slotName(category),
 			}),
 			Style.dot({
@@ -277,17 +286,19 @@ local function LockerWindow(props: Props): Instance
 				Name = "Actions",
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
-				Style.panel({
+				MenuWindow.card({
 					Name = "Worn",
 					Size = UDim2.fromScale(1, 1),
-					BackgroundColor3 = Style.GOLD,
+					BackgroundColor3 = ShopStyle.WORN,
+					EdgeColor = ShopStyle.WORN_INK,
 					Radius = 12,
 					Visible = footerVisible("Worn"),
-					Style.text({
+					ShopStyle.text({
 						Position = UDim2.fromOffset(6, 5),
 						Size = UDim2.new(1, -12, 1, -10),
-						StrokeThickness = 1.5,
+
 						Text = "Equipped",
+						TextColor3 = ShopStyle.WORN_INK,
 					}),
 				}),
 				Style.button({
@@ -312,10 +323,10 @@ local function LockerWindow(props: Props): Instance
 						end
 					end,
 				}),
-				Style.text({
+				ShopStyle.text({
 					Name = "Hint",
 					Size = UDim2.fromScale(1, 1),
-					StrokeThickness = 1.5,
+
 					TextWrapped = true,
 					Visible = footerVisible("Hint"),
 					Text = function(): string
@@ -340,6 +351,30 @@ local function LockerWindow(props: Props): Instance
 		table.insert(slotButtons, slotButton(category, order))
 	end
 
+	local scenes: { [string]: () -> Instance } = {}
+	scenes.Glove = function(): Instance
+		return GlovePreview({
+			glove = showing("Glove"),
+			spring = showing("Spring"),
+			hit = showing("HitEffect"),
+			comic = showing("ComicText"),
+			running = props.visible,
+			size = Vector2.new(LEFT_WIDTH, PREVIEW_HEIGHT),
+		})
+	end
+	for _, item in Catalogue.inCategory("Splash") do
+		scenes[item.id] = function(): Instance
+			return ItemPicture.moving(item, function(category: Catalogue.Category): string
+				return showing(category)()
+			end, props.visible, { Size = UDim2.fromOffset(LEFT_WIDTH, PREVIEW_HEIGHT) })
+		end
+	end
+	local preview = Vide.switch(function(): string
+		if not props.visible() then
+			return ""
+		end
+		return if slot() == "Splash" then selectedSplash() else "Glove"
+	end)(scenes :: any) :: any
 	return MenuWindow.new({
 		name = "LockerWindow",
 		title = "Locker",
@@ -354,19 +389,12 @@ local function LockerWindow(props: Props): Instance
 				Name = "Left",
 				Size = UDim2.new(0, LEFT_WIDTH, 1, 0),
 				BackgroundTransparency = 1,
-				GlovePreview({
-					glove = showing("Glove"),
-					spring = showing("Spring"),
-					hit = showing("HitEffect"),
-					comic = showing("ComicText"),
-					running = props.visible,
-					size = Vector2.new(LEFT_WIDTH, PREVIEW_HEIGHT),
-				}),
-				Style.panel({
+				preview,
+				MenuWindow.card({
 					Name = "Profile",
 					Position = UDim2.fromOffset(0, PREVIEW_HEIGHT + GAP),
 					Size = UDim2.new(1, 0, 1, -PREVIEW_HEIGHT - GAP),
-					BackgroundColor3 = Style.OUTLINE,
+					BackgroundColor3 = ShopStyle.CARD,
 					Radius = 14,
 					-- (It scrolls on a screen too short to show it all.)
 					create("ScrollingFrame")({
@@ -385,23 +413,25 @@ local function LockerWindow(props: Props): Instance
 							PaddingRight = UDim.new(0, 12),
 						}),
 						create("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
-						Style.text({
+						ShopStyle.text({
 							Name = "PlayerName",
 							LayoutOrder = 1,
 							Size = UDim2.new(1, 0, 0, 28),
 							TextXAlignment = Enum.TextXAlignment.Left,
-							Comic = true,
+							Headline = true,
 							Text = Players.LocalPlayer.DisplayName,
 						}),
-						Style.text({
+						ShopStyle.text({
 							Name = "Title",
 							LayoutOrder = 2,
 							Size = UDim2.new(1, 0, 0, 22),
 							TextXAlignment = Enum.TextXAlignment.Left,
-							StrokeThickness = 1.5,
+
 							TextColor3 = function(): Color3
 								local item = Catalogue.item(titleShown())
-								return if item ~= nil then Catalogue.rarityColor(item.rarity) else Style.GREY
+								return if item ~= nil
+									then Catalogue.rarityColor(item.rarity):Lerp(ShopStyle.NAVY, 0.55)
+									else ShopStyle.SOFT
 							end,
 							Text = function(): string
 								local look = Catalogue.titleLook(titleShown())
@@ -430,14 +460,28 @@ local function LockerWindow(props: Props): Instance
 							end)
 						),
 						stat(
-							6,
-							"Punch Park best",
+							7,
+							"Pop-Up Punch",
+							count(function(view: PlayerProfile.View): number
+								return view.popUpPunchBest
+							end)
+						),
+						stat(
+							8,
+							"Glove Survival",
+							count(function(view: PlayerProfile.View): number
+								return view.gloveSurvivalBest
+							end)
+						),
+						stat(
+							10,
+							"Legacy Park best",
 							count(function(view: PlayerProfile.View): number
 								return view.parkBest
 							end)
 						),
 						stat(
-							7,
+							9,
 							"Battle Pass tier",
 							count(function(view: PlayerProfile.View): number
 								local season = Seasons.numberAt(workspace:GetServerTimeNow())
@@ -471,6 +515,7 @@ local function LockerWindow(props: Props): Instance
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
 					ScrollBarThickness = 6,
+					ScrollBarImageColor3 = ShopStyle.LAGOON,
 					ScrollingDirection = Enum.ScrollingDirection.Y,
 					AutomaticCanvasSize = Enum.AutomaticSize.Y,
 					CanvasSize = UDim2.new(),
@@ -482,6 +527,7 @@ local function LockerWindow(props: Props): Instance
 					}),
 					create("UIGridLayout")({
 						CellSize = UDim2.fromOffset(ItemCard.SIZE.X, ItemCard.SIZE.Y),
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
 						CellPadding = UDim2.fromOffset(10, 12),
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),

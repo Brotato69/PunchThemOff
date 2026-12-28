@@ -47,6 +47,56 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 	return Vide.mount(function()
 		local endsAt = source(0)
 		local score = source(0)
+		local player = game:GetService("Players").LocalPlayer
+		local function title(): string
+			local mode = player:GetAttribute("ParkGame")
+			return if typeof(mode) == "string" then mode else "PUNCH PARK"
+		end
+		local gameTitle = source(title())
+		Vide.cleanup(player:GetAttributeChangedSignal("ParkGame"):Connect(function()
+			gameTitle(title())
+			-- Point toward the board once at the start. Leave zoom, camera controls and first-person players alone.
+			local park = Workspace:FindFirstChild("PunchPark")
+			local camera = Workspace.CurrentCamera
+			local body = player.Character
+			local root = if body then body:FindFirstChild("HumanoidRootPart") else nil
+			if
+				not park
+				or not root
+				or not root:IsA("BasePart")
+				or not camera
+				or camera.CameraType ~= Enum.CameraType.Custom
+			then
+				return
+			end
+			if (camera.Focus.Position - camera.CFrame.Position).Magnitude < 2 then
+				return
+			end
+			for _, station in park:GetChildren() do
+				local pad = station:FindFirstChild("Deck")
+				local board = station:FindFirstChild("Marquee")
+				if
+					player:GetAttribute("ParkGame")
+					and pad
+					and pad:IsA("BasePart")
+					and board
+					and board:IsA("BasePart")
+					and (root.Position - pad.Position).Magnitude < 17
+				then
+					local toward = (board.Position - pad.Position) * Vector3.new(1, 0, 1)
+					if toward.Magnitude > 1 then
+						local aim = root.Position + Vector3.yAxis * 1.6
+						local pitch = if station.Name == "GloveSurvival" then 13 else 8
+						camera.CFrame = CFrame.lookAt(aim - toward.Unit * 11 + Vector3.yAxis * pitch, aim)
+					end
+				end
+			end
+		end))
+		local status = source("")
+		Vide.cleanup(player:GetAttributeChangedSignal("ParkStatus"):Connect(function()
+			local value = player:GetAttribute("ParkStatus")
+			status(if typeof(value) == "string" then value else "")
+		end))
 		local secondsLeft = source(0)
 		local result = source(nil :: Result?)
 
@@ -79,15 +129,33 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 
 		return create("ScreenGui")({
 			Name = "ParkHud",
+			Enabled = (function()
+				local function showing(): boolean
+					return playerGui:GetAttribute("MenuVisible") ~= true
+				end
+				local visible = source(showing())
+				Vide.cleanup(playerGui:GetAttributeChangedSignal("MenuVisible"):Connect(function()
+					visible(showing())
+				end))
+				return visible
+			end)(),
 			ResetOnSpawn = false,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 
-			-- Under the banner at the top, clear of the tutorial prompt and the spectating bar at the bottom.
+			-- Keep the targets and approaching punches visible.
 			create("Frame")({
 				Name = "Round",
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, 80),
-				Size = UDim2.fromOffset(420, 54),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -14),
+				Size = UDim2.new(0.44, 0, 0, 63),
+				create("UISizeConstraint")({ MaxSize = Vector2.new(438, 63) }),
+				Style.text({
+					Name = "Status",
+					Position = UDim2.fromOffset(8, 33),
+					Size = UDim2.new(1, -16, 0, 24),
+					Text = status,
+					TextColor3 = Color3.fromRGB(120, 248, 213),
+				}),
 				BackgroundColor3 = Style.PANEL,
 				BackgroundTransparency = 0.25,
 				Visible = function(): boolean
@@ -96,14 +164,16 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 				Style.corner(14),
 				Style.text({
 					Name = "Title",
-					Position = UDim2.fromOffset(12, 9),
-					Size = UDim2.new(0.4, -12, 0, 36),
+					Position = UDim2.fromOffset(12, 4),
+					Size = UDim2.new(0.4, -12, 0, 26),
 					TextColor3 = Style.GOLD,
-					Text = "PUNCH PARK",
+					Text = function(): string
+						return gameTitle()
+					end,
 				}),
 				Style.text({
 					Name = "Score",
-					Position = UDim2.new(0.4, 0, 0, 9),
+					Position = UDim2.new(0.4, 0, 0, 4),
 					Size = UDim2.new(0.35, 0, 0, 36),
 					Text = function(): string
 						return points(score())
@@ -111,8 +181,8 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 				}),
 				Style.text({
 					Name = "Time",
-					Position = UDim2.new(0.75, 0, 0, 9),
-					Size = UDim2.new(0.25, -12, 0, 36),
+					Position = UDim2.new(0.75, 0, 0, 4),
+					Size = UDim2.new(0.25, -12, 0, 26),
 					Text = function(): string
 						return `{secondsLeft()}s`
 					end,
@@ -139,7 +209,7 @@ function ParkHud.mount(playerGui: Instance): () -> ()
 					Size = UDim2.new(1, -24, 0, 46),
 					Text = function(): string
 						local shown = result()
-						return if shown ~= nil then `Time's up! {points(shown.score)}` else ""
+						return if shown ~= nil then `Round over! {points(shown.score)}` else ""
 					end,
 				}),
 				Style.text({

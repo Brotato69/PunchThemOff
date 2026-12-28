@@ -159,6 +159,7 @@ function ShopStyle.button(props: { [any]: any }): Instance
 			end,
 			BorderSizePixel = 0,
 			ShopStyle.corner(radius),
+			Style.buttonShade(),
 			content :: any,
 		}) :: any
 	)

@@ -75,6 +75,38 @@ local function splash(at: Vector3, look: Catalogue.SplashLook)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	drops:Emit(settings.splashDrops)
+	if look.crown or look.bubbles then
+		for i = 1, 10 do
+			local angle = i * math.pi / 5
+			local axis = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local bead = Instance.new("Part")
+			bead.Name = if look.bubbles then "Bubble" else "Crown"
+			bead.Anchored = true
+			bead.CanCollide = false
+			bead.CanQuery = false
+			bead.CanTouch = false
+			bead.CastShadow = false
+			bead.Material = Enum.Material.SmoothPlastic
+			bead.Color = if i % 2 == 0 then look.drops else look.dropsFade
+			bead.Transparency = if look.bubbles then 0.28 else 0.12
+			bead.Size = Vector3.one * (0.53 + i % 3 * 0.19)
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = bead
+			local start = at + axis * 1.1
+			bead.CFrame = CFrame.lookAt(start, start + axis) * CFrame.Angles(-0.45, 0, 0)
+			bead.Parent = Workspace
+			local target = at + axis * (2 + i % 3 * 0.6) + Vector3.yAxis * (if look.bubbles then 2 + i % 4 else 1.1)
+			TweenService
+				:Create(bead, TweenInfo.new(settings.splashSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = target,
+					Size = if look.bubbles then bead.Size * 1.4 else Vector3.new(0.45, 3 + i % 3, 0.53),
+					Transparency = 1,
+				})
+				:Play()
+			game:GetService("Debris"):AddItem(bead, settings.splashSeconds + 0.1)
+		end
+	end
 
 	-- A burst of spray at the surface.
 	local spray = emitter(place, "Spray")
@@ -189,6 +221,11 @@ function Splashes.start()
 			end
 		end
 	end)
+end
+
+-- Practice dummy is not an avatar; reuse the existing game splash and its settings-controlled sound.
+function Splashes.practice(at: Vector3)
+	splash(at, Catalogue.splashLook(Cosmetics.wornBy(nil, "Splash")))
 end
 
 return Splashes

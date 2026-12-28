@@ -66,6 +66,9 @@ export type PunchService = {
 	-- Studio tests only: makes a body that is no player (a test fighter with this id) throw a punch, as if it had
 	-- pressed punch. Returns whether the punch started.
 	punchAs: (id: number, body: Model) -> boolean,
+	-- Reserved server-only stationary launcher; never exposed through Net.
+	punchFrom: (id: number, body: Model, origin: Vector3, direction: Vector3) -> number?,
+	forgetLauncher: (id: number) -> (),
 	stop: () -> (),
 }
 
@@ -262,6 +265,27 @@ function PunchService.start(options: Options?): PunchService
 			end
 		end,
 		lockedUntil = punches.lockedUntil,
+		punchFrom = function(id: number, body: Model, origin: Vector3, direction: Vector3): number?
+			if id ~= -900001 or not body:IsDescendantOf(Workspace) then
+				return nil
+			end
+			local now = os.clock()
+			if not punches.start(id, body, now, nil) then
+				return nil
+			end
+			punches.aim(id, {
+				direction = PunchRules.flatDirection(direction),
+				heldAt = function(_elapsed)
+					return origin
+				end,
+			})
+			return now
+		end,
+		forgetLauncher = function(id: number)
+			if id == -900001 then
+				punches.forget(id)
+			end
+		end,
 		punchAs = function(id: number, body: Model): boolean
 			if not startPunch(id, body) then
 				return false
