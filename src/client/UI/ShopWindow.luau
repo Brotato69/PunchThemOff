@@ -1,34 +1,32 @@
 --!strict
 
--- The shop (stage 8, and the owner's Glove Bay design of 24 Dec 2026): every cosmetic sold for coins, a tab per
--- category, and first the "This week" tab with this week's picks (the same three in every server all week, new ones on
--- Monday at 00:00 UTC, with no countdown). The last tab sells coins, the coin boost and the exclusives for Robux
--- (stage 10); the "+" on the coins opens it.
+-- The shop: a surf shop in the owner's Glove Bay look, with three tabs (the owner's UI and shop update of 28 Dec 2026).
+-- Featured has this week's picks, Cosmetics everything sold for coins (with a filter for one category), and Robux the
+-- coin bundles, the coin boost and the exclusives.
 --
--- A card shows the item's picture, name and rarity, and a button: green with the price, grey while the player is short of
--- coins, Equip for what they own and Equipped for what they wear. Pressing the card itself chooses the item: a moving
--- preview of it stands beside the cards, or opens over them where there is no room. Buying an Epic or Legendary item asks
--- first, and says how many coins it would leave.
+-- Pressing a cosmetic's card opens its window over the shop, on every screen: the moving preview, and the one button that
+-- buys it or puts it on. An expensive item asks first. Coin bundles and the coin boost have their price on their card,
+-- which opens Roblox's own purchase prompt.
 --
 -- The server decides every purchase (see CosmeticsService, Receipts and GamePasses) and puts a bought item on at once;
 -- the window only asks and shows the answer (see ShopDesk). A page is made when its tab opens and thrown away when it
 -- closes, so nothing of the shop is kept or moves while it is shut. The shop closes when the player's match starts.
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
-local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local HudText = require(ReplicatedStorage.Shared.Game.HudText)
+local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local ShopDesk = require(ReplicatedStorage.Shared.Game.ShopDesk)
 local ShopLayout = require(ReplicatedStorage.Shared.Game.ShopLayout)
-local ShopText = require(ReplicatedStorage.Shared.Game.ShopText)
+local UiNavigation = require(ReplicatedStorage.Shared.Game.UiNavigation)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
 local MenuWindow = require(script.Parent.MenuWindow)
 local BuyQuestion = require(script.Parent.Shop.BuyQuestion)
-local CategoryPage = require(script.Parent.Shop.CategoryPage)
+local CosmeticsPage = require(script.Parent.Shop.CosmeticsPage)
+local Filter = require(script.Parent.Shop.Filter)
 local ItemPanel = require(script.Parent.Shop.ItemPanel)
 local OfferModels = require(script.Parent.Shop.OfferModels)
 local Overlay = require(script.Parent.Shop.Overlay)
@@ -43,8 +41,12 @@ local derive = Vide.derive
 
 -- The window pops in: it starts this much smaller and grows to its size.
 local POP_SCALE = 0.85
--- The small window with the chosen item, where there is no room for it beside the cards: its largest size.
+-- The small window with the chosen item: its largest size. And the room every small window leaves around it in the shop.
 local ITEM_WINDOW = Vector2.new(590, 320)
+local OVERLAY_EDGE = Vector2.new(24, 20)
+-- Where the tabs lie in a strip: how wide the filter's button beside them is (its place is kept free on every tab, so the
+-- tabs stay where they are), and the room to the window's edge.
+local FILTER_WIDTH, STRIP_EDGE = 210, 10
 -- The room the title bar keeps free for the palm island at its left and for the coins and the cross at its right, where
 -- the tabs stand in a column; and the size of the shop's name there, between two waves, in pixels.
 local TITLE_LEFT, TITLE_RIGHT = 104, 300
@@ -53,14 +55,15 @@ local TITLE_WAVE = 66
 
 local ShopWindow = {}
 
--- The names of the "This week" tab and of the Robux tab; the other tabs are named after their category.
-ShopWindow.PICKS = "Picks"
-ShopWindow.ROBUX = "Robux"
+-- The tabs. (A category instead of a tab opens Cosmetics with only that category, see UiNavigation.)
+ShopWindow.PICKS = UiNavigation.PICKS
+ShopWindow.COSMETICS = UiNavigation.COSMETICS
+ShopWindow.ROBUX = UiNavigation.ROBUX
 
 export type Props = {
 	profile: () -> PlayerProfile.View?,
 	visible: () -> boolean,
-	-- The tab that shows: PICKS, ROBUX or a category; and the item the player is looking at ("" for none). The Locker can
+	-- The tab: PICKS, COSMETICS, ROBUX or a category filter; and the item being viewed ("" for none). The Locker can
 	-- open the shop on an item's tab with the item chosen.
 	tab: Vide.Source<string>,
 	chosen: Vide.Source<string>,
@@ -69,7 +72,7 @@ export type Props = {
 	onClose: () -> (),
 }
 
--- The title bar: a palm island, the shop's name between two waves, the player's coins with a "+", and the cross. On a
+-- The title bar: a palm island, the shop's name between two waves, the player's coins and the cross. On a
 -- phone the name makes room for the message while one shows (`talking`).
 local function header(
 	props: Props,
@@ -186,24 +189,11 @@ local function header(
 				Name = "Amount",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 46, 0.5, 0),
-				Size = UDim2.new(1, -96, 0, 26),
+				Size = UDim2.new(1, -56, 0, 26),
 				TextColor3 = ShopStyle.WHITE,
 				Text = function(): string
 					return HudText.number(coins())
 				end,
-			}),
-			ShopStyle.button({
-				Name = "GetCoins",
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -5, 0.5, 0),
-				Size = UDim2.new(0, 40, 1, -8),
-				Color = ShopStyle.GREEN,
-				Radius = 13,
-				Activated = function()
-					props.chosen("")
-					props.tab(ShopWindow.ROBUX)
-				end,
-				ShopStyle.sign("Plus", 20, 6),
 			}),
 		}),
 		create("Frame")({
@@ -277,53 +267,104 @@ function ShopWindow.new(props: Props): Instance
 		say = say,
 	}
 
-	-- "This week", then a tab for each category with something for sale (titles never are), and the Robux tab.
+	-- The open tab, where a category counts as Cosmetics; and whether the filter's window is open.
+	local filterOpen = Vide.source(false)
+	local mainTab = derive(function(): string
+		return UiNavigation.section(props.tab())
+	end)
+	local function choose(tab: string)
+		filterOpen(false)
+		props.chosen("")
+		desk.cancel()
+		props.tab(tab)
+	end
 	local pages: { [string]: () -> Instance } = {
 		[ShopWindow.PICKS] = function(): Instance
 			return WeekPage(shop)
+		end,
+		[ShopWindow.COSMETICS] = function(): Instance
+			return CosmeticsPage(shop, props.tab, function()
+				filterOpen(true)
+			end)
 		end,
 		[ShopWindow.ROBUX] = function(): Instance
 			return RobuxPage(shop)
 		end,
 	}
-	local function noDot(): boolean
-		return false
-	end
-	local tabs: { ShopNav.Tab } = { { id = ShopWindow.PICKS, name = "This week", dot = noDot } }
-	for _, category: Catalogue.Category in Catalogue.CATEGORIES do
-		if #Catalogue.forSale(category) == 0 then
-			continue
-		end
-		pages[category] = function(): Instance
-			return CategoryPage(shop, category)
-		end
-		table.insert(tabs, {
-			id = category :: string,
-			name = ShopText.categoryName(category),
-			dot = function(): boolean
-				local view = props.profile()
-				return view ~= nil and Cosmetics.canAffordSomething(view, category)
-			end,
-		})
-	end
-	table.insert(tabs, { id = ShopWindow.ROBUX, name = "Robux", dot = noDot })
+	local tabs: { ShopNav.Tab } = {
+		{ id = ShopWindow.PICKS, name = "Featured" },
+		{ id = ShopWindow.COSMETICS, name = "Cosmetics" },
+		{ id = ShopWindow.ROBUX, name = "Robux" },
+	}
 
-	-- The page that is open (none while the shop is shut, so it is thrown away).
 	local page = derive(function(): string
-		return if props.visible() then props.tab() else ""
+		return if props.visible() then mainTab() else ""
 	end)
-	-- The chosen item, where it opens over the cards: on a tab with items of every kind, and on a category's tab without
-	-- room for the panel beside them.
+	-- The item whose window is open: the chosen one, if the open tab sells it.
 	local over = derive(function(): Catalogue.Item?
-		local open = page()
-		local item = Catalogue.item(props.chosen())
-		if item == nil or open == "" then
+		if page() == "" then
 			return nil
-		elseif open == ShopWindow.PICKS or open == ShopWindow.ROBUX then
-			return item
 		end
-		return if open == item.category and layout().panel == 0 then item else nil
+		local item = Catalogue.item(props.chosen())
+		if item == nil then
+			return nil
+		end
+		if page() == ShopWindow.ROBUX then
+			return if item.source == "Robux" then item else nil
+		end
+		local filtered = UiNavigation.filter(props.tab())
+		if item.source ~= "Shop" or (filtered ~= nil and filtered ~= item.category) then
+			return nil
+		end
+		return item
 	end)
+	-- The filter's window closes with its tab.
+	Vide.effect(function()
+		if page() ~= ShopWindow.COSMETICS then
+			filterOpen(false)
+		end
+	end)
+	local function overlayRoom(): Vector2
+		return layout().size - OVERLAY_EDGE
+	end
+
+	-- For the analytics: that the shop opened, which parts and items the player looked at, and whether they closed it
+	-- without looking at any. The server counts each once per visit, and trusts none of it for anything else.
+	local wasOpen = false
+	local didPreview = false
+	local lastTab = ""
+	local lastItem = ""
+	Vide.effect(function()
+		local visible = props.visible()
+		if not visible then
+			if wasOpen and not didPreview then
+				Net.shopUi:fire("ShopClosedWithoutPreview", "")
+			end
+			wasOpen = false
+			return
+		end
+		if not wasOpen then
+			didPreview = false
+			lastTab = ""
+			lastItem = ""
+			Net.shopUi:fire("ShopOpened", "")
+		end
+		wasOpen = true
+		local tab = props.tab()
+		local section = if UiNavigation.filter(tab) ~= nil then tab else mainTab()
+		if section ~= lastTab then
+			lastTab = section
+			Net.shopUi:fire("ShopSectionViewed", section)
+		end
+		local item = over()
+		local id = if item ~= nil then item.id else ""
+		if id ~= "" and id ~= lastItem then
+			didPreview = true
+			Net.shopUi:fire("ShopItemPreviewed", id)
+		end
+		lastItem = id
+	end)
+
 	-- What the player was looking at, and a question left open, are forgotten when the shop closes.
 	Vide.effect(function()
 		if not props.visible() then
@@ -349,6 +390,9 @@ function ShopWindow.new(props: Props): Instance
 		return message() ~= "" and desk.asking() == nil
 	end)
 
+	local function stripWidth(): number
+		return layout().size.X - FILTER_WIDTH - STRIP_EDGE
+	end
 	local nav = create("Frame")({
 		Name = "Nav",
 		Position = function(): UDim2
@@ -356,21 +400,22 @@ function ShopWindow.new(props: Props): Instance
 		end,
 		Size = function(): UDim2
 			local now = layout()
-			return if now.column then UDim2.new(0, now.tabs, 1, -now.header) else UDim2.new(1, 0, 0, now.tabs)
+			if now.column then
+				return UDim2.new(0, now.tabs, 1, -now.header)
+			end
+			return UDim2.fromOffset(stripWidth(), now.tabs)
 		end,
 		BackgroundTransparency = 1,
 		ShopNav({
 			tabs = tabs,
-			open = props.tab,
-			choose = function(id: string)
-				props.chosen("")
-				props.tab(id)
-			end,
+			open = mainTab,
+			choose = choose,
 			layout = layout,
+			width = stripWidth,
 		}),
 	})
 
-	local window = create("Frame")({
+	return create("Frame")({
 		Name = "ShopWindow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = function(): UDim2
@@ -445,11 +490,42 @@ function ShopWindow.new(props: Props): Instance
 				return layout().column
 			end,
 		}),
+		-- On a phone the filter's button stands beside the tabs, where Cosmetics is open.
+		Filter.button(props.tab, function()
+			filterOpen(true)
+		end, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = function(): UDim2
+				local now = layout()
+				return UDim2.new(1, -STRIP_EDGE, 0, now.header + 5)
+			end,
+			Size = function(): UDim2
+				return UDim2.fromOffset(FILTER_WIDTH, math.max(0, layout().tabs - 10))
+			end,
+			ZIndex = 2,
+			Visible = function(): boolean
+				return not layout().column and mainTab() == ShopWindow.COSMETICS
+			end,
+		}),
+		Vide.switch(function(): boolean
+			return page() == ShopWindow.COSMETICS and filterOpen()
+		end)({
+			[true] = function(): Instance
+				return Filter.window({
+					tab = props.tab,
+					room = overlayRoom,
+					choose = choose,
+					close = function()
+						filterOpen(false)
+					end,
+				})
+			end,
+		}) :: any,
 		ShopContext.each(over, function(item: Catalogue.Item): Instance
 			return Overlay({
 				name = "ItemWindow",
 				size = function(): Vector2
-					return ITEM_WINDOW:Min(layout().size - Vector2.new(24, 20))
+					return ITEM_WINDOW:Min(overlayRoom())
 				end,
 				layer = 20,
 				onCancel = function()
@@ -462,7 +538,7 @@ function ShopWindow.new(props: Props): Instance
 						Position = UDim2.fromOffset(16, 16),
 						Size = UDim2.new(1, -32, 1, -32),
 						BackgroundTransparency = 1,
-						ItemPanel.over(shop, item),
+						ItemPanel(shop, item),
 					}),
 					ShopStyle.button({
 						Name = "CloseItem",
@@ -483,7 +559,7 @@ function ShopWindow.new(props: Props): Instance
 		ShopContext.each(desk.asking, function(item: Catalogue.Item): Instance
 			return BuyQuestion(shop, item)
 		end),
-		-- A short message: at the bottom, or on a phone (where the cards' buttons are there) over the shop's name.
+		-- A short message: at the bottom, or on a phone (where the item's button is there) over the shop's name.
 		create("Frame")({
 			Name = "Message",
 			AnchorPoint = function(): Vector2
@@ -511,35 +587,7 @@ function ShopWindow.new(props: Props): Instance
 				Text = message,
 			}),
 		}),
-	}) :: Frame
-
-	-- A controller's selection moves to the open tab when the shop opens, and back to where it was when it closes.
-	Vide.effect(function()
-		if not props.visible() then
-			return
-		end
-		local before = GuiService.SelectedObject
-		if before == nil then
-			return
-		end
-		local moving = task.defer(function()
-			local tab = window:FindFirstChild(Vide.untrack(props.tab), true)
-			if tab ~= nil and tab:IsA("GuiObject") then
-				GuiService.SelectedObject = tab
-			end
-		end)
-		Vide.cleanup(function()
-			if coroutine.status(moving) == "suspended" then
-				task.cancel(moving)
-			end
-			local now = GuiService.SelectedObject
-			if now ~= nil and now:IsDescendantOf(window) then
-				GuiService.SelectedObject = if before:IsDescendantOf(game) then before else nil
-			end
-		end)
-	end)
-
-	return window
+	})
 end
 
 return ShopWindow

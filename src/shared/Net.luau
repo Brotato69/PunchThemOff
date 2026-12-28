@@ -72,6 +72,9 @@ type NetMap = {
 	-- Screen -> server: "buy this item (its id) in the coin shop". The answer says what happened: Bought (and now worn),
 	-- Owned, NotForSale, TooPoor, InMatch, TooFast or NotReady.
 	buyItem: Remo.AsyncRemote<(string), (string)>,
+	-- Screen -> server, only for the analytics: the player opened the shop, looked at a part of it or at an item (its id),
+	-- or closed it without looking at any item. The server counts each once per visit (see GameAnalytics).
+	shopUi: Remo.ClientToServer<string, string>,
 	-- Screen -> server: "wear this item in this slot" ("" empties the comic text or title slot). The answer: Equipped,
 	-- NotOwned, WrongSlot, InMatch, TooFast or NotReady.
 	equipItem: Remo.AsyncRemote<(Catalogue.Category, string), (string)>,
@@ -149,6 +152,10 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	})),
 	afkNotice = Remo.remote(),
 	dataFailed = Remo.remote(),
+	shopUi = Remo.remote(
+		t.literal("ShopOpened", "ShopSectionViewed", "ShopItemPreviewed", "ShopClosedWithoutPreview"),
+		isItemId
+	),
 	buyItem = Remo.remote(isItemId).returns(t.string),
 	equipItem = Remo.remote(isCategory, isItemId).returns(t.string),
 	markSeen = Remo.remote(isCategory),

@@ -1,7 +1,8 @@
 --!strict
 
--- An item's card in the shop: a big picture, its name, its rarity in the rarity's own colour, and its button. Pressing
--- the card anywhere else chooses the item to look at. The chosen one has a green edge.
+-- A cosmetic's card in the shop: its picture, its name, its rarity, and what it costs or that the player has it. The
+-- whole card is one button that opens the item's window; the button that buys it or puts it on is only there. The
+-- picture stands above the words, or beside them on a card that is wider than tall (on a phone, whose pages are low).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
@@ -14,120 +15,143 @@ local ShopStyle = require(script.Parent.ShopStyle)
 
 local create = Vide.create
 
--- The room along a card's edges, and between its button, its rarity and its name, in pixels.
+-- The room along a card's edges and between its picture and its words, and the room between the lines, in pixels.
 local EDGE = 8
-local GAP = 6
+local LINE_GAP = 4
+-- How much of a wide card's width its picture gets.
+local WIDE_PICTURE = 0.46
 
 export type Props = {
 	item: Catalogue.Item,
 	order: number,
 	-- A big card has bigger letters, and also says what kind of thing the item is (on a tab that mixes them).
 	big: boolean,
+	-- Whether the picture stands beside the words.
+	wide: () -> boolean,
 	-- Whether the card shows as the chosen one.
 	chosen: () -> boolean,
 }
 
 local function ShopCard(shop: ShopContext.Shop, props: Props): Instance
 	local item = props.item
-	-- The heights of the name, the rarity and the button. On a phone the whole HUD is drawn smaller, so there they are
-	-- bigger, and a thumb finds the button.
-	local function pick(big: number, small: number, bigPhone: number, smallPhone: number): number
-		if shop.layout().column then
+	local wide = props.wide
+	local state = Vide.source(Enum.GuiState.Idle :: Enum.GuiState)
+	-- The heights of the lines. On a phone the whole HUD is drawn smaller, so there they are bigger, and a long name may
+	-- take two lines.
+	local function pick(big: number, small: number, bigWide: number, smallWide: number): () -> number
+		return function(): number
+			if wide() then
+				return if props.big then bigWide else smallWide
+			end
 			return if props.big then big else small
 		end
-		return if props.big then bigPhone else smallPhone
 	end
-	local function name(): number
-		return pick(27, 22, 28, 26)
+	local name = pick(29, 24, 48, 34)
+	local pill = pick(24, 23, 27, 25)
+	local price = pick(27, 24, 28, 24)
+	local kind = ShopText.slotName(item.category)
+	-- On a wide card the kind of thing has a line of its own, under the rarity.
+	local KIND = 21
+	local function wordsHeight(): number
+		return name() + pill() + price() + 2 * LINE_GAP + 2
 	end
-	local function pill(): number
-		return pick(24, 23, 27, 27)
-	end
-	local function button(): number
-		return pick(50, 46, 52, 52)
-	end
-	local function above(): number
-		return EDGE + button() + GAP
-	end
+
 	return create("TextButton")({
 		Name = item.id,
 		LayoutOrder = props.order,
 		AutoButtonColor = false,
-		-- (A controller selects the part above the button.)
-		Selectable = false,
+		Selectable = true,
 		BackgroundColor3 = ShopStyle.CARD,
 		BorderSizePixel = 0,
 		Text = "",
 		Activated = function()
 			shop.chosen(item.id)
 		end,
+		Vide.changed("GuiState", state) :: any,
 		ShopStyle.corner(ShopStyle.ROUND),
 		ShopStyle.edge(function(): Color3
-			return if props.chosen() then ShopStyle.GREEN else ShopStyle.EDGE
+			if props.chosen() then
+				return ShopStyle.GREEN
+			end
+			return if state() == Enum.GuiState.Idle then ShopStyle.EDGE else ShopStyle.TURQUOISE
 		end, function(): number
-			return if props.chosen() then 4 else 2
+			return if props.chosen() then 4 elseif state() == Enum.GuiState.Idle then 2 else 3
 		end),
 		ShopStyle.shadow(8),
 		create("Frame")({
 			Name = "PictureRoom",
 			Position = UDim2.fromOffset(EDGE, EDGE),
 			Size = function(): UDim2
-				return UDim2.new(1, -2 * EDGE, 1, -(EDGE + above() + pill() + 4 + name() + 4))
+				if wide() then
+					return UDim2.new(WIDE_PICTURE, -EDGE, 1, -2 * EDGE)
+				end
+				return UDim2.new(1, -2 * EDGE, 1, -(3 * EDGE + wordsHeight()))
 			end,
 			BackgroundTransparency = 1,
 			ItemPicture.still(item, { Size = UDim2.fromScale(1, 1) }),
 		}),
-		ShopStyle.text({
-			Name = "ItemName",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = function(): UDim2
-				return UDim2.new(0.5, 0, 1, -(above() + pill() + 4))
-			end,
-			Size = function(): UDim2
-				return UDim2.new(1, -2 * EDGE, 0, name())
-			end,
-			Text = item.name,
-		}),
 		create("Frame")({
-			Name = "Kind",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = function(): UDim2
-				return UDim2.new(0.5, 0, 1, -above())
-			end,
+			Name = "Words",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -EDGE, 1, -EDGE),
 			Size = function(): UDim2
-				return UDim2.new(1, -2 * EDGE, 0, pill())
+				if wide() then
+					return UDim2.new(1 - WIDE_PICTURE, -2 * EDGE, 1, -2 * EDGE)
+				end
+				return UDim2.new(1, -2 * EDGE, 0, wordsHeight())
 			end,
 			BackgroundTransparency = 1,
-			ShopStyle.row(8),
-			ShopStyle.rarity(item.rarity, pill, { LayoutOrder = 1 }),
+			create("UIListLayout")({
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, LINE_GAP),
+			}),
 			ShopStyle.text({
-				Name = "Category",
-				LayoutOrder = 2,
-				Size = UDim2.fromScale(0, 1),
-				TextSize = function(): number
-					return pill() * 0.76
+				Name = "ItemName",
+				LayoutOrder = 1,
+				Size = function(): UDim2
+					return UDim2.new(1, 0, 0, name())
 				end,
+				Text = item.name,
+			}),
+			create("Frame")({
+				Name = "Kind",
+				LayoutOrder = 2,
+				Size = function(): UDim2
+					return UDim2.new(1, 0, 0, pill())
+				end,
+				BackgroundTransparency = 1,
+				ShopStyle.row(8),
+				ShopStyle.rarity(item.rarity, pill, { LayoutOrder = 1 }),
+				ShopStyle.text({
+					Name = "Category",
+					LayoutOrder = 2,
+					Size = UDim2.fromScale(0, 1),
+					TextSize = 18,
+					TextColor3 = ShopStyle.SOFT,
+					Text = kind,
+					Visible = function(): boolean
+						return props.big and not wide()
+					end,
+				}),
+			}),
+			ShopStyle.text({
+				Name = "CategoryLine",
+				LayoutOrder = 3,
+				Size = UDim2.new(1, 0, 0, KIND),
 				TextColor3 = ShopStyle.SOFT,
-				Text = ShopText.slotName(item.category),
-				Visible = props.big,
+				Text = kind,
+				Visible = function(): boolean
+					return props.big and wide()
+				end,
 			}),
-		}),
-		create("Frame")({
-			Name = "Footer",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -EDGE),
-			Size = function(): UDim2
-				return UDim2.new(1, -2 * EDGE, 0, button())
-			end,
-			BackgroundTransparency = 1,
-			ActionButton.new(shop.desk, item, if props.big then 25 else 22, false, shop.say, {
-				Size = UDim2.fromScale(1, 1),
+			ActionButton.label(shop.desk, item, if props.big then 24 else 21, {
+				LayoutOrder = 4,
+				Size = function(): UDim2
+					return UDim2.new(1, 0, 0, price())
+				end,
 			}),
-		}),
-		ShopContext.look(shop, item, {
-			Size = function(): UDim2
-				return UDim2.new(1, 0, 1, -above())
-			end,
 		}),
 	})
 end

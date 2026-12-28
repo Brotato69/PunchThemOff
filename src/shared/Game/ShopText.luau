@@ -17,7 +17,7 @@ local ShopText = {}
 ShopText.ROBUX = "\u{E002}"
 -- What the shop says when an offer that cannot be bought yet is pressed.
 ShopText.COMING_SOON = "Coming soon: this cannot be bought yet"
--- When there are new picks on the "This week" tab, and that nothing in the shop makes a player stronger.
+-- When there are new picks on the Featured tab, and that nothing in the shop makes a player stronger.
 ShopText.NEW_PICKS = "New picks every Monday"
 ShopText.COSMETIC_ONLY = "Cosmetic only"
 

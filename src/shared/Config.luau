@@ -367,7 +367,7 @@ export type RequestLimit = {
 export type ShopSettings = {
 	-- What an item costs in the coin shop, by its rarity.
 	prices: { Common: number, Rare: number, Epic: number, Legendary: number },
-	-- How many shop items the shop's "This week" tab features. They change every Monday at 00:00 UTC.
+	-- How many shop items the shop's Featured tab has. They change every Monday at 00:00 UTC.
 	featuredCount: number,
 	-- Buying something that costs at least this many coins asks "Sure?" first, so a slip of the finger cannot spend a lot.
 	confirmFromPrice: number,
@@ -378,6 +378,10 @@ export type ShopSettings = {
 	-- An item a player gets again (from a box, or a Battle Pass reward they already have) turns into this share of what
 	-- its rarity costs in the shop, in coins.
 	duplicateShare: number,
+	-- For the analytics a screen tells the server which parts of the shop and which items the player looked at: how often
+	-- it may, and how many different ones count in one visit.
+	uiSignalLimit: RequestLimit,
+	uiSignalsPerVisit: number,
 }
 
 -- The Battle Pass (stage 9). Which reward is on which tier is listed per season in Game/Seasons.luau.
@@ -819,6 +823,8 @@ local shop: ShopSettings = {
 	equipLimit = { burst = 6, perSecond = 2 },
 	seenLimit = { burst = 6, perSecond = 2 },
 	duplicateShare = 0.5,
+	uiSignalLimit = { burst = 8, perSecond = 3 },
+	uiSignalsPerVisit = 40,
 }
 
 -- 30 tiers of 350 XP: tier 30 needs 10,500 XP, about 10 hours of play. Season 1 starts on Monday 14 December 2026,

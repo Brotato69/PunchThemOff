@@ -41,7 +41,6 @@ describe("ShopLayout", function()
 			expect(layout.size).toEqual(Vector2.new(1000, 620))
 			expect(layout.column).toBe(true)
 			expect(layout.covers).toBe(false)
-			expect(layout.panel > 0).toBe(true)
 		end
 	end)
 
@@ -53,14 +52,14 @@ describe("ShopLayout", function()
 		expect(small.size.Y).toBe(620)
 	end)
 
-	it("lays the tabs in a strip on a phone held sideways, with the chosen item beside the cards", function()
+	it("lays the tabs in a strip on a phone held sideways, and in a narrow window", function()
 		for _, area in { areaOf(844, 390), areaOf(915, 412), areaOf(667, 375) } do
 			local layout = ShopLayout.of(area)
 			expect(layout.column).toBe(false)
-			expect(layout.panel > 0).toBe(true)
-			-- Tall enough for a card with its picture, name, rarity and button.
+			-- Tall enough for two rows of the cards that lie on their side.
 			expect(layout.page.Y >= 230).toBe(true)
 		end
+		expect(ShopLayout.of(areaOf(700, 900)).column).toBe(false)
 	end)
 
 	it("lies over the buttons on the left where it would get too narrow beside them", function()
@@ -71,19 +70,13 @@ describe("ShopLayout", function()
 		expect(ShopLayout.of(areaOf(915, 412)).covers).toBe(false)
 	end)
 
-	it("opens the chosen item over the cards where there is no room beside them", function()
-		local narrow = ShopLayout.of(areaOf(700, 900))
-		expect(narrow.column).toBe(false)
-		expect(narrow.panel).toBe(0)
-	end)
-
 	it("stays on the screen, and its page inside the window, on every screen", function()
 		for _, screen in SCREENS do
 			local layout = ShopLayout.of(screen.area)
 			expect(layout.size.X <= screen.area.X).toBe(true)
 			expect(layout.middle - layout.size.Y / 2 >= 0).toBe(true)
 			expect(layout.middle + layout.size.Y / 2 <= screen.area.Y).toBe(true)
-			expect(layout.page.X > layout.panel).toBe(true)
+			expect(layout.page.X > 0).toBe(true)
 			expect(layout.page.X < layout.size.X).toBe(true)
 			expect(layout.page.Y < layout.size.Y - layout.header).toBe(true)
 		end
@@ -93,7 +86,6 @@ describe("ShopLayout", function()
 		local layout = ShopLayout.of(Vector2.new(5, 5))
 		expect(layout.size).toEqual(Vector2.zero)
 		expect(layout.page).toEqual(Vector2.zero)
-		expect(layout.panel).toBe(0)
 	end)
 
 	it("puts as many cards side by side as fit, and lets them fill the row", function()

@@ -190,7 +190,7 @@ function ShopStyle.scroller(props: { [any]: any }): Instance
 	return create("ScrollingFrame")(props)
 end
 
--- A small red dot on a tab that has something the player can buy.
+-- A small red dot on a button with something new behind it.
 function ShopStyle.dot(props: { [any]: any }): Instance
 	props.Name = "Dot"
 	props.AnchorPoint = Vector2.new(0.5, 0.5)

@@ -39,18 +39,4 @@ function ShopContext.each(item: () -> Catalogue.Item?, build: (item: Catalogue.I
 	end)
 end
 
--- The part of an item's card that a controller selects to look at the item. A mouse or a thumb can press the card
--- anywhere, but a card that can be selected with its button inside it keeps a controller's selection going round between
--- the two: so the card itself cannot be selected, and this unseen part of it, next to the button, can.
-function ShopContext.look(shop: Shop, item: Catalogue.Item, props: { [any]: any }): Instance
-	props.Name = "Look"
-	props.AutoButtonColor = false
-	props.BackgroundTransparency = 1
-	props.Text = ""
-	props.Activated = function()
-		shop.chosen(item.id)
-	end
-	return Vide.create("TextButton")(props)
-end
-
 return ShopContext

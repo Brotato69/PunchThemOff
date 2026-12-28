@@ -104,7 +104,7 @@ function ShopIcons.tab(tab: string, pixels: number): Instance
 	local content: { Instance } = {}
 	if tab == "Picks" then
 		content = calendar()
-	elseif tab == "Glove" then
+	elseif tab == "Glove" or tab == "Cosmetics" then
 		content = { ItemArt.draw(Catalogue.item(Catalogue.default("Glove")), pixels) }
 	elseif tab == "Spring" then
 		content = spring()

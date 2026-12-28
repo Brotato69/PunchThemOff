@@ -1,14 +1,16 @@
 --!strict
 
--- What the player sees on screen in the lobby and during a match, in the comic-book style: the banner at the top (the
--- countdown, how many players are ready, and how a knocked-off player went out), the "players left" badge during a
--- fight, the big 3-2-1, "GO!" and winner in the middle (each pops in), the knock-off feed on the right, the coin counter
--- at the top left (with a "+" that opens the shop's Robux tab, the coin boost's time left beside it and the friend bonus
--- under it), the column of buttons on the left (Locker, Shop, Battle Pass,
--- Quests, AFK and Settings; a dot shows when something is new, affordable or waiting to be opened) and their windows,
--- the tutorial prompt, the message about a reward earned in the lobby, the payout pop-up and the reward pop-ups after a
--- match, the spectating bar with the Back to lobby button, and the messages about AFK and lost data. It only shows the
--- state it is given and never changes the game: its buttons ask the server.
+-- What the player sees on screen in the lobby and during a match, in the comic-book style. In the middle at the top is a
+-- column of the banner (the countdown, how many players are ready, and how a knocked-off player went out), the "players
+-- left" badge during a fight, the AFK switch, the message about being AFK, a reward earned in the lobby and the reward
+-- pop-ups after a match. At the top left are the coins with the active bonuses; below them the lobby's three buttons
+-- (Shop, Locker and Rewards) and a small gear for the settings, each with its window. In the middle are the big 3-2-1,
+-- "GO!" and winner (each pops in), and on the right the knock-off feed and the payout pop-up. At the bottom are the
+-- tutorial prompt and the spectating bar with the Back to lobby button.
+--
+-- The three buttons wait until a new player had their first fight or finished the tutorial, and they make room while the
+-- player plays Punch-a-Pop (see UiNavigation). The HUD only shows the state it is given and never changes the game: its
+-- buttons ask the server.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,24 +29,26 @@ local HudText = require(ReplicatedStorage.Shared.Game.HudText)
 local LobbyActivityRules = require(ReplicatedStorage.Shared.Game.LobbyActivityRules)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Net = require(ReplicatedStorage.Shared.Net)
-local ParkRules = require(ReplicatedStorage.Shared.Game.ParkRules)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Role = require(ReplicatedStorage.Shared.Game.Role)
 local Seasons = require(ReplicatedStorage.Shared.Game.Seasons)
 local ShopLayout = require(ReplicatedStorage.Shared.Game.ShopLayout)
+local UiNavigation = require(ReplicatedStorage.Shared.Game.UiNavigation)
 local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
+local PopBusy = require(script.Parent.Parent.Lobby.PopBusy)
 local Settings = require(script.Parent.Parent.Settings)
 local Spectator = require(script.Parent.Parent.Spectate.Spectator)
 local Sync = require(script.Parent.Parent.Sync)
 local BattlePassWindow = require(script.Parent.BattlePassWindow)
 local Clock = require(script.Parent.Clock)
+local Focus = require(script.Parent.Focus)
 local KillFeed = require(script.Parent.KillFeed)
 local LockerWindow = require(script.Parent.LockerWindow)
-local OfferArt = require(script.Parent.OfferArt)
 local PayoutPopup = require(script.Parent.PayoutPopup)
 local QuestsWindow = require(script.Parent.QuestsWindow)
+local RewardsWindow = require(script.Parent.RewardsWindow)
 local RewardToasts = require(script.Parent.RewardToasts)
 local SettingsWindow = require(script.Parent.SettingsWindow)
 local ShopWindow = require(script.Parent.ShopWindow)
@@ -65,23 +69,36 @@ local NOTICE_SECONDS = 6
 -- The big words in the middle pop in: they start this much bigger and shrink to their size in this many seconds.
 local CENTER_POP_SCALE = 1.8
 local CENTER_POP_SECONDS = 0.3
--- Where the top of the "players left" badge is: just below the banner while the banner shows, else at the top.
-local BANNER_TOP = 6
-local BANNER_HEIGHT = 66
-local BADGE_GAP = 8
--- The coin counter's width (the friend bonus under it is as wide), and the coin boost's badge beside it. The counter
--- pops up a little when coins come in.
-local COUNTER_WIDTH = 196
-local BOOST_BADGE_WIDTH = 132
+-- The room above everything at the top, and between the parts of the column in the middle there.
+local TOP = 6
+local TOP_GAP = 8
+-- The coins, with the active bonuses as words under them.
+local COINS_WIDTH = 196
+local BONUS_HEIGHT = 22
 local COIN_POP_SCALE = 1.25
 local COIN_POP_SECONDS = 0.3
--- The buttons on the left stand in a column, in this order, in the middle of the screen's height but never higher than
--- just below the coin counter and the friend bonus.
-local COLUMN = { "Locker", "Shop", "Pass", "Quests", "Afk", "Settings" }
+-- The buttons on the left stand in a column, in this order, with the gear below them: in the middle of the screen's
+-- height, but never higher than just below the coins with both bonuses.
+local COLUMN = { "Shop", "Locker", "Rewards" }
 local BUTTON_SIZE = Style.MENU_SIZE
 local BUTTON_GAP = 10
 local COLUMN_LEFT = 12
-local COLUMN_HIGHEST = 96
+local COLUMN_HIGHEST = 108
+local GEAR = 48
+-- On a short screen (a phone held sideways, see UiScale.isShort) the gear stands beside the coins and the AFK switch
+-- beside the banner, both big enough for a thumb, so all of it fits in one row at the top.
+local SHORT_GEAR = 56
+local SHORT_GEAR_LEFT = COLUMN_LEFT + COINS_WIDTH + BUTTON_GAP
+local AFK_SIZE = Vector2.new(144, 40)
+local SHORT_AFK_SIZE = Vector2.new(144, 48)
+-- The banner: as wide as the coins (and the gear) beside it allow.
+local BANNER_HEIGHT = 66
+local BANNER_NARROWEST, BANNER_WIDEST = 240, 440
+-- The rewards at the top: as wide as the payout pop-up beside them allows (which is this wide with its room).
+local REWARD_NARROWEST, REWARD_WIDEST = 250, 440
+local PAYOUT_ROOM = 352
+-- The message about being AFK: this wide where the buttons on the left leave the room.
+local NOTICE_WIDEST = 520
 
 local Hud = {}
 
@@ -306,48 +323,79 @@ function Hud.mount(
 			return canvas() / scale()
 		end)
 
-		-- Where each button of the column on the left goes.
+		local short = derive(function(): boolean
+			return UiScale.isShort(area())
+		end)
+		-- How wide the banner is, and how wide the rewards under it are.
+		local bannerWidth = derive(function(): number
+			local beside = COLUMN_LEFT + COINS_WIDTH + BUTTON_GAP + (if short() then SHORT_GEAR + BUTTON_GAP else 0)
+			return math.clamp(area().X - 2 * beside, BANNER_NARROWEST, BANNER_WIDEST)
+		end)
+		local rewardWidth = derive(function(): number
+			return math.clamp(area().X - 2 * PAYOUT_ROOM, REWARD_NARROWEST, REWARD_WIDEST)
+		end)
+
+		local inPark = PopBusy()
+
+		-- A new player who was in a match sees the menus afterwards, even if they skipped the tutorial. This lasts for this
+		-- visit, only on their own screen: it pays nothing, and the server still knows the tutorial is not done.
+		local enteredMatch = source(false)
+		Vide.effect(function()
+			if role() == Role.Fighting then
+				enteredMatch(true)
+			end
+		end)
+
+		-- Where each button of the column on the left goes, and the gear under them.
 		local columnTop = derive(function(): number
-			local height = #COLUMN * BUTTON_SIZE.Y + (#COLUMN - 1) * BUTTON_GAP
+			if short() then
+				return COLUMN_HIGHEST
+			end
+			local height = #COLUMN * (BUTTON_SIZE.Y + BUTTON_GAP) + GEAR
 			return math.max(COLUMN_HIGHEST, math.floor((area().Y - height) / 2))
 		end)
+		local function inColumn(index: number): UDim2
+			return UDim2.fromOffset(COLUMN_LEFT, columnTop() + (index - 1) * (BUTTON_SIZE.Y + BUTTON_GAP))
+		end
 		local function placeOf(name: string): () -> UDim2
 			local index = table.find(COLUMN, name) :: number
 			return function(): UDim2
-				if UserInputService.TouchEnabled and area().Y < 570 then
-					return UDim2.fromOffset(
-						COLUMN_LEFT + math.floor((index - 1) / 3) * (BUTTON_SIZE.X + BUTTON_GAP),
-						COLUMN_HIGHEST + ((index - 1) % 3) * (BUTTON_SIZE.Y + BUTTON_GAP)
-					)
-				end
-				return UDim2.fromOffset(COLUMN_LEFT, columnTop() + (index - 1) * (BUTTON_SIZE.Y + BUTTON_GAP))
+				return inColumn(index)
 			end
 		end
 
-		-- The menus (Settings, Shop, Locker, Battle Pass and Quests): one window is open at a time ("" for none).
+		-- The menus (Shop, Locker, Rewards, the Battle Pass and the Quests that Rewards leads to, and Settings): one window
+		-- is open at a time ("" for none).
 		local menu = source("")
 		local function toggle(name: string)
 			menu(if menu() == name then "" else name)
 		end
-		-- The Shop, the Locker, the Battle Pass and the Quests open only in the lobby (also while a match runs without
-		-- the player), once their data is there. Their windows close when the player's match starts; Settings stays.
+		-- All but Settings open only in the lobby (also while a match runs without the player), once their data is there,
+		-- and while their buttons may show (see UiNavigation). Their windows close when the player's match starts.
 		local canShop = derive(function(): boolean
 			local now = role()
 			return profile() ~= nil and (now == Role.Lobby or now == Role.Sidelined)
 		end)
+		local primaryAllowed = derive(function(): boolean
+			local view = profile()
+			return UiNavigation.showPrimary(canShop(), view ~= nil and view.tutorialDone, enteredMatch(), inPark())
+		end)
 		Vide.effect(function()
-			if not canShop() then
+			if not primaryAllowed() then
 				local open = Vide.untrack(menu)
 				if open ~= "" and open ~= "Settings" then
 					menu("")
 				end
 			end
 		end)
-		-- A controller's selection that stays on a menu's button makes A press that button instead of jumping, so it is let
-		-- go when the player's match starts (Settings, which may stay open, keeps it).
+		-- Settings closes as well when the player's match starts; they can open it again during the fight. And a controller's
+		-- selection that stays on a button makes A press that button instead of jumping, so it is let go.
 		Vide.effect(function()
-			if role() ~= Role.Fighting or Vide.untrack(menu) == "Settings" then
+			if role() ~= Role.Fighting then
 				return
+			end
+			if Vide.untrack(menu) == "Settings" then
+				menu("")
 			end
 			local letGo = task.defer(function()
 				GuiService.SelectedObject = nil
@@ -358,37 +406,44 @@ function Hud.mount(
 				end
 			end)
 		end)
-		-- On a touch screen, Roblox's stick and jump button (and the punch button, which follows them) make room while one
-		-- of those windows is open: they would lie over its right side.
-		local windowOpen = derive(function(): boolean
-			return canShop() and menu() ~= ""
-		end)
+		-- On a touch screen, Roblox's stick and jump button (and the punch button, which follows them) make room while a
+		-- window is open: they would lie over its right side. Not during a fight: a player who opens Settings there can
+		-- still move and punch.
 		Vide.effect(function()
-			GuiService.TouchControlsEnabled = not windowOpen()
+			GuiService.TouchControlsEnabled = menu() == "" or role() == Role.Fighting
 			playerGui:SetAttribute("MenuVisible", menu() ~= "")
 		end)
 		Vide.cleanup(function()
 			GuiService.TouchControlsEnabled = true
 		end)
-		-- On a narrow screen the open shop needs the room of the buttons and counters on the left, which then hide.
+		-- On a short or narrow screen an open window needs the room of the coins and the buttons on the left, which then
+		-- hide.
 		local shopOpen = derive(function(): boolean
-			return menu() == "Shop" and canShop()
+			return menu() == "Shop" and primaryAllowed()
 		end)
 		local leftShows = derive(function(): boolean
-			if UserInputService.TouchEnabled and area().Y < 570 and menu() ~= "" then
+			if menu() == "" then
+				return true
+			elseif short() then
 				return false
 			end
+			local sides = 2 * (COLUMN_LEFT + BUTTON_SIZE.X + 14)
 			if shopOpen() then
-				return not ShopLayout.of(area()).covers
-					and area().X >= ShopLayout.LARGEST.X + 2 * (COLUMN_LEFT + BUTTON_SIZE.X + 14)
+				return not ShopLayout.of(area()).covers and area().X >= ShopLayout.LARGEST.X + sides
 			end
-			return menu() == "" or area().X >= 780 + 2 * (COLUMN_LEFT + BUTTON_SIZE.X + 14)
+			return area().X >= 780 + sides
 		end)
 		local showMenus = derive(function(): boolean
-			return canShop() and leftShows()
+			return primaryAllowed() and leftShows()
 		end)
-		local settingsParts = SettingsWindow(settings, menu, placeOf("Settings"), leftShows)
-		-- The Battle Pass button's dot: the player reached a tier they have not looked at yet.
+		-- (The gear stays in its place when the other buttons are hidden.)
+		local settingsParts = SettingsWindow(settings, menu, function(): UDim2
+			return if short() then UDim2.fromOffset(SHORT_GEAR_LEFT, TOP) else inColumn(#COLUMN + 1)
+		end, function(): number
+			return if short() then SHORT_GEAR else GEAR
+		end, leftShows)
+		-- For the dot on Rewards: the player reached a Battle Pass tier they have not looked at yet, or a weekly box waits
+		-- to be opened.
 		local passNews = derive(function(): boolean
 			local view = profile()
 			if view == nil then
@@ -397,16 +452,15 @@ function Hud.mount(
 			local season = Seasons.numberAt(Workspace:GetServerTimeNow())
 			return BattlePass.hasNew(BattlePass.current(view.pass, season))
 		end)
-		-- The Quests button's dot: a weekly box waiting to be opened.
 		local boxWaiting = derive(function(): boolean
 			local view = profile()
 			return view ~= nil and view.quests.boxes > 0
 		end)
-		-- The shop's open tab: "Picks" (this week's picks), "Robux" or a category; and the item it shows ("" for none).
+		-- The shop's open tab (one of ShopWindow's, or a category), and the item it shows ("" for none).
 		local shopTab = source(ShopWindow.PICKS)
 		local shopItem = source("")
 		local function openShop(tab: string, itemId: string?)
-			if canShop() then
+			if primaryAllowed() then
 				shopTab(tab)
 				shopItem(itemId or "")
 				menu("Shop")
@@ -414,11 +468,39 @@ function Hud.mount(
 		end
 
 		WeeklyShowcase(function(): boolean
-			return canShop() and menu() == ""
+			return primaryAllowed() and menu() == ""
 		end, function(id: string)
 			openShop(ShopWindow.PICKS, id)
 		end)
-		-- The coins counter, and whether a friend is in the server (the friend bonus).
+
+		-- Where a controller's selection goes when a window opens, and when it closes.
+		local function named(name: string): () -> string
+			return function(): string
+				return name
+			end
+		end
+		Focus.follow(
+			function(): Instance?
+				return playerGui:FindFirstChild("Hud")
+			end,
+			menu,
+			{
+				Shop = {
+					button = "ShopButton",
+					window = "ShopWindow",
+					first = function(): string
+						return UiNavigation.section(shopTab())
+					end,
+				},
+				Locker = { button = "LockerButton", window = "LockerWindow", first = named("Glove") },
+				Rewards = { button = "RewardsButton", window = "RewardsWindow", first = named("Pass") },
+				Pass = { button = "RewardsButton", window = "BattlePassWindow", first = named("Close") },
+				Quests = { button = "RewardsButton", window = "QuestsWindow", first = named("Open") },
+				Settings = { button = "SettingsButton", window = "SettingsWindow", first = named("Switch") },
+			}
+		)
+
+		-- The coins, and whether a friend is in the server (the friend bonus).
 		local coins = derive(function(): number?
 			local view = profile()
 			return if view ~= nil then view.coins else nil
@@ -437,25 +519,21 @@ function Hud.mount(
 			end
 			lastCoins = now
 		end)
-		local inPark = source(localPlayer:GetAttribute(ParkRules.PLAYING_ATTRIBUTE) ~= nil)
-		Vide.cleanup(localPlayer:GetAttributeChangedSignal(ParkRules.PLAYING_ATTRIBUTE):Connect(function()
-			inPark(localPlayer:GetAttribute(ParkRules.PLAYING_ATTRIBUTE) ~= nil)
-		end))
 		local hasFriend = source(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
 		Vide.cleanup(localPlayer:GetAttributeChangedSignal(FriendBonus.ATTRIBUTE):Connect(function()
 			hasFriend(localPlayer:GetAttribute(FriendBonus.ATTRIBUTE) == true)
 		end))
-		-- The counter stays out of the way during the player's own fight.
+		-- They show in the lobby, where they matter, but not during Punch-a-Pop.
 		local showCoins = derive(function(): boolean
-			return coins() ~= nil and role() ~= Role.Fighting and leftShows()
+			return coins() ~= nil and inLobby() and not inPark() and leftShows()
 		end)
-		-- How long the player's coin boost still runs, counted on the server's clock while its badge shows.
+		-- How long the player's coin boost still runs, counted on the server's clock while it shows.
 		local boostEndsAt = derive(function(): number
 			local view = profile()
 			return if view ~= nil then view.boostEndsAt else 0
 		end)
 		local boostClock = Clock.ticking(function(): boolean
-			return showCoins() and boostEndsAt() > 0
+			return showCoins() and primaryAllowed() and boostEndsAt() > 0
 		end)
 		local boostLeft = derive(function(): number
 			local ends = boostEndsAt()
@@ -464,8 +542,36 @@ function Hud.mount(
 
 		-- The reward pop-ups show in the lobby when no window is open and nothing big is in the middle of the screen.
 		local canShowRewards = derive(function(): boolean
-			return canShop() and menu() == "" and center() == ""
+			return primaryAllowed() and menu() == "" and center() == ""
 		end)
+
+		local showFriend = derive(function(): boolean
+			return showCoins() and primaryAllowed() and hasFriend()
+		end)
+		local showBoost = derive(function(): boolean
+			return showCoins() and primaryAllowed() and boostLeft() > 0
+		end)
+
+		-- The AFK switch. A fighter in the running match does not need it, and a player who is not AFK does not need it
+		-- during Punch-a-Pop.
+		local showAfk = derive(function(): boolean
+			return inLobby() and menu() == "" and (not inPark() or afk())
+		end)
+		local function afkButton(props: { [any]: any }): Instance
+			props.Name = "AfkButton"
+			props.Selected = afk
+			props.BackgroundColor3 = function(): Color3
+				return if afk() then AFK_ON else AFK_OFF
+			end
+			props.Text = function(): string
+				return if afk() then "AFK: Play" else "Sit out"
+			end
+			props.Visible = showAfk
+			props.Activated = function()
+				Net.setAfk:fire(not afk())
+			end
+			return button(props)
+		end
 
 		return create("ScreenGui")({
 			Name = "Hud",
@@ -486,60 +592,133 @@ function Hud.mount(
 				end,
 				create("UIScale")({ Scale = scale }),
 
-				-- The banner at the top.
-				panel({
-					Name = "Banner",
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new(0.5, 0, 0, BANNER_TOP),
-					Size = UDim2.fromOffset(440, BANNER_HEIGHT),
-					Visible = function(): boolean
-						return words().title ~= "" and (not inPark() or phase() ~= Phase.Waiting)
-					end,
-					text({
-						Name = "Title",
-						Position = UDim2.fromOffset(14, 5),
-						Size = UDim2.new(1, -28, 0, 34),
-						Comic = true,
-						StrokeThickness = 2.5,
-						Text = function(): string
-							return words().title
-						end,
+				-- The column in the middle at the top. What is hidden takes no room in it, and nothing in it can lie over
+				-- anything else.
+				create("Frame")({
+					Name = "Top",
+					Position = UDim2.fromOffset(0, TOP),
+					Size = UDim2.fromScale(1, 0),
+					BackgroundTransparency = 1,
+					create("UIListLayout")({
+						SortOrder = Enum.SortOrder.LayoutOrder,
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
+						Padding = UDim.new(0, TOP_GAP),
 					}),
-					text({
-						Name = "Subtitle",
-						Position = UDim2.fromOffset(14, 40),
-						Size = UDim2.new(1, -28, 0, 20),
-						StrokeThickness = 1.5,
-						Text = function(): string
-							return words().subtitle
+
+					-- The banner. (During Punch-a-Pop it does not say that the match waits for more players.)
+					panel({
+						Name = "Banner",
+						LayoutOrder = 1,
+						Size = function(): UDim2
+							return UDim2.fromOffset(bannerWidth(), BANNER_HEIGHT)
 						end,
+						Visible = function(): boolean
+							return words().title ~= "" and (not inPark() or phase() ~= Phase.Waiting)
+						end,
+						text({
+							Name = "Title",
+							Position = UDim2.fromOffset(14, 5),
+							Size = UDim2.new(1, -28, 0, 34),
+							Comic = true,
+							StrokeThickness = 2.5,
+							Text = function(): string
+								return words().title
+							end,
+						}),
+						text({
+							Name = "Subtitle",
+							Position = UDim2.fromOffset(14, 40),
+							Size = UDim2.new(1, -28, 0, 20),
+							StrokeThickness = 1.5,
+							Text = function(): string
+								return words().subtitle
+							end,
+						}),
 					}),
+
+					-- How many players are still in the fight.
+					panel({
+						Name = "AliveBadge",
+						LayoutOrder = 2,
+						Size = UDim2.fromOffset(210, 40),
+						BackgroundColor3 = Style.RED,
+						Radius = 20,
+						Visible = function(): boolean
+							return Phase.isMatchPhase(phase() :: Phase.Phase) and aliveCount() > 0
+						end,
+						text({
+							Name = "Count",
+							Position = UDim2.fromOffset(12, 5),
+							Size = UDim2.new(1, -24, 1, -10),
+							Comic = true,
+							Text = function(): string
+								return HudText.alive(aliveCount())
+							end,
+						}),
+					}),
+
+					-- The AFK switch, where the screen is tall enough.
+					Vide.switch(short)({
+						[false] = function(): Instance
+							return afkButton({ LayoutOrder = 3, Size = UDim2.fromOffset(AFK_SIZE.X, AFK_SIZE.Y) })
+						end,
+					}) :: any,
+
+					-- Switched to AFK for doing nothing.
+					panel({
+						Name = "AfkNotice",
+						LayoutOrder = 4,
+						Size = function(): UDim2
+							local room = area().X - 2 * (COLUMN_LEFT + BUTTON_SIZE.X + BUTTON_GAP)
+							return UDim2.fromOffset(math.min(NOTICE_WIDEST, room), 56)
+						end,
+						BackgroundColor3 = AFK_ON,
+						Visible = function(): boolean
+							return afkNotice() and inLobby() and afk() and menu() == ""
+						end,
+						text({
+							Position = UDim2.fromOffset(12, 6),
+							Size = UDim2.new(1, -24, 1, -12),
+							StrokeThickness = 1.5,
+							Text = `You did nothing for {Config.idle.matchesToAfk} matches, so you are AFK now. Tap AFK: Play to join again.`,
+						}),
+					}),
+
+					-- A reward earned in the lobby.
+					panel({
+						Name = "LobbyReward",
+						LayoutOrder = 5,
+						Size = function(): UDim2
+							return UDim2.fromOffset(rewardWidth(), 46)
+						end,
+						BackgroundColor3 = Style.GREEN,
+						Radius = 14,
+						Visible = function(): boolean
+							return lobbyReward() ~= "" and inLobby() and menu() == ""
+						end,
+						text({
+							Position = UDim2.fromOffset(12, 6),
+							Size = UDim2.new(1, -24, 1, -12),
+							StrokeThickness = 2,
+							Text = lobbyReward,
+						}),
+					}),
+
+					RewardToasts(canShowRewards, rewardWidth, { LayoutOrder = 6 }),
 				}),
 
-				-- How many players are still in the fight.
-				panel({
-					Name = "AliveBadge",
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = function(): UDim2
-						local top = if words().title ~= "" then BANNER_TOP + BANNER_HEIGHT + BADGE_GAP else BANNER_TOP
-						return UDim2.new(0.5, 0, 0, top)
+				-- On a short screen the AFK switch stands beside the banner.
+				Vide.switch(short)({
+					[true] = function(): Instance
+						return afkButton({
+							Position = function(): UDim2
+								local top = TOP + (BANNER_HEIGHT - SHORT_AFK_SIZE.Y) / 2
+								return UDim2.new(0.5, bannerWidth() / 2 + BUTTON_GAP, 0, top)
+							end,
+							Size = UDim2.fromOffset(SHORT_AFK_SIZE.X, SHORT_AFK_SIZE.Y),
+						})
 					end,
-					Size = UDim2.fromOffset(210, 40),
-					BackgroundColor3 = Style.RED,
-					Radius = 20,
-					Visible = function(): boolean
-						return Phase.isMatchPhase(phase() :: Phase.Phase) and aliveCount() > 0
-					end,
-					text({
-						Name = "Count",
-						Position = UDim2.fromOffset(12, 5),
-						Size = UDim2.new(1, -24, 1, -10),
-						Comic = true,
-						Text = function(): string
-							return HudText.alive(aliveCount())
-						end,
-					}),
-				}),
+				}) :: any,
 
 				-- The big words in the middle: 3, 2, 1, GO! and the winner.
 				text({
@@ -561,126 +740,66 @@ function Hud.mount(
 
 				KillFeed(),
 
-				-- The coin counter, at the top left, with a "+" that opens the shop's Robux tab (only where the shop opens).
+				-- The coins, and under them the bonuses that are active now.
 				panel({
 					Name = "Coins",
-					Position = UDim2.fromOffset(12, 6),
-					Size = UDim2.fromOffset(COUNTER_WIDTH, 44),
-					Radius = 22,
+					Position = UDim2.fromOffset(COLUMN_LEFT, TOP),
+					Size = function(): UDim2
+						local bonuses = (if showFriend() then 1 else 0) + (if showBoost() then 1 else 0)
+						return UDim2.fromOffset(COINS_WIDTH, 44 + bonuses * BONUS_HEIGHT)
+					end,
+					Radius = 18,
 					Visible = showCoins,
 					coinPop,
 					Style.coin(30, {
 						Name = "Coin",
 						AnchorPoint = Vector2.new(0, 0.5),
-						Position = UDim2.new(0, 8, 0.5, 0),
+						Position = UDim2.fromOffset(8, 22),
 					}),
 					text({
 						Name = "Amount",
 						Position = UDim2.fromOffset(46, 6),
-						Size = UDim2.new(1, -94, 1, -12),
+						Size = UDim2.new(1, -56, 0, 32),
 						TextXAlignment = Enum.TextXAlignment.Left,
 						Comic = true,
 						Text = function(): string
 							return HudText.number(coins() or 0)
 						end,
 					}),
-					Style.plus(34, {
-						Name = "GetCoins",
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -5, 0.5, 0),
-						Visible = canShop,
-						Activated = function()
-							openShop(ShopWindow.ROBUX)
-						end,
-					}),
-				}),
-
-				-- The coin boost, beside the coin counter while it runs: its badge and the time left. Pressing it opens the
-				-- shop's Robux tab.
-				panel({
-					Name = "Boost",
-					Position = UDim2.fromOffset(12 + COUNTER_WIDTH + 8, 6),
-					Size = UDim2.fromOffset(BOOST_BADGE_WIDTH, 44),
-					BackgroundColor3 = Style.ORANGE:Lerp(Style.PANEL, 0.45),
-					Radius = 22,
-					Visible = function(): boolean
-						return showCoins() and boostLeft() > 0
-					end,
-					create("Frame")({
-						Name = "Badge",
-						Position = UDim2.fromOffset(4, 3),
-						Size = UDim2.fromOffset(38, 38),
-						BackgroundTransparency = 1,
-						OfferArt.boost(38),
-					}),
 					text({
-						Name = "TimeLeft",
-						Position = UDim2.fromOffset(48, 8),
-						Size = UDim2.new(1, -58, 1, -16),
-						Comic = true,
-						Text = function(): string
-							return BoostRules.timeLeft(boostLeft())
-						end,
-					}),
-					create("TextButton")({
-						Name = "Open",
-						Size = UDim2.fromScale(1, 1),
-						BackgroundTransparency = 1,
-						Text = "",
-						Activated = function()
-							openShop(ShopWindow.ROBUX)
-						end,
-					}),
-				}),
-
-				-- The friend bonus, under the coin counter, while a friend is in the server.
-				panel({
-					Name = "FriendBonus",
-					Position = UDim2.fromOffset(12, 56),
-					Size = UDim2.fromOffset(COUNTER_WIDTH, 30),
-					BackgroundColor3 = Style.GREEN,
-					Radius = 15,
-					EdgeThickness = 2,
-					Visible = function(): boolean
-						return showCoins() and hasFriend()
-					end,
-					text({
-						Position = UDim2.fromOffset(8, 4),
-						Size = UDim2.new(1, -16, 1, -8),
-						StrokeThickness = 1.5,
+						Name = "FriendBonus",
+						Position = UDim2.fromOffset(8, 40),
+						Size = UDim2.new(1, -16, 0, BONUS_HEIGHT),
 						Text = `+{Config.rewards.friendBonusPercent}% friend bonus`,
+						Visible = showFriend,
+					}),
+					text({
+						Name = "Boost",
+						Position = function(): UDim2
+							return UDim2.fromOffset(8, 40 + (if showFriend() then BONUS_HEIGHT else 0))
+						end,
+						Size = UDim2.new(1, -16, 0, BONUS_HEIGHT),
+						TextColor3 = Style.GOLD,
+						Text = function(): string
+							return `Boost: {BoostRules.timeLeft(boostLeft())}`
+						end,
+						Visible = showBoost,
 					}),
 				}),
 
-				PayoutPopup(function(): Role.Role
-					return role() :: Role.Role
-				end, profile),
-				RewardToasts(canShowRewards),
+				-- (On a short screen it stays below the row at the top.)
+				PayoutPopup(
+					function(): Role.Role
+						return role() :: Role.Role
+					end,
+					profile,
+					area,
+					function(): number
+						return if short() then TOP + SHORT_GEAR + 4 else TOP
+					end
+				),
 
-				-- The AFK switch. A fighter in the running match does not need it.
-				button({
-					Name = "AfkButton",
-					Icon = "Afk",
-					Selected = function()
-						return afk()
-					end,
-					Position = placeOf("Afk"),
-					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
-					BackgroundColor3 = function(): Color3
-						return if afk() then AFK_ON else AFK_OFF
-					end,
-					Text = function(): string
-						return if afk() then "AFK: ON" else "AFK: OFF"
-					end,
-					Visible = function(): boolean
-						return role() ~= Role.Fighting and leftShows()
-					end,
-					Activated = function()
-						Net.setAfk:fire(not afk())
-					end,
-				}),
-
-				-- The Locker, the Shop, the Battle Pass and the Quests, above the AFK switch.
+				-- The three buttons. The Locker and Rewards have a dot when there is something new.
 				button({
 					Name = "LockerButton",
 					Icon = "Locker",
@@ -720,44 +839,26 @@ function Hud.mount(
 							openShop(ShopWindow.PICKS)
 						end
 					end,
-					Style.dot({
-						Visible = function(): boolean
-							local view = profile()
-							return view ~= nil and Cosmetics.canAffordSomething(view)
-						end,
-					}),
 				}),
 				button({
-					Name = "PassButton",
-					Icon = "Pass",
-					Selected = function()
-						return menu() == "Pass"
+					Name = "RewardsButton",
+					Icon = "Rewards",
+					Selected = function(): boolean
+						return menu() == "Rewards" or menu() == "Pass" or menu() == "Quests"
 					end,
-					Position = placeOf("Pass"),
+					Position = placeOf("Rewards"),
 					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
 					BackgroundColor3 = Color3.fromRGB(255, 182, 30),
-					Text = "Pass",
+					Text = "Rewards",
 					Visible = showMenus,
 					Activated = function()
-						toggle("Pass")
+						toggle("Rewards")
 					end,
-					Style.dot({ Visible = passNews }),
-				}),
-				button({
-					Name = "QuestsButton",
-					Icon = "Quests",
-					Selected = function()
-						return menu() == "Quests"
-					end,
-					Position = placeOf("Quests"),
-					Size = UDim2.fromOffset(BUTTON_SIZE.X, BUTTON_SIZE.Y),
-					BackgroundColor3 = Color3.fromRGB(22, 209, 204),
-					Text = "Quests",
-					Visible = showMenus,
-					Activated = function()
-						toggle("Quests")
-					end,
-					Style.dot({ Visible = boxWaiting }),
+					Style.dot({
+						Visible = function(): boolean
+							return UiNavigation.rewardNews(passNews(), boxWaiting())
+						end,
+					}),
 				}),
 
 				settingsParts.button,
@@ -775,22 +876,39 @@ function Hud.mount(
 				LockerWindow({
 					profile = profile,
 					visible = function(): boolean
-						return menu() == "Locker" and canShop()
+						return menu() == "Locker" and primaryAllowed()
 					end,
 					area = area,
 					onClose = function()
 						menu("")
 					end,
-					-- A Robux exclusive is on the Robux tab, anything else sold in the shop on its category's tab. The shop opens
+					-- A Robux exclusive opens Robux; a coin item opens Cosmetics filtered to its category. The shop opens
 					-- with the item chosen.
 					openShop = function(item: Catalogue.Item)
 						openShop(if item.source == "Robux" then ShopWindow.ROBUX else item.category, item.id)
 					end,
 				}),
+				RewardsWindow({
+					visible = function(): boolean
+						return menu() == "Rewards" and primaryAllowed()
+					end,
+					area = area,
+					passNews = passNews,
+					boxWaiting = boxWaiting,
+					openPass = function()
+						menu("Pass")
+					end,
+					openQuests = function()
+						menu("Quests")
+					end,
+					onClose = function()
+						menu("")
+					end,
+				}),
 				BattlePassWindow({
 					profile = profile,
 					visible = function(): boolean
-						return menu() == "Pass" and canShop()
+						return menu() == "Pass" and primaryAllowed()
 					end,
 					area = area,
 					onClose = function()
@@ -800,7 +918,7 @@ function Hud.mount(
 				QuestsWindow({
 					profile = profile,
 					visible = function(): boolean
-						return menu() == "Quests" and canShop()
+						return menu() == "Quests" and primaryAllowed()
 					end,
 					area = area,
 					onClose = function()
@@ -808,7 +926,7 @@ function Hud.mount(
 					end,
 				}),
 
-				-- The tutorial prompt.
+				-- The tutorial prompt, for a new player. After a real fight the sign beside the dummy is enough.
 				panel({
 					Name = "Tutorial",
 					AnchorPoint = Vector2.new(0.5, 0.5),
@@ -816,9 +934,8 @@ function Hud.mount(
 					Size = UDim2.fromOffset(460, 86),
 					BackgroundColor3 = Style.RED,
 					Radius = 16,
-					-- (Not during a round of Punch-a-Pop: there are other things to punch then.)
 					Visible = function(): boolean
-						return showTutorial() and not inPark()
+						return showTutorial() and not enteredMatch() and not inPark() and menu() == ""
 					end,
 					text({
 						Name = "Title",
@@ -838,27 +955,6 @@ function Hud.mount(
 						Text = function(): string
 							return punchHint(preferredInput())
 						end,
-					}),
-				}),
-
-				-- A reward earned in the lobby. It stands below the message about being AFK.
-				panel({
-					Name = "LobbyReward",
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = function(): UDim2
-						return UDim2.new(0.5, 0, 0, if afkNotice() then 196 else 142)
-					end,
-					Size = UDim2.fromOffset(380, 46),
-					BackgroundColor3 = Style.GREEN,
-					Radius = 14,
-					Visible = function(): boolean
-						return lobbyReward() ~= "" and inLobby()
-					end,
-					text({
-						Position = UDim2.fromOffset(12, 6),
-						Size = UDim2.new(1, -24, 1, -12),
-						StrokeThickness = 2,
-						Text = lobbyReward,
 					}),
 				}),
 
@@ -916,22 +1012,6 @@ function Hud.mount(
 					Activated = function()
 						Net.backToLobby:fire()
 					end,
-				}),
-
-				-- Switched to AFK for doing nothing. It stands below the "players left" badge.
-				panel({
-					Name = "AfkNotice",
-					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new(0.5, 0, 0, 132),
-					Size = UDim2.fromOffset(520, 56),
-					BackgroundColor3 = AFK_ON,
-					Visible = afkNotice,
-					text({
-						Position = UDim2.fromOffset(12, 6),
-						Size = UDim2.new(1, -24, 1, -12),
-						StrokeThickness = 1.5,
-						Text = `You did nothing for {Config.idle.matchesToAfk} matches, so you are AFK now. Tap AFK to play again.`,
-					}),
 				}),
 
 				-- The player's data could not be loaded.

@@ -2,7 +2,7 @@
 
 -- The reward pop-ups in the lobby (stage 9): after a match (or when the premium pass is bought), a pop-up at the top of
 -- the screen for each quest done, the weekly box earned, each Battle Pass tier reached and what it gave, and each title
--- earned (the coins of several pass tiers come in one). They wait until the player is back in the lobby with no window
+-- earned (the coins of several pass tiers come in one). They are the last in the HUD's column at the top. They wait until the player is back in the lobby with no window
 -- open and nothing big in the middle of the screen, show Config.hud.toastsAtOnce at a time, each for
 -- Config.hud.toastSeconds, and a tap closes one sooner. The rewards are already the player's: the pop-ups only say so.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,11 +21,9 @@ local Style = require(script.Parent.Style)
 local create = Vide.create
 local source = Vide.source
 
--- A pop-up's size and its picture's, where the first one's top is (below the banner), and the gap between them.
-local WIDTH = 440
+-- A pop-up's height and its picture's size, and the gap between two pop-ups.
 local HEIGHT = 64
 local PICTURE = 52
-local TOP = 80
 local GAP = 8
 -- A pop-up pops in: it starts this much smaller and grows to its size in this many seconds.
 local POP_SCALE = 0.6
@@ -124,8 +122,9 @@ local function picture(toast: RewardNotes.Toast): Instance
 	return holder
 end
 
--- The pop-ups, to put on the HUD. `canShow` says when they may show (in the lobby, with no window open).
-local function RewardToasts(canShow: () -> boolean): Instance
+-- The pop-ups, to put on the HUD. `canShow` says when they may show (in the lobby, with no window open), and `width` how
+-- wide they are. Set where they go with the props.
+local function RewardToasts(canShow: () -> boolean, width: () -> number, props: { [any]: any }): Instance
 	local waiting: { RewardNotes.Toast } = {}
 	local shown = source({} :: { Shown })
 	local count = 0
@@ -182,7 +181,9 @@ local function RewardToasts(canShow: () -> boolean): Instance
 		return create("TextButton")({
 			Name = "Toast",
 			LayoutOrder = entry.order,
-			Size = UDim2.fromOffset(WIDTH, HEIGHT),
+			Size = function(): UDim2
+				return UDim2.fromOffset(width(), HEIGHT)
+			end,
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
 			Text = "",
@@ -219,21 +220,22 @@ local function RewardToasts(canShow: () -> boolean): Instance
 		})
 	end
 
-	return create("Frame")({
-		Name = "RewardToasts",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, TOP),
-		Size = UDim2.fromOffset(WIDTH, Config.hud.toastsAtOnce * (HEIGHT + GAP)),
-		BackgroundTransparency = 1,
-		ZIndex = 4,
-		Visible = canShow,
+	props.Name = "RewardToasts"
+	props.Size = function(): UDim2
+		return UDim2.fromOffset(width(), Config.hud.toastsAtOnce * (HEIGHT + GAP))
+	end
+	props.BackgroundTransparency = 1
+	props.Visible = canShow
+	table.insert(
+		props,
 		create("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			Padding = UDim.new(0, GAP),
-		}),
-		Vide.values(shown, view),
-	})
+		})
+	)
+	table.insert(props, Vide.values(shown, view) :: any)
+	return create("Frame")(props)
 end
 
 return RewardToasts

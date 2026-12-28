@@ -1,8 +1,8 @@
 --!strict
 
--- The "This week" tab: a banner of the sea with the rarest of this week's picks on it, a big card for each pick, and
--- when there are new ones. The picks are worked out again each time the tab opens, and are the same in every server all
--- week. There is no countdown: everything on these cards is for sale on its own tab every day.
+-- The Featured tab: a banner of the sea with the rarest of this week's picks on it, a big card for each pick, and when
+-- there are new ones. The picks are worked out again each time the tab opens, and are the same in every server all week.
+-- There is no countdown: everything on these cards is for sale on the Cosmetics tab every day.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -23,7 +23,7 @@ local create = Vide.create
 local derive = Vide.derive
 
 -- The banner's height with the room under it, and the lowest page that has room for it, in pixels. (On a phone the cards
--- get that room: there the tab itself says "This week".)
+-- get that room.)
 local BANNER, BANNER_GAP = 142, 12
 local BANNER_FROM = 440
 -- The banner's picture: its size, and how far it comes out above the banner.
@@ -33,6 +33,8 @@ local FOOTER = 28
 -- The cards: the narrowest and the tallest one gets, and the room between them.
 local NARROWEST, TALLEST = 190, 330
 local CARD_GAP = 14
+-- On a card this many times as wide as it is tall, the picture stands beside the words.
+local WIDE_FROM = 1.2
 local MARGIN = ShopStyle.SCROLL_MARGIN
 
 local SKY = ColorSequence.new({
@@ -160,6 +162,11 @@ local function WeekPage(shop: ShopContext.Shop): Instance
 		return UDim2.fromOffset(wide, math.min(TALLEST, page.Y - top() - FOOTER - 2 * MARGIN))
 	end)
 
+	local function isWide(): boolean
+		local size = cell()
+		return size.X.Offset > WIDE_FROM * size.Y.Offset
+	end
+
 	local cards: { Instance } = {}
 	for order, item in picks do
 		table.insert(
@@ -168,6 +175,7 @@ local function WeekPage(shop: ShopContext.Shop): Instance
 				item = item,
 				order = order,
 				big = true,
+				wide = isWide,
 				chosen = function(): boolean
 					return shop.chosen() == item.id
 				end,

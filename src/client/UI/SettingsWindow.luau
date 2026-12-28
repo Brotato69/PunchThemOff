@@ -1,9 +1,9 @@
 --!strict
 
--- The settings: a button on the left of the screen opens a window with three switches (screen shake, music and sound
--- effects), each green "ON" or grey "OFF". A switch works at once and the server saves it for next time. The button
--- only shows once the player's saved switches have arrived, so a switch never shows the wrong way round. Like the Shop
--- and the Locker, it is one of the HUD's menus, of which one is open at a time.
+-- The settings: a small button with a gear opens a window with three switches (screen shake, music and sound effects),
+-- each green "ON" or grey "OFF". A switch works at once and the server saves it for next time. The button only shows once
+-- the player's saved switches have arrived, so a switch never shows the wrong way round. Like the Shop and the Locker, it
+-- is one of the HUD's menus, of which one is open at a time; it can also be opened during a fight.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
@@ -80,12 +80,13 @@ export type Parts = {
 	window: Instance,
 }
 
--- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none), and `position` where
--- the button goes (in the HUD's column of buttons on the left). It shows while `leftShows` (see the HUD).
+-- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none), `position` where the
+-- button goes, and `size` how big it is. It shows while `leftShows` (see the HUD).
 local function SettingsWindow(
 	settings: Settings.Settings,
 	menu: Vide.Source<string>,
 	position: () -> UDim2,
+	size: () -> number,
 	leftShows: () -> boolean
 ): Parts
 	local function open(): boolean
@@ -101,9 +102,11 @@ local function SettingsWindow(
 		Icon = "Settings",
 		Selected = open,
 		Position = position,
-		Size = UDim2.fromOffset(Style.MENU_SIZE.X, Style.MENU_SIZE.Y),
+		Size = function(): UDim2
+			return UDim2.fromOffset(size(), size())
+		end,
 		BackgroundColor3 = Color3.fromRGB(47, 159, 255),
-		Text = "Settings",
+		Text = "",
 		Visible = function(): boolean
 			return ready() and leftShows()
 		end,

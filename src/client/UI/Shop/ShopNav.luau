@@ -1,8 +1,7 @@
 --!strict
 
--- The shop's tabs. In a column on the left each has a picture and its name; in a strip under the title (on a phone) only
--- the name, and a strip that is too long for the screen can be swiped. The open tab is coral. A tab with something the
--- player can buy has a red dot.
+-- The shop's three tabs. In a column on the left each has a picture and its name; in a strip under the title (on a phone)
+-- only the name, and a strip that is too long for the screen can be swiped. The open tab is coral.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
@@ -27,8 +26,6 @@ local STRIP_LETTERS = 21
 export type Tab = {
 	id: string,
 	name: string,
-	-- Whether it has a dot.
-	dot: () -> boolean,
 }
 
 export type Props = {
@@ -36,6 +33,8 @@ export type Props = {
 	open: () -> string,
 	choose: (id: string) -> (),
 	layout: () -> ShopLayout.Layout,
+	-- How wide the strip is.
+	width: () -> number,
 }
 
 local function button(props: Props, tab: Tab, content: { Instance }, place: { [any]: any }): Instance
@@ -57,14 +56,6 @@ local function button(props: Props, tab: Tab, content: { Instance }, place: { [a
 		end, function(): number
 			return if isOpen() then 3 else 1
 		end)
-	)
-	table.insert(
-		place,
-		ShopStyle.dot({
-			Position = UDim2.new(1, -7, 0, 6),
-			ZIndex = 5,
-			Visible = tab.dot,
-		})
 	)
 	return ShopStyle.button(place)
 end
@@ -133,7 +124,7 @@ local function strip(props: Props): Instance
 		needed[index] = math.ceil(size.X) + STRIP_ROOM
 	end
 	local widths = Vide.derive(function(): { number }
-		return ShopLayout.tabWidths(props.layout().size.X - 2 * STRIP_EDGE, needed, STRIP_GAP)
+		return ShopLayout.tabWidths(props.width() - 2 * STRIP_EDGE, needed, STRIP_GAP)
 	end)
 	local buttons: { Instance } = {}
 	local byTab: { [string]: GuiObject } = {}
@@ -181,8 +172,8 @@ local function strip(props: Props): Instance
 		}),
 		buttons,
 	}) :: ScrollingFrame
-	-- The open tab is brought into sight (the "+" on the coins opens the last one). After a moment, once the tabs have
-	-- their places.
+	-- The open tab is brought into sight (the Locker can open the shop on the last one). After a moment, once the tabs
+	-- have their places.
 	Vide.effect(function()
 		local open: GuiObject? = byTab[props.open()]
 		if open == nil then

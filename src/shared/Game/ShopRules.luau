@@ -46,7 +46,7 @@ function ShopRules.left(coins: number, price: number): number
 	return math.max(0, coins - price)
 end
 
--- The pick on the banner of the "This week" tab: the rarest one, and the first of them if several are as rare.
+-- The pick on the banner of the Featured tab: the rarest one, and the first of them if several are as rare.
 function ShopRules.star(picks: { Catalogue.Item }): Catalogue.Item?
 	local star: Catalogue.Item? = nil
 	local highest = 0
@@ -58,16 +58,6 @@ function ShopRules.star(picks: { Catalogue.Item }): Catalogue.Item?
 		end
 	end
 	return star
-end
-
--- The item a list of cards shows in its panel: the chosen one, or the first card while none of them is chosen.
-function ShopRules.shown(items: { Catalogue.Item }, chosen: string): Catalogue.Item?
-	for _, item in items do
-		if item.id == chosen then
-			return item
-		end
-	end
-	return items[1]
 end
 
 return ShopRules

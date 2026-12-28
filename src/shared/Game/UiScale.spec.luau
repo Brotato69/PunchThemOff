@@ -34,6 +34,19 @@ describe("UiScale", function()
 		expect(UiScale.forHeight(0 / 0)).toBe(1)
 	end)
 
+	it("calls every phone held sideways short, and no tablet, computer or television", function()
+		-- (Roblox's own bar takes the top 58 pixels.)
+		local function short(width: number, height: number): boolean
+			return UiScale.isShort(Vector2.new(width, height - 58) / UiScale.forHeight(height))
+		end
+		for _, phone in { { 568, 320 }, { 667, 375 }, { 705, 338 }, { 844, 390 }, { 932, 430 } } do
+			expect(short(phone[1], phone[2])).toBe(true)
+		end
+		for _, other in { { 1024, 768 }, { 1180, 820 }, { 1280, 720 }, { 1366, 768 }, { 1920, 1080 }, { 700, 900 } } do
+			expect(short(other[1], other[2])).toBe(false)
+		end
+	end)
+
 	it("gives a menu window its largest size on a big enough screen, below the banner", function()
 		-- A 1080p screen: the HUD is drawn at 1.2, so it has 1600 x 900 of its own units.
 		local size, middle = UiScale.window(Vector2.new(1600, 900), Vector2.new(760, 560))

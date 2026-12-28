@@ -44,13 +44,12 @@ local function text(title: string, subtitle: string, center: string): Text
 	return { title = title, subtitle = subtitle, center = center }
 end
 
+-- How an AFK player joins again: the switch says "AFK: Play" then.
+local AFK = "You are AFK. Tap AFK: Play to join"
+
 -- What a player who is not in the running match is told.
 local function sidelined(facts: Facts): Text
-	return text(
-		"Match in progress",
-		if facts.afk then "You are AFK. Tap AFK to join the next match." else "You join the next match",
-		""
-	)
+	return text("Match in progress", if facts.afk then AFK else "You join the next match", "")
 end
 
 function HudText.describe(facts: Facts): Text
@@ -89,7 +88,7 @@ function HudText.describe(facts: Facts): Text
 	local ready = if facts.waitingCount >= facts.minPlayers
 		then `{players(facts.waitingCount)} ready`
 		else `{facts.waitingCount}/{facts.minPlayers} players ready`
-	return text("Waiting for players", if facts.afk then "You are AFK. Tap AFK to join matches." else ready, "")
+	return text("Waiting for players", if facts.afk then AFK else ready, "")
 end
 
 -- The alive counter during a match: how many players are still in it.

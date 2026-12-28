@@ -17,6 +17,15 @@ function UiScale.forHeight(screenHeight: number): number
 	return math.clamp(screenHeight / UiScale.DESIGN_HEIGHT, UiScale.SMALLEST, UiScale.LARGEST)
 end
 
+-- Below this height, in the HUD's units, a screen is short: a phone held sideways. There the HUD keeps to the top row, so
+-- the middle of the screen and the corners for the thumbs stay free. Tablets and computers are never short.
+UiScale.SHORT = 570
+
+-- Whether a HUD of `area` (its size in the HUD's units: the drawing area divided by the scale) is on a short screen.
+function UiScale.isShort(area: Vector2): boolean
+	return area.Y < UiScale.SHORT
+end
+
 -- A menu window (the Shop, the Locker) stays clear of the buttons on the left (and as far from the right edge, so it
 -- stays in the middle) and a little away from the bottom, in the HUD's units. It stays below the banner at the top when
 -- the screen has room for its full height there; on a shorter screen it goes over the banner to be as tall as it can.

@@ -1,13 +1,15 @@
 --!strict
 
--- A small window over the shop: the chosen item, or the question before an expensive purchase. The shop behind it is
--- dimmed and cannot be pressed; pressing it closes the small window. A controller's selection starts on one of the small
--- window's buttons, stays inside it, and goes back to where it was when it closes.
+-- A small window over the shop: the chosen item, the filter, or the question before an expensive purchase. The shop
+-- behind it is dimmed and cannot be pressed; pressing it closes the small window. A controller's selection starts on one
+-- of the small window's buttons, stays inside it, and goes back to where it was when it closes.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local Focus = require(script.Parent.Parent.Focus)
 local ShopStyle = require(script.Parent.ShopStyle)
 
 local create = Vide.create
@@ -66,24 +68,7 @@ local function Overlay(props: Props): Instance
 		props.content :: any,
 	}) :: Frame
 
-	-- A controller's selection moves in, and goes back once the small window has gone.
-	local before = GuiService.SelectedObject
-	if before ~= nil then
-		local moving = task.defer(function()
-			local first = box:FindFirstChild(props.first, true)
-			if first ~= nil and first:IsA("GuiObject") then
-				GuiService.SelectedObject = first
-			end
-		end)
-		Vide.cleanup(function()
-			if coroutine.status(moving) == "suspended" then
-				task.cancel(moving)
-			end
-			GuiService.SelectedObject = if before:IsDescendantOf(game) then before else nil
-		end)
-	end
-
-	return create("TextButton")({
+	local shade = create("TextButton")({
 		Name = props.name,
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = ShopStyle.INK,
@@ -97,6 +82,28 @@ local function Overlay(props: Props): Instance
 		ShopStyle.corner(ShopStyle.WINDOW_ROUND),
 		box,
 	})
+
+	-- A controller's selection moves in, and goes back once the small window has gone: to the shop's cross when what was
+	-- selected cannot be seen any more (the Locker opens the shop with an item on top of it).
+	local before = GuiService.SelectedObject
+	if before ~= nil or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		local behind: Instance? = nil
+		local moving = task.defer(function()
+			behind = shade.Parent
+			GuiService.SelectedObject = Focus.find(box, props.first) or before
+		end)
+		Vide.cleanup(function()
+			if coroutine.status(moving) == "suspended" then
+				task.cancel(moving)
+			end
+			if before ~= nil and Focus.isShown(before) then
+				GuiService.SelectedObject = before
+			else
+				GuiService.SelectedObject = if behind ~= nil then Focus.find(behind, "Close") else nil
+			end
+		end)
+	end
+	return shade
 end
 
 return Overlay

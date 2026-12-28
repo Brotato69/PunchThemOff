@@ -1,8 +1,8 @@
 --!strict
 
--- What the lobby's menu windows (the Shop and the Locker) share: a panel in the middle of the room below the banner, as
--- big as the screen allows up to a size of its own (see UiScale.window), that pops in when it opens; its title and a
--- red Close button at the top; and a line at the bottom for short messages, which go away by themselves.
+-- What the lobby's menu windows (all but the Shop) share: a panel in the middle of the room below the banner, as big as
+-- the screen allows up to a size of its own (see UiScale.window), that pops in when it opens; its title and a red Close
+-- button at the top; and a line at the bottom for short messages, which go away by themselves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -78,6 +78,14 @@ function MenuWindow.frame(title: string, onClose: () -> (), props: { [any]: any 
 	local icon = if title == "Battle Pass" then "Pass" else title
 	props.BackgroundColor3 = ShopStyle.NAVY
 	props.BorderSizePixel = 0
+	-- (A press on the window itself stays in it, instead of punching in the lobby behind it; and a controller's selection
+	-- stays in it, instead of walking on to the HUD's buttons.)
+	props.Active = true
+	props.SelectionGroup = true
+	props.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+	props.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+	props.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+	props.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 	table.insert(props, ShopStyle.corner(ShopStyle.WINDOW_ROUND))
 	table.insert(props, ShopStyle.shadow(16))
 	table.insert(props, ShopStyle.edge(ShopStyle.INK, 3))
@@ -100,7 +108,7 @@ function MenuWindow.frame(title: string, onClose: () -> (), props: { [any]: any 
 			Name = "Emblem",
 			Position = UDim2.fromOffset(12, 7),
 			Size = UDim2.fromOffset(44, 40),
-			BackgroundColor3 = if icon == "Pass"
+			BackgroundColor3 = if icon == "Pass" or icon == "Rewards"
 				then ShopStyle.GOLD
 				elseif icon == "Locker" then Style.PURPLE
 				elseif icon == "Quests" then ShopStyle.TURQUOISE

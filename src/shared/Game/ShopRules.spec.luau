@@ -86,13 +86,4 @@ describe("ShopRules", function()
 		expect(ShopRules.star({ copper })).toBe(copper)
 		expect(ShopRules.star({})).toBeNil()
 	end)
-
-	it("shows the chosen card, or the first one while none of them is chosen", function()
-		local gloves = Catalogue.forSale("Glove")
-		expect(ShopRules.shown(gloves, "glove_gold")).toBe(item("glove_gold"))
-		expect(ShopRules.shown(gloves, "")).toBe(gloves[1])
-		-- An item of another tab is not one of these cards.
-		expect(ShopRules.shown(gloves, "spring_copper")).toBe(gloves[1])
-		expect(ShopRules.shown({}, "glove_gold")).toBeNil()
-	end)
 end)

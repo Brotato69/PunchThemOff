@@ -150,32 +150,6 @@ describe("Cosmetics", function()
 		expect(Cosmetics.equip(locker, "Glove", "glove_lava")).toBe("Equipped")
 	end)
 
-	it("knows when the shop has something the player can afford", function()
-		expect(Cosmetics.canAffordSomething(wallet(199))).toBe(false)
-		expect(Cosmetics.canAffordSomething(wallet(200))).toBe(true)
-		local mine = wallet(1000)
-		for _, id in { "glove_ocean", "spring_candy", "hit_ice", "splash_bubbles", "text_classic" } do
-			expect(Cosmetics.buy(mine, id)).toBe("Bought")
-		end
-		-- Every Common is owned, and 0 coins are left.
-		expect(mine.coins).toBe(0)
-		mine.coins = 599
-		expect(Cosmetics.canAffordSomething(mine)).toBe(false)
-		mine.coins = 600
-		expect(Cosmetics.canAffordSomething(mine)).toBe(true)
-	end)
-
-	it("knows which of the shop's tabs has something the player can afford", function()
-		local mine = wallet(200)
-		expect(Cosmetics.canAffordSomething(mine, "Glove")).toBe(true)
-		expect(Cosmetics.canAffordSomething(mine, "Title")).toBe(false)
-		expect(Cosmetics.buy(mine, "glove_ocean")).toBe("Bought")
-		-- The only Common glove is owned, and the next costs 600; a Common spring costs 200.
-		mine.coins = 599
-		expect(Cosmetics.canAffordSomething(mine, "Glove")).toBe(false)
-		expect(Cosmetics.canAffordSomething(mine, "Spring")).toBe(true)
-	end)
-
 	it("knows when anything in the Locker is new", function()
 		local mine = wallet(200)
 		expect(Cosmetics.anyNew(mine.locker)).toBe(false)

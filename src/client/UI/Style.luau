@@ -115,8 +115,7 @@ function Style.coin(size: number, props: { [any]: any }): Instance
 	return create("Frame")(props)
 end
 
--- The small red dot with a "!" on a button that has something new or affordable behind it (as Bombastic's shop
--- alerts). Put it in a Style.button's props and set its `Visible`; it sits on the button's top right corner.
+-- The small red dot with a "!" on a button that has something new behind it (as Bombastic's shop alerts). Put it in a Style.button's props and set its `Visible`; it sits on the button's top right corner.
 function Style.dot(props: { [any]: any }): Instance
 	props.Name = props.Name or "Dot"
 	props.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -209,7 +208,7 @@ local function raised(props: { [any]: any }, radius: number, lip: number, conten
 	end
 	props.TextTransparency = 1
 	table.insert(props, Style.corner(radius))
-	table.insert(props, Style.edge(if lip < 4 then 2 else 3))
+	table.insert(props, Style.edge())
 	table.insert(props, Vide.changed("GuiState", state) :: any)
 	table.insert(
 		props,
@@ -261,7 +260,13 @@ function Style.button(props: { [any]: any }): Instance
 	local content = takeContent(props)
 	local elements: { Instance } = {}
 	if icon then
-		table.insert(elements, ButtonIcon(icon))
+		local picture = ButtonIcon(icon) :: Frame
+		if props.Text == "" then
+			-- A button with only a picture has it in its middle.
+			picture.AnchorPoint = Vector2.new(0.5, 0.5)
+			picture.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		table.insert(elements, picture)
 	end
 	if props.Text ~= "" then
 		local left = if icon then 41 elseif round then 11 else 7
@@ -293,36 +298,6 @@ function Style.button(props: { [any]: any }): Instance
 		)
 	end
 	return raised(props, if round then 500 else 12, if icon or round then 5 else 4, elements)
-end
-
--- A small green button with a "+", `size` pixels across, on a coin counter: it opens the shop's Robux tab. Set where it
--- goes and what it does (`Activated`) with the props.
-function Style.plus(size: number, props: { [any]: any }): Instance
-	props.Name = props.Name or "Plus"
-	props.Size = UDim2.fromOffset(size, size)
-	props.BackgroundColor3 = Style.GREEN
-	props.BorderSizePixel = 0
-	props.Text = ""
-	-- The sign is two bars (a letter's "+" comes out too small): first its dark outline, then the white bars over it.
-	local outline = math.max(2, size / 12)
-	for layer, look in { { color = Style.OUTLINE, grow = 2 * outline }, { color = Style.WHITE, grow = 0 } } do
-		for _, share in { Vector2.new(0.6, 0.2), Vector2.new(0.2, 0.6) } do
-			table.insert(
-				props,
-				create("Frame")({
-					Name = "Sign",
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.new(share.X, look.grow, share.Y, look.grow),
-					BackgroundColor3 = look.color,
-					BorderSizePixel = 0,
-					ZIndex = layer,
-					Style.corner(2),
-				})
-			)
-		end
-	end
-	return raised(props, math.floor(size / 3), 3, takeContent(props))
 end
 
 return Style

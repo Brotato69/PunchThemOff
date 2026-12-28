@@ -3,8 +3,8 @@
 -- The shop's Robux tab (stage 10): the four coin bundles, the coin boost and the three exclusive cosmetics. Each button
 -- shows the price Roblox has for the offer (see Prices), or "Coming soon" while it is not made on Roblox yet. Pressing a
 -- price opens Roblox's own purchase prompt; the server pays what was bought, and a pop-up says so once the shop is
--- closed. The boost says how long a running boost still lasts, and an exclusive the player owns says Equip or Equipped,
--- as everywhere in the shop.
+-- closed. The boost says how long a running boost still lasts. An exclusive is a cosmetic: its card opens its window with
+-- the preview and the one button that buys it or puts it on, as everywhere in the shop.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
@@ -37,9 +37,10 @@ local BUTTON, THUMB_BUTTON = 42, 52
 -- The coin boost's bar: its height, and the narrowest one that has room for how long it lasts.
 local BOOST = 68
 local BOOST_MINUTES_FROM = 640
--- An exclusive's card: the narrowest, and its height without its button.
+-- An exclusive's card: the narrowest and its height, with the lines for what kind of thing it is and for its price.
 local EXCLUSIVE_NARROWEST = 232
-local EXCLUSIVE = 92
+local EXCLUSIVE = 128
+local EXCLUSIVE_KIND, EXCLUSIVE_PRICE = 19, 28
 
 -- A crown, for the exclusives' ribbon.
 local function crown(): Instance
@@ -274,26 +275,27 @@ local function RobuxPage(shop: ShopContext.Shop): Instance
 	})
 
 	local function exclusiveCard(item: Catalogue.Item, order: number): Instance
+		local state = Vide.source(Enum.GuiState.Idle :: Enum.GuiState)
 		return create("TextButton")({
 			Name = item.id,
 			LayoutOrder = order,
 			AutoButtonColor = false,
-			-- (A controller selects the picture.)
-			Selectable = false,
+			Selectable = true,
 			BackgroundColor3 = ShopStyle.CARD,
 			BorderSizePixel = 0,
 			Text = "",
 			Activated = function()
 				shop.chosen(item.id)
 			end,
+			Vide.changed("GuiState", state) :: any,
 			ShopStyle.corner(ShopStyle.ROUND),
-			ShopStyle.edge(ShopStyle.EDGE, 2),
+			ShopStyle.edge(function(): Color3
+				return if state() == Enum.GuiState.Idle then ShopStyle.EDGE else ShopStyle.TURQUOISE
+			end, function(): number
+				return if state() == Enum.GuiState.Idle then 2 else 3
+			end),
 			ShopStyle.shadow(8),
 			ItemPicture.still(item, {
-				Position = UDim2.fromOffset(8, 8),
-				Size = UDim2.new(0.44, -8, 1, -16),
-			}),
-			ShopContext.look(shop, item, {
 				Position = UDim2.fromOffset(8, 8),
 				Size = UDim2.new(0.44, -8, 1, -16),
 			}),
@@ -305,31 +307,22 @@ local function RobuxPage(shop: ShopContext.Shop): Instance
 				BackgroundTransparency = 1,
 				ShopStyle.text({
 					Name = "ItemName",
-					Size = function(): UDim2
-						return UDim2.new(1, 0, 1, -(button() + 30))
-					end,
+					Size = UDim2.new(1, 0, 1, -(EXCLUSIVE_KIND + EXCLUSIVE_PRICE + 14)),
 					TextWrapped = true,
 					Text = item.name,
 				}),
 				ShopStyle.text({
 					Name = "Category",
 					AnchorPoint = Vector2.new(0, 1),
-					Position = function(): UDim2
-						return UDim2.new(0, 0, 1, -(button() + 8))
-					end,
-					Size = UDim2.new(1, 0, 0, 18),
+					Position = UDim2.new(0, 0, 1, -(EXCLUSIVE_PRICE + 8)),
+					Size = UDim2.new(1, 0, 0, EXCLUSIVE_KIND),
 					TextColor3 = ShopStyle.SOFT,
 					Text = ShopText.slotName(item.category),
 				}),
-				create("Frame")({
-					Name = "Footer",
+				ActionButton.label(shop.desk, item, 21, {
 					AnchorPoint = Vector2.new(0, 1),
 					Position = UDim2.fromScale(0, 1),
-					Size = function(): UDim2
-						return UDim2.new(1, 0, 0, button())
-					end,
-					BackgroundTransparency = 1,
-					ActionButton.new(shop.desk, item, 20, false, shop.say, { Size = UDim2.fromScale(1, 1) }),
+					Size = UDim2.new(1, 0, 0, EXCLUSIVE_PRICE),
 				}),
 			}),
 		})
@@ -384,7 +377,7 @@ local function RobuxPage(shop: ShopContext.Shop): Instance
 		boostBar,
 		ribbon(4, "Exclusives", crown(), 196),
 		grid(5, "ExclusiveItems", exclusiveCards, EXCLUSIVE_NARROWEST, function(): number
-			return EXCLUSIVE + button()
+			return EXCLUSIVE
 		end),
 	})
 end

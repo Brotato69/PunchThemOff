@@ -2,8 +2,8 @@
 
 -- The payout pop-up: after a match, once the player is back in the lobby, a small card on the right shows what the
 -- match paid them, line by line (taking part, time alive, knock-offs, the place and any bonuses), and the coins and XP
--- in all. It pops in, goes away by itself after Config.hud.payoutSeconds, and a tap closes it sooner. It only shows
--- what the server sent (Net.payout).
+-- in all. It pops in, goes away by itself after Config.hud.payoutSeconds, and a tap closes it sooner. On a phone a long
+-- card is drawn a little smaller, so all of it is on the screen. It only shows what the server sent (Net.payout).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -24,6 +24,8 @@ local derive = Vide.derive
 
 local WIDTH = 330
 local LINE_HEIGHT = 28
+-- The room to the right edge of the screen, and at least to its bottom.
+local RIGHT, UNDER = 14, 6
 -- The room for the title above the lines, and for the totals below them.
 local TOP = 82
 local BOTTOM = 88
@@ -59,9 +61,30 @@ local function lineView(line: Payout.Line, index: () -> number): Instance
 end
 
 -- The pop-up, to put on the HUD. `role` says what the player is doing: a payout waits until they are in the lobby with
--- no match running.
-local function PayoutPopup(role: () -> Role.Role, profile: () -> PlayerProfile.View?): Instance
+-- no match running. `area` is the size of the screen in the HUD's units, of which the card keeps `above` free at the top.
+local function PayoutPopup(
+	role: () -> Role.Role,
+	profile: () -> PlayerProfile.View?,
+	area: () -> Vector2,
+	above: () -> number
+): Instance
 	local shown = source(nil :: Payout.Payout?)
+	local lines = derive(function(): { Payout.Line }
+		local payout = shown()
+		return if payout ~= nil then payout.lines else {}
+	end)
+	local function height(): number
+		return TOP + #lines() * LINE_HEIGHT + BOTTOM
+	end
+	-- How much smaller the card is drawn to fit on the screen, and the height of its middle: a little below the middle of
+	-- the screen, or higher where it would go off the bottom.
+	local fit = derive(function(): number
+		return math.clamp((area().Y - above() - UNDER) / height(), 0.5, 1)
+	end)
+	local function middle(): number
+		local half = height() * fit() / 2
+		return math.max(above() + half, math.min(0.6 * area().Y, area().Y - UNDER - half))
+	end
 	-- A payout that arrived while the player was still in the match (the winner's name shows first).
 	local pending: Payout.Payout? = nil
 	local shownCount = 0
@@ -71,9 +94,10 @@ local function PayoutPopup(role: () -> Role.Role, profile: () -> PlayerProfile.V
 		shownCount += 1
 		local mine = shownCount
 		shown(payout)
-		pop.Scale = POP_SCALE
+		local size = Vide.untrack(fit)
+		pop.Scale = POP_SCALE * size
 		TweenService
-			:Create(pop, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Create(pop, TweenInfo.new(POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = size })
 			:Play()
 		task.delay(Config.hud.payoutSeconds, function()
 			if shownCount == mine then
@@ -97,17 +121,14 @@ local function PayoutPopup(role: () -> Role.Role, profile: () -> PlayerProfile.V
 		end
 	end)
 
-	local lines = derive(function(): { Payout.Line }
-		local payout = shown()
-		return if payout ~= nil then payout.lines else {}
-	end)
-
 	return create("TextButton")({
 		Name = "Payout",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0.6, 0),
+		Position = function(): UDim2
+			return UDim2.new(1, -RIGHT, 0, middle())
+		end,
 		Size = function(): UDim2
-			return UDim2.fromOffset(WIDTH, TOP + #lines() * LINE_HEIGHT + BOTTOM)
+			return UDim2.fromOffset(WIDTH, height())
 		end,
 		BackgroundTransparency = 1,
 		Text = "",

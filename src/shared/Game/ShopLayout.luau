@@ -2,9 +2,7 @@
 
 -- How the shop is laid out on a screen (the owner's Glove Bay design of 24 Dec 2026). On a big enough screen (a computer
 -- or a tablet) the tabs stand in a column on the left. On a short or narrow one (a phone held sideways) they lie in a
--- strip under the title. Beside a category's cards is a panel that shows the chosen item, and where there is no room for
--- it, the item opens over the cards. Every size is in the HUD's own units (see UiScale). Plain sums, so every screen
--- can be tested.
+-- strip under the title. Every size is in the HUD's own units (see UiScale). Plain sums, so every screen can be tested.
 local UiScale = require(script.Parent.UiScale)
 
 export type Layout = {
@@ -22,10 +20,6 @@ export type Layout = {
 	padding: number,
 	-- The room for what is on a page.
 	page: Vector2,
-	-- How wide the panel with the chosen item is, beside the cards. 0: there is no room for it.
-	panel: number,
-	-- The room between cards.
-	gap: number,
 }
 
 type Shape = {
@@ -33,17 +27,13 @@ type Shape = {
 	tabs: number,
 	margin: number,
 	padding: number,
-	panel: number,
-	gap: number,
 }
 
 -- The window with its tabs in a column, and with its tabs in a strip.
-local COLUMN: Shape = { header = 78, tabs = 188, margin = 10, padding = 16, panel = 272, gap = 14 }
-local STRIP: Shape = { header = 60, tabs = 58, margin = 8, padding = 10, panel = 244, gap = 12 }
+local COLUMN: Shape = { header = 78, tabs = 188, margin = 10, padding = 16 }
+local STRIP: Shape = { header = 60, tabs = 58, margin = 8, padding = 10 }
 -- The smallest window whose tabs stand in a column.
 local COLUMN_FROM = Vector2.new(860, 540)
--- The narrowest page with the panel beside the cards while the tabs lie in a strip.
-local PANEL_FROM = 760
 -- The window stays clear of the HUD's buttons on the left while that leaves it at least this wide. Otherwise it lies over
 -- them, this far from the screen's edges.
 local CLEAR_WIDTH = 880
@@ -79,8 +69,6 @@ function ShopLayout.of(area: Vector2): Layout
 		margin = shape.margin,
 		padding = shape.padding,
 		page = page,
-		panel = if column or page.X >= PANEL_FROM then shape.panel else 0,
-		gap = shape.gap,
 	}
 end
 

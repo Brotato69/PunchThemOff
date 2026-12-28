@@ -23,6 +23,10 @@ local VIEW_ROOM = 5
 local FIELD_BELOW = 1
 local FIELD_ABOVE = 12
 
+-- How much later than planned a next round of Punch-a-Pop can reach a player's screen, in seconds (the server looks a few
+-- times a second, and then the message travels).
+local NEXT_ROUND_LATE = 0.75
+
 -- Whether a body with its middle here is in the field of Punch-a-Pop (the whole left half of the island).
 function LobbyActivityRules.inPopArea(position: Vector3): boolean
 	local offset = position - ParkRules.center(Config.lobby)
@@ -31,6 +35,13 @@ function LobbyActivityRules.inPopArea(position: Vector3): boolean
 		and math.abs(offset.Z) <= size.Y / 2
 		and offset.Y >= -FIELD_BELOW
 		and offset.Y <= FIELD_ABOVE
+end
+
+-- Whether the next round of a player who stands here, this many seconds after their last one, is about to start by
+-- itself: they are still in the field, and the pause is not over yet.
+function LobbyActivityRules.nextRoundComing(position: Vector3, seconds: number): boolean
+	return seconds < Config.lobbyActivities.popRestartSeconds + NEXT_ROUND_LATE
+		and LobbyActivityRules.inPopArea(position)
 end
 
 -- How many pops are up at once for this many players in the field. None when nobody plays.

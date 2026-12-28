@@ -137,6 +137,23 @@ describe("LobbyActivityRules.tutorialPlace", function()
 	end)
 end)
 
+describe("LobbyActivityRules.nextRoundComing", function()
+	local inField = ParkRules.center(Config.lobby) + Vector3.yAxis * 3
+	local pause = Config.lobbyActivities.popRestartSeconds
+
+	it("holds for the pause after a round, a moment longer than the server takes", function()
+		expect(LobbyActivityRules.nextRoundComing(inField, 0)).toBe(true)
+		expect(LobbyActivityRules.nextRoundComing(inField, pause)).toBe(true)
+		-- No next round came (the player scored nothing and stands still).
+		expect(LobbyActivityRules.nextRoundComing(inField, pause + 1)).toBe(false)
+	end)
+
+	it("ends as soon as the player leaves the field", function()
+		local outside = LobbyLayout.spawnPoint(Config.lobby) + Vector3.yAxis * 3
+		expect(LobbyActivityRules.nextRoundComing(outside, 0)).toBe(false)
+	end)
+end)
+
 describe("LobbyActivityRules.popCount", function()
 	it("brings up more pops for more players, up to all of them", function()
 		expect(LobbyActivityRules.popCount(0, 24)).toBe(0)

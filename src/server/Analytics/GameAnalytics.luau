@@ -6,8 +6,8 @@
 -- rounds of Punch-a-Pop and the dummies knocked off in the lobby, every fighter's match (in it, took part, still there
 -- at the end), the Battle Pass tiers players reach (a funnel per season), how long fights last, punches thrown and
 -- missed, glove clashes (see PunchTally), knock-offs, players leaving a match early, how many matches players play in a
--- row, weekly quest sets finished, what boxes hold, and how often the referee put a player right. It only listens, and
--- never changes the game.
+-- row, weekly quest sets finished, what boxes hold, how often the referee put a player right, and which parts of the shop
+-- players look at. It only listens, and never changes the game.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,12 +17,15 @@ local Boxes = require(ReplicatedStorage.Shared.Game.Boxes)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local MatchMachine = require(ReplicatedStorage.Shared.Game.MatchMachine)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Payout = require(ReplicatedStorage.Shared.Game.Payout)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local Quests = require(ReplicatedStorage.Shared.Game.Quests)
+local RateLimiter = require(ReplicatedStorage.Shared.Game.RateLimiter)
 local Safely = require(ReplicatedStorage.Shared.Safely)
 local Trove = require(ReplicatedStorage.Packages.Trove)
+local UiNavigation = require(ReplicatedStorage.Shared.Game.UiNavigation)
 local PlayerDataApi = require(script.Parent.Parent.Data.PlayerDataApi)
 local Fighters = require(script.Parent.Parent.Match.Fighters)
 local MatchListener = require(script.Parent.Parent.Match.MatchListener)
@@ -131,6 +134,9 @@ type Session = {
 	punched: boolean,
 	hit: boolean,
 	purchased: boolean,
+	-- What their screen said about the shop, each once, and how many that are.
+	shopSignals: { [string]: boolean },
+	shopSignalCount: number,
 	-- How many fights they were in at "GO!", how many of those they saw end, and the match they are in now.
 	fights: number,
 	finished: number,
@@ -143,6 +149,7 @@ local GameAnalytics = {}
 
 function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.Fighters): GameAnalytics
 	local trove = Trove.new()
+	local shopLimiter = RateLimiter.new({ shopUi = Config.shop.uiSignalLimit })
 	local latest = MatchMachine.new()
 	-- The running match: its funnel id, when its fight started (os.clock()), and every fighter's punches in it.
 	local matchId = ""
@@ -184,6 +191,8 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 			current = nil,
 			outAt = nil,
 			purchased = false,
+			shopSignals = {},
+			shopSignalCount = 0,
 		}
 		sessions[player.UserId] = session
 		Analytics.journeyStep(player, session.id, Analytics.JourneyStep.Joined)
@@ -195,6 +204,7 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 	end
 	trove:Connect(Players.PlayerRemoving, function(player: Player)
 		endStreak(player)
+		shopLimiter.forget(player.UserId)
 		local session = sessions[player.UserId]
 		sessions[player.UserId] = nil
 		if session ~= nil then
@@ -212,6 +222,39 @@ function GameAnalytics.start(data: PlayerDataApi.PlayerData, fighters: Fighters.
 			Analytics.custom(player, "FightsPerSession", session.fights)
 		end
 	end)
+
+	-- What a player looked at in the shop, as their screen says. A changed game could send anything, so only what the shop
+	-- really has counts, each once per visit and not more than so many. What was sold comes from the server's own shop
+	-- (see the coins spent, below), never from this.
+	trove:Add(Net.shopUi:connect(function(player: Player, event: string, value: string)
+		local session = sessions[player.UserId]
+		if
+			session == nil
+			or not shopLimiter.allow(player.UserId, "shopUi", os.clock())
+			or not data.isReady(player)
+			or not UiNavigation.validShopEvent(event, value)
+		then
+			return
+		end
+		local key = `{event}:{value}`
+		if session.shopSignals[key] or session.shopSignalCount >= Config.shop.uiSignalsPerVisit then
+			return
+		end
+		session.shopSignals[key] = true
+		session.shopSignalCount += 1
+		local fields: { string } = {}
+		if event == "ShopSectionViewed" then
+			table.insert(fields, `Section - {value}`)
+		elseif event == "ShopItemPreviewed" then
+			local item = Catalogue.item(value)
+			if item ~= nil then
+				table.insert(fields, `Category - {item.category}`)
+			end
+		end
+		Safely.run("Analytics", function()
+			Analytics.custom(player, event, 1, fields)
+		end)
+	end))
 
 	local function matchStarted()
 		matchId = HttpService:GenerateGUID(false)

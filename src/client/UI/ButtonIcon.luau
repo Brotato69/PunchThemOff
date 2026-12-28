@@ -59,6 +59,12 @@ local function icon(name: string): Instance
 				ZIndex = 5,
 			})
 		)
+	elseif name == "Rewards" then
+		mark(16, 20, 21, 17, 3, yellow)
+		mark(16, 12, 24, 6, 2, white)
+		mark(16, 19, 4, 20, 1, Color3.fromRGB(235, 87, 100))
+		mark(12, 8, 9, 4, 2, white, 35)
+		mark(20, 8, 9, 4, 2, white, -35)
 	elseif name == "Quests" then
 		mark(16, 17, 19, 21, 3, white)
 		mark(16, 7, 11, 7, 3, ink)
