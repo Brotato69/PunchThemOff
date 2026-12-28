@@ -94,9 +94,12 @@ local SHORT_AFK_SIZE = Vector2.new(144, 48)
 -- The banner: as wide as the coins (and the gear) beside it allow.
 local BANNER_HEIGHT = 66
 local BANNER_NARROWEST, BANNER_WIDEST = 240, 440
--- The rewards at the top: as wide as the payout pop-up beside them allows (which is this wide with its room).
+-- The rewards at the top: as wide as the payout pop-up beside them allows (which is this wide with its room). On a short
+-- screen it is not beside them but at the bottom.
 local REWARD_NARROWEST, REWARD_WIDEST = 250, 440
 local PAYOUT_ROOM = 352
+-- On a tablet, the punch and jump buttons take this much of the bottom right corner, in pixels: the payout stays above it.
+local THUMB_ROOM = 240
 -- The message about being AFK: this wide where the buttons on the left leave the room.
 local NOTICE_WIDEST = 520
 
@@ -332,8 +335,11 @@ function Hud.mount(
 			return math.clamp(area().X - 2 * beside, BANNER_NARROWEST, BANNER_WIDEST)
 		end)
 		local rewardWidth = derive(function(): number
-			return math.clamp(area().X - 2 * PAYOUT_ROOM, REWARD_NARROWEST, REWARD_WIDEST)
+			local beside = if short() then COLUMN_LEFT + BUTTON_SIZE.X + BUTTON_GAP else PAYOUT_ROOM
+			return math.clamp(area().X - 2 * beside, REWARD_NARROWEST, REWARD_WIDEST)
 		end)
+		-- How far down the column in the middle at the top reaches now, in pixels.
+		local columnHeight = source(0)
 
 		local inPark = PopBusy()
 
@@ -436,8 +442,13 @@ function Hud.mount(
 		local showMenus = derive(function(): boolean
 			return primaryAllowed() and leftShows()
 		end)
+		-- On a short screen the bigger windows lie over the banner, which then hides, so its edge does not stick out.
+		local bannerCovered = derive(function(): boolean
+			local open = menu()
+			return short() and open ~= "" and open ~= "Rewards" and open ~= "Settings"
+		end)
 		-- (The gear stays in its place when the other buttons are hidden.)
-		local settingsParts = SettingsWindow(settings, menu, function(): UDim2
+		local settingsParts = SettingsWindow(settings, menu, area, function(): UDim2
 			return if short() then UDim2.fromOffset(SHORT_GEAR_LEFT, TOP) else inColumn(#COLUMN + 1)
 		end, function(): number
 			return if short() then SHORT_GEAR else GEAR
@@ -603,6 +614,9 @@ function Hud.mount(
 						SortOrder = Enum.SortOrder.LayoutOrder,
 						HorizontalAlignment = Enum.HorizontalAlignment.Center,
 						Padding = UDim.new(0, TOP_GAP),
+						Vide.changed("AbsoluteContentSize", function(size: Vector2)
+							columnHeight(size.Y)
+						end) :: any,
 					}),
 
 					-- The banner. (During Punch-a-Pop it does not say that the match waits for more players.)
@@ -613,6 +627,9 @@ function Hud.mount(
 							return UDim2.fromOffset(bannerWidth(), BANNER_HEIGHT)
 						end,
 						Visible = function(): boolean
+							if bannerCovered() then
+								return false
+							end
 							return words().title ~= "" and (not inPark() or phase() ~= Phase.Waiting)
 						end,
 						text({
@@ -738,7 +755,9 @@ function Hud.mount(
 					centerPop,
 				}),
 
-				KillFeed(),
+				KillFeed(function(): boolean
+					return role() ~= Role.Lobby
+				end),
 
 				-- The coins, and under them the bonuses that are active now.
 				panel({
@@ -787,15 +806,18 @@ function Hud.mount(
 					}),
 				}),
 
-				-- (On a short screen it stays below the row at the top.)
+				-- (On a short screen it stays below the column at the top, with its reward pop-ups.)
 				PayoutPopup(
-					function(): Role.Role
-						return role() :: Role.Role
+					function(): boolean
+						return role() == Role.Lobby and menu() == ""
 					end,
 					profile,
 					area,
 					function(): number
-						return if short() then TOP + SHORT_GEAR + 4 else TOP
+						return if short() then TOP + columnHeight() / scale() + TOP_GAP else TOP
+					end,
+					function(): number
+						return if preferredInput() == Enum.PreferredInput.Touch then THUMB_ROOM / scale() else 0
 					end
 				),
 

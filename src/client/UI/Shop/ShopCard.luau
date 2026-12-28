@@ -18,8 +18,10 @@ local create = Vide.create
 -- The room along a card's edges and between its picture and its words, and the room between the lines, in pixels.
 local EDGE = 8
 local LINE_GAP = 4
--- How much of a wide card's width its picture gets.
-local WIDE_PICTURE = 0.46
+-- How much of a wide card's width its picture gets, on a big and on a small card.
+local BIG_PICTURE, SMALL_PICTURE = 0.46, 0.4
+-- The largest letters of a name, on a big and on a small card, so the short names do not stand out.
+local BIG_NAME, SMALL_NAME = 30, 19
 
 export type Props = {
 	item: Catalogue.Item,
@@ -49,6 +51,7 @@ local function ShopCard(shop: ShopContext.Shop, props: Props): Instance
 	local name = pick(29, 24, 48, 34)
 	local pill = pick(24, 23, 27, 25)
 	local price = pick(27, 24, 28, 24)
+	local pictureWidth = if props.big then BIG_PICTURE else SMALL_PICTURE
 	local kind = ShopText.slotName(item.category)
 	-- On a wide card the kind of thing has a line of its own, under the rarity.
 	local KIND = 21
@@ -83,7 +86,7 @@ local function ShopCard(shop: ShopContext.Shop, props: Props): Instance
 			Position = UDim2.fromOffset(EDGE, EDGE),
 			Size = function(): UDim2
 				if wide() then
-					return UDim2.new(WIDE_PICTURE, -EDGE, 1, -2 * EDGE)
+					return UDim2.new(pictureWidth, -EDGE, 1, -2 * EDGE)
 				end
 				return UDim2.new(1, -2 * EDGE, 1, -(3 * EDGE + wordsHeight()))
 			end,
@@ -96,7 +99,7 @@ local function ShopCard(shop: ShopContext.Shop, props: Props): Instance
 			Position = UDim2.new(1, -EDGE, 1, -EDGE),
 			Size = function(): UDim2
 				if wide() then
-					return UDim2.new(1 - WIDE_PICTURE, -2 * EDGE, 1, -2 * EDGE)
+					return UDim2.new(1 - pictureWidth, -2 * EDGE, 1, -2 * EDGE)
 				end
 				return UDim2.new(1, -2 * EDGE, 0, wordsHeight())
 			end,
@@ -114,6 +117,7 @@ local function ShopCard(shop: ShopContext.Shop, props: Props): Instance
 					return UDim2.new(1, 0, 0, name())
 				end,
 				Text = item.name,
+				create("UITextSizeConstraint")({ MaxTextSize = if props.big then BIG_NAME else SMALL_NAME }),
 			}),
 			create("Frame")({
 				Name = "Kind",

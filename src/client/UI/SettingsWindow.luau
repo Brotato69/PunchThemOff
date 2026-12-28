@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
+local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local VideCharm = require(ReplicatedStorage.Packages.VideCharm)
 local Settings = require(script.Parent.Parent.Settings)
@@ -16,6 +17,7 @@ local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 
+local SIZE = Vector2.new(426, 302)
 local ROW_HEIGHT = 62
 local SWITCH_WIDTH = 96
 
@@ -80,11 +82,13 @@ export type Parts = {
 	window: Instance,
 }
 
--- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none), `position` where the
--- button goes, and `size` how big it is. It shows while `leftShows` (see the HUD).
+-- The button and the window, to put on the screen. `menu` is the HUD's open menu ("" for none), and `area` the size of
+-- the screen in the HUD's units: the window stands below the banner, like the others. `position` is where the button goes,
+-- and `size` how big it is. It shows while `leftShows` (see the HUD).
 local function SettingsWindow(
 	settings: Settings.Settings,
 	menu: Vide.Source<string>,
+	area: () -> Vector2,
 	position: () -> UDim2,
 	size: () -> number,
 	leftShows: () -> boolean
@@ -120,8 +124,11 @@ local function SettingsWindow(
 	end, {
 		Name = "SettingsWindow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(426, 302),
+		Position = function(): UDim2
+			local _, middle = UiScale.window(area(), SIZE)
+			return UDim2.new(0.5, 0, 0, middle)
+		end,
+		Size = UDim2.fromOffset(SIZE.X, SIZE.Y),
 		ZIndex = 5,
 		Visible = function()
 			return open() and ready()

@@ -21,6 +21,7 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local ProgressActions = require(script.Parent.Parent.Progress.ProgressActions)
 local BoxArt = require(script.Parent.BoxArt)
 local Clock = require(script.Parent.Clock)
+local Focus = require(script.Parent.Focus)
 local ItemArt = require(script.Parent.ItemArt)
 local MenuWindow = require(script.Parent.MenuWindow)
 local Style = require(script.Parent.Style)
@@ -296,6 +297,7 @@ local function QuestsWindow(props: Props): Instance
 		BackgroundColor3 = Style.OUTLINE,
 		BackgroundTransparency = 0.35,
 		AutoButtonColor = false,
+		Selectable = false,
 		Text = "",
 		ZIndex = 10,
 		Visible = function(): boolean
@@ -315,12 +317,14 @@ local function QuestsWindow(props: Props): Instance
 			Size = UDim2.fromOffset(400, 290),
 			Radius = 16,
 			EdgeThickness = 4,
+			Focus.INSIDE,
 			-- Takes a press on the box itself, which would otherwise go through to the button behind it.
 			create("TextButton")({
 				Name = "Catcher",
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
 				AutoButtonColor = false,
+				Selectable = false,
 				Text = "",
 				ZIndex = 0,
 			}),
@@ -435,6 +439,11 @@ local function QuestsWindow(props: Props): Instance
 			}),
 		}),
 	})
+	Vide.effect(function()
+		if shown() then
+			Focus.visit(revealView, "Ok")
+		end
+	end)
 
 	return MenuWindow.new({
 		name = "QuestsWindow",

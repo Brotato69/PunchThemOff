@@ -330,12 +330,14 @@ local function BattlePassWindow(props: Props): Instance
 		table.insert(columns, column(number) :: GuiObject)
 	end
 
+	-- (A controller selects the rewards in it, not the row itself.)
 	local scroller = create("ScrollingFrame")({
 		Name = "Tiers",
 		Position = UDim2.fromOffset(NAMES_WIDTH + GAP, 0),
 		Size = UDim2.new(1, -NAMES_WIDTH - GAP, 1, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
+		Selectable = false,
 		ScrollBarThickness = 6,
 		ScrollBarImageColor3 = ShopStyle.LAGOON,
 		ScrollingDirection = Enum.ScrollingDirection.X,

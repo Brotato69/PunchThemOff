@@ -23,6 +23,7 @@ local ShopLayout = require(ReplicatedStorage.Shared.Game.ShopLayout)
 local UiNavigation = require(ReplicatedStorage.Shared.Game.UiNavigation)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ShopActions = require(script.Parent.Parent.Shop.ShopActions)
+local Focus = require(script.Parent.Focus)
 local MenuWindow = require(script.Parent.MenuWindow)
 local BuyQuestion = require(script.Parent.Shop.BuyQuestion)
 local CosmeticsPage = require(script.Parent.Shop.CosmeticsPage)
@@ -428,15 +429,11 @@ function ShopWindow.new(props: Props): Instance
 		-- (A press on the window itself stays in it, instead of punching in the lobby behind it; and a controller's
 		-- selection stays in it, instead of walking on to the HUD's buttons.)
 		Active = true,
-		SelectionGroup = true,
-		SelectionBehaviorUp = Enum.SelectionBehavior.Stop,
-		SelectionBehaviorDown = Enum.SelectionBehavior.Stop,
-		SelectionBehaviorLeft = Enum.SelectionBehavior.Stop,
-		SelectionBehaviorRight = Enum.SelectionBehavior.Stop,
 		BackgroundColor3 = ShopStyle.TURQUOISE,
 		BorderSizePixel = 0,
 		Visible = props.visible,
 		ZIndex = 5,
+		Focus.INSIDE,
 		pop :: Instance,
 		ShopStyle.corner(ShopStyle.WINDOW_ROUND),
 		ShopStyle.edge(ShopStyle.NAVY, 4),

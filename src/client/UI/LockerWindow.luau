@@ -501,12 +501,14 @@ local function LockerWindow(props: Props): Instance
 					}),
 					slotButtons,
 				}),
+				-- (A controller selects the cards in it, not the list itself.)
 				create("ScrollingFrame")({
 					Name = "Items",
 					Position = UDim2.fromOffset(0, 2 * SLOT_HEIGHT + 8 + GAP),
 					Size = UDim2.new(1, 0, 1, -(2 * SLOT_HEIGHT + 8 + GAP)),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
+					Selectable = false,
 					ScrollBarThickness = 6,
 					ScrollBarImageColor3 = ShopStyle.LAGOON,
 					ScrollingDirection = Enum.ScrollingDirection.Y,

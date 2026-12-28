@@ -10,6 +10,13 @@ local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
 local create = Vide.create
 
+-- How wide the window is, how tall each button, and the room between them, in pixels. The window is as tall as its two
+-- buttons.
+local WIDTH = 510
+local CHOICE = 76
+local GAP = 12
+local HEIGHT = MenuWindow.HEADER + 2 * CHOICE + GAP + 2 * ShopStyle.SCROLL_MARGIN + MenuWindow.PADDING
+
 export type Props = {
 	visible: () -> boolean,
 	-- The size of the screen in the HUD's units (see UiScale.window).
@@ -34,13 +41,13 @@ local function choice(
 	return ShopStyle.button({
 		Name = icon,
 		LayoutOrder = order,
-		Size = UDim2.new(1, -8, 0, 76),
+		Size = UDim2.new(1, 0, 0, CHOICE),
 		Color = color,
 		Activated = activated,
 		ButtonIcon(icon),
 		ShopStyle.text({
 			Name = "Title",
-			Position = UDim2.fromOffset(48, 5),
+			Position = UDim2.fromOffset(48, 9),
 			Size = UDim2.new(1, -83, 0, 27),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = ShopStyle.NAVY,
@@ -48,7 +55,7 @@ local function choice(
 			Headline = true,
 		}),
 		ShopStyle.text({
-			Position = UDim2.fromOffset(48, 35),
+			Position = UDim2.fromOffset(48, 38),
 			Size = UDim2.new(1, -83, 0, 25),
 			TextColor3 = ShopStyle.NAVY,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -64,18 +71,15 @@ local function RewardsWindow(props: Props): Instance
 		title = "Rewards",
 		visible = props.visible,
 		area = props.area,
-		largest = Vector2.new(510, 320),
+		largest = Vector2.new(WIDTH, HEIGHT),
 		onClose = props.onClose,
-		message = function(): string
-			return ""
-		end,
 		body = {
 			ShopStyle.scroller({
 				Name = "RewardChoices",
 				Size = UDim2.new(1, ShopStyle.SCROLL_BAR, 1, 0),
 				create("UIListLayout")({
 					SortOrder = Enum.SortOrder.LayoutOrder,
-					Padding = UDim.new(0, 12),
+					Padding = UDim.new(0, GAP),
 				}),
 				choice(1, "Battle Pass", "Pass", "Season rewards", ShopStyle.GOLD, props.passNews, props.openPass),
 				choice(

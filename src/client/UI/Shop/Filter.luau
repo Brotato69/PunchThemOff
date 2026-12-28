@@ -16,8 +16,9 @@ local create = Vide.create
 
 local Filter = {}
 
--- The small window: its width, the height of its title, of each category and between them, and a category's picture.
-local WIDTH = 330
+-- The small window: its width with the categories in one column and in two, the height of its title, of each category and
+-- between them, and a category's picture.
+local WIDTH, WIDE = 330, 480
 local TITLE = 58
 local ROW, ROW_GAP = 48, 8
 local PICTURE = 32
@@ -98,7 +99,6 @@ function Filter.window(props: Props): Instance
 			ShopStyle.button({
 				Name = `Filter_{tab}`,
 				LayoutOrder = #options + 1,
-				Size = UDim2.new(1, 0, 0, ROW),
 				Color = if open then ShopStyle.CORAL else ShopStyle.MINT,
 				Activated = function()
 					props.choose(tab)
@@ -128,13 +128,19 @@ function Filter.window(props: Props): Instance
 	for _, category: Catalogue.Category in UiNavigation.categories() do
 		option(category, ShopText.categoryName(category))
 	end
-	local rows = #options * ROW + (#options - 1) * ROW_GAP
+	-- The categories stand in one column, or in two on a screen too low for that (a small phone): every one shows at once.
+	local function height(columns: number): number
+		local rows = math.ceil(#options / columns)
+		return TITLE + rows * ROW + (rows - 1) * ROW_GAP + 2 * ShopStyle.SCROLL_MARGIN + EDGE
+	end
+	local function columns(): number
+		return if height(1) > props.room().Y then 2 else 1
+	end
 
 	return Overlay({
 		name = "FilterWindow",
 		size = function(): Vector2
-			local tall = TITLE + rows + 2 * ShopStyle.SCROLL_MARGIN + EDGE
-			return Vector2.new(WIDTH, tall):Min(props.room())
+			return Vector2.new(if columns() > 1 then WIDE else WIDTH, height(columns())):Min(props.room())
 		end,
 		layer = 19,
 		onCancel = props.close,
@@ -162,9 +168,12 @@ function Filter.window(props: Props): Instance
 				Name = "Options",
 				Position = UDim2.fromOffset(EDGE - ShopStyle.SCROLL_MARGIN, TITLE),
 				Size = UDim2.new(1, -2 * EDGE + 2 * ShopStyle.SCROLL_MARGIN + ShopStyle.SCROLL_BAR, 1, -(TITLE + EDGE)),
-				create("UIListLayout")({
+				create("UIGridLayout")({
 					SortOrder = Enum.SortOrder.LayoutOrder,
-					Padding = UDim.new(0, ROW_GAP),
+					CellSize = function(): UDim2
+						return UDim2.new(1 / columns(), -ROW_GAP * (columns() - 1) / columns(), 0, ROW)
+					end,
+					CellPadding = UDim2.fromOffset(ROW_GAP, ROW_GAP),
 				}),
 				options,
 			}),

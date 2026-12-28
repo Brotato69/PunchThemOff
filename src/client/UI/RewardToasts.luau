@@ -2,9 +2,10 @@
 
 -- The reward pop-ups in the lobby (stage 9): after a match (or when the premium pass is bought), a pop-up at the top of
 -- the screen for each quest done, the weekly box earned, each Battle Pass tier reached and what it gave, and each title
--- earned (the coins of several pass tiers come in one). They are the last in the HUD's column at the top. They wait until the player is back in the lobby with no window
--- open and nothing big in the middle of the screen, show Config.hud.toastsAtOnce at a time, each for
--- Config.hud.toastSeconds, and a tap closes one sooner. The rewards are already the player's: the pop-ups only say so.
+-- earned (the coins of several pass tiers come in one). They are the last in the HUD's column at the top. They wait until
+-- the player is back in the lobby with no window open and nothing big in the middle of the screen, show
+-- Config.hud.toastsAtOnce at a time, each for Config.hud.toastSeconds, and a tap closes one sooner. The rewards are
+-- already the player's: the pop-ups only say so.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -222,7 +223,7 @@ local function RewardToasts(canShow: () -> boolean, width: () -> number, props: 
 
 	props.Name = "RewardToasts"
 	props.Size = function(): UDim2
-		return UDim2.fromOffset(width(), Config.hud.toastsAtOnce * (HEIGHT + GAP))
+		return UDim2.fromOffset(width(), math.max(0, #shown() * (HEIGHT + GAP) - GAP))
 	end
 	props.BackgroundTransparency = 1
 	props.Visible = canShow

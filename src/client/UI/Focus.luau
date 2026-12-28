@@ -1,9 +1,9 @@
 --!strict
 
 -- Where a controller's selection goes when the HUD's windows open and close (a keyboard can walk over the buttons in the
--- same way). It moves into a window that opens, onto the button that window starts on. It cannot walk out of the window,
--- because every window is a selection group of its own (see MenuWindow). When the window closes, it goes back to the
--- button that opens it. A player who uses a mouse or a thumb has no selection, and notices nothing.
+-- same way). It moves into a window that opens, onto the button that window starts on. It cannot walk out of the window
+-- (see INSIDE). When the window closes, it goes back to the button that opens it. A player who uses a mouse or a thumb
+-- has no selection, and notices nothing.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -19,6 +19,15 @@ export type Menu = {
 }
 
 local Focus = {}
+
+-- For the list part of a window's props: a selection in the window stays in it.
+Focus.INSIDE = {
+	SelectionGroup = true,
+	SelectionBehaviorUp = Enum.SelectionBehavior.Stop,
+	SelectionBehaviorDown = Enum.SelectionBehavior.Stop,
+	SelectionBehaviorLeft = Enum.SelectionBehavior.Stop,
+	SelectionBehaviorRight = Enum.SelectionBehavior.Stop,
+} :: any
 
 -- Whether something on the screen can be seen: it is in a layer that is on, and nothing around it is hidden.
 function Focus.isShown(object: Instance): boolean
@@ -42,6 +51,31 @@ function Focus.find(room: Instance, name: string): GuiObject?
 		end
 	end
 	return nil
+end
+
+-- Moves the selection into `room`, something small that opened over a window, onto its button called `first`; and back
+-- once it has gone: to where it was, or to the window's cross when that cannot be seen any more (the Locker opens the
+-- shop with an item on top of it). For use in a Vide scope that lasts as long as `room` shows.
+function Focus.visit(room: Instance, first: string)
+	local before = GuiService.SelectedObject
+	if before == nil and UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then
+		return
+	end
+	local behind: Instance? = nil
+	local moving = task.defer(function()
+		behind = room.Parent
+		GuiService.SelectedObject = Focus.find(room, first) or before
+	end)
+	Vide.cleanup(function()
+		if coroutine.status(moving) == "suspended" then
+			task.cancel(moving)
+		end
+		if before ~= nil and Focus.isShown(before) then
+			GuiService.SelectedObject = before
+		else
+			GuiService.SelectedObject = if behind ~= nil then Focus.find(behind, "Close") else nil
+		end
+	end)
 end
 
 -- Moves the selection along with `open`, the menu that is open ("" for none). For use inside the Vide component that

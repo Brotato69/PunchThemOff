@@ -2,7 +2,8 @@
 
 -- The knock-off feed on the right of the screen: "Anna knocked Ben off!" (red), "Ben fell off!" (orange) and "Ben
 -- left the match" (grey), as the server reports them (Net.feed). The newest line comes in at the bottom with a pop;
--- each line stays Config.hud.feedSeconds and fades away, and at most Config.hud.feedLines show at once.
+-- each line stays Config.hud.feedSeconds and fades away, and at most Config.hud.feedLines show at once. Once the player
+-- is back in the lobby after a match, it makes room for what the match paid them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -91,8 +92,8 @@ local function lineView(line: Line): Frame
 	return slot
 end
 
--- The feed, standing on the right of the screen, below Roblox's player list.
-local function KillFeed(): Frame
+-- The feed, standing on the right of the screen, below Roblox's player list. It shows while `visible`.
+local function KillFeed(visible: () -> boolean): Frame
 	local lines = Vide.source({} :: { Line })
 	local count = 0
 
@@ -122,6 +123,7 @@ local function KillFeed(): Frame
 		Size = UDim2.fromOffset(420, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		Visible = visible,
 		create("UIListLayout")({
 			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,

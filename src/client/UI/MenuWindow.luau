@@ -2,13 +2,14 @@
 
 -- What the lobby's menu windows (all but the Shop) share: a panel in the middle of the room below the banner, as big as
 -- the screen allows up to a size of its own (see UiScale.window), that pops in when it opens; its title and a red Close
--- button at the top; and a line at the bottom for short messages, which go away by themselves.
+-- button at the top; and, in most, a line at the bottom for short messages, which go away by themselves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local UiScale = require(ReplicatedStorage.Shared.Game.UiScale)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local ButtonIcon = require(script.Parent.ButtonIcon)
+local Focus = require(script.Parent.Focus)
 local Style = require(script.Parent.Style)
 local ShopStyle = require(script.Parent.Shop.ShopStyle)
 
@@ -36,8 +37,8 @@ export type Props = {
 	area: () -> Vector2,
 	largest: Vector2,
 	onClose: () -> (),
-	-- The words on the message line ("" for none).
-	message: () -> string,
+	-- The words on the message line ("" for none). A window without this has no such line, and keeps no room for it.
+	message: (() -> string)?,
 	-- What goes between the title and the message line. It fills that room.
 	body: { Instance },
 	-- More things placed straight in the window, where they say (in the title's row, or over everything).
@@ -81,11 +82,7 @@ function MenuWindow.frame(title: string, onClose: () -> (), props: { [any]: any 
 	-- (A press on the window itself stays in it, instead of punching in the lobby behind it; and a controller's selection
 	-- stays in it, instead of walking on to the HUD's buttons.)
 	props.Active = true
-	props.SelectionGroup = true
-	props.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
-	props.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
-	props.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
-	props.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
+	table.insert(props, Focus.INSIDE)
 	table.insert(props, ShopStyle.corner(ShopStyle.WINDOW_ROUND))
 	table.insert(props, ShopStyle.shadow(16))
 	table.insert(props, ShopStyle.edge(ShopStyle.INK, 3))
@@ -165,6 +162,8 @@ function MenuWindow.new(props: Props): Instance
 		local size, middle = UiScale.window(canvas, props.largest)
 		return { size = size, middle = middle }
 	end)
+	local message = props.message
+	local footer = if message ~= nil then MenuWindow.FOOTER else MenuWindow.PADDING
 
 	local pop = create("UIScale")({ Scale = 1 }) :: UIScale
 	Vide.effect(function()
@@ -194,7 +193,7 @@ function MenuWindow.new(props: Props): Instance
 		create("Frame")({
 			Name = "Body",
 			Position = UDim2.fromOffset(MenuWindow.PADDING, MenuWindow.HEADER),
-			Size = UDim2.new(1, -2 * MenuWindow.PADDING, 1, -MenuWindow.HEADER - MenuWindow.FOOTER),
+			Size = UDim2.new(1, -2 * MenuWindow.PADDING, 1, -MenuWindow.HEADER - footer),
 			BackgroundTransparency = 1,
 			props.body,
 		}),
@@ -204,10 +203,11 @@ function MenuWindow.new(props: Props): Instance
 			Position = UDim2.new(0.5, 0, 1, -8),
 			Size = UDim2.new(1, -40, 0, 26),
 			TextColor3 = ShopStyle.NAVY,
+			Visible = message ~= nil,
 			Text = function(): string
-				local message = props.message()
-				if message ~= "" then
-					return message
+				local words = if message ~= nil then message() else ""
+				if words ~= "" then
+					return words
 				end
 				if props.title == "Locker" then
 					return "Select an item to preview it."
