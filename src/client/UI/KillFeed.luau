@@ -33,6 +33,7 @@ type Line = {
 	order: number,
 }
 
+local WIDTH = 420
 local LINE_HEIGHT = 32
 local LINE_EDGE = 14
 local TEXT_SIZE = 20
@@ -145,7 +146,9 @@ local function KillFeed(visible: () -> boolean, place: () -> Place): Frame
 		Position = function(): UDim2
 			return place().position
 		end,
-		Size = UDim2.fromOffset(420, 0),
+		Size = function(): UDim2
+			return UDim2.fromOffset(math.min(WIDTH, place().widest), 0)
+		end,
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Visible = visible,

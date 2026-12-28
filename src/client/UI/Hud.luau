@@ -422,9 +422,10 @@ function Hud.mount(
 		end)
 		-- On a touch screen, Roblox's stick and jump button (and the punch button, which follows them) make room while a
 		-- window is open: they would lie over its right side. Not during a fight: a player who opens Settings there can
-		-- still move and punch.
+		-- still move and punch. They also go while a knocked-out player watches, who has nothing to move or punch with.
 		Vide.effect(function()
-			GuiService.TouchControlsEnabled = menu() == "" or role() == Role.Fighting
+			local now = role()
+			GuiService.TouchControlsEnabled = now == Role.Fighting or (now ~= Role.Out and menu() == "")
 			playerGui:SetAttribute("MenuVisible", menu() ~= "")
 		end)
 		Vide.cleanup(function()

@@ -3,6 +3,7 @@
 -- Starts the game on each player's computer. Roblox's normal camera, walking and jumping are used.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
 local Safely = require(ReplicatedStorage.Shared.Safely)
@@ -42,6 +43,10 @@ local function start(name: string, work: () -> ())
 	end)
 end
 
+-- The game has no health, but a body that hits the water dies: Roblox's own health bar would show up empty then.
+start("No health bar", function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
 -- The sounds first, so everything after can play them.
 start("Sound effects", function()
 	Sfx.start(settings.soundEffects)
