@@ -134,7 +134,7 @@ function TrainingDummy.start(options: Options): Tutorial
 		end
 		taken[place] = player
 		local playerFrame, dummyFrame = LobbyActivityRules.tutorialFrames(place)
-		local bodyId = `Tutorial_{player.UserId}`
+		local bodyId = LobbyActivityRules.trainingDummyId(player.UserId)
 
 		local body: Model? = nil
 		Safely.run("Tutorial", function()
@@ -153,6 +153,7 @@ function TrainingDummy.start(options: Options): Tutorial
 			Safely.run("LobbyArt", function()
 				LobbyArt.dressDummy(built, false)
 			end)
+			Dummy.keepWithServer(built)
 		end
 		-- Making a dummy takes a moment: a match may have taken the player, or they left or got another character.
 		local _, dummyRoot = Bodies.living(built)

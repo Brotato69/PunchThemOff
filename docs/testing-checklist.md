@@ -1,15 +1,15 @@
 # Testing checklist for the owner
 
-28 Dec 2026. This is what needs you: tests with real people, real phones, controllers, real lag, saving and real Robux
+31 Dec 2026. This is what needs you: tests with real people, real phones, controllers, real lag, saving and real Robux
 purchases. The agent plays in Studio, alone with test fighters or with two or three simulated players, so it cannot run
 these. Tick each box, and note anything odd (with the device and roughly when) in `docs/codex/PLAYTEST-LOG.md`, or tell
 the agent.
 
 ## What the agent already checked
 
-These passed between 22 and 28 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
+These passed between 22 and 31 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 697 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 755 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
   referee.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
@@ -21,7 +21,8 @@ These passed between 22 and 28 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`
   other, one hit per punch, and Punch Park works with a small and a very tall avatar (see "Hits on the real body").
 - About 350 of the player's own punches in Studio (23 Dec), comparing the glove on the screen with what the server
   counted: running, turning, jumping and standing, without lag and with Studio's 4G and 3G simulation (see "Punches on
-  the run").
+  the run"). On 31 Dec again, with hits that show at the touch: about 100 punches, without and with a delay (see "A hit at
+  the touch").
 - The menus and the shop (28 Dec). On seven screen sizes, with a mouse, by touch and with a controller's selection: every
   window and tab, buying, equipping, too few coins, double clicks, "coming soon", and a match that starts while a window
   is open. With two simulated players, also on a bad connection: who sees which menus, and buying at the same moment
@@ -140,11 +141,24 @@ counted (72 of 72, and 53 of 53 on a 4G line), and none that clearly missed did.
 
 - [ ] With a friend: run at each other, turn, jump and punch. What touches on your own screen counts, and what misses
       does not.
-- [ ] Known limits, only worth a note if they spoil a fight: right after a quick turn the hit shows about 0.2 seconds
-      late (0.3 on 4G), so a player who stood still can be first; and on a very bad line (ping 400 ms) a punch in a
-      running jump can still be judged wrong.
+- [ ] A known limit, only worth a note if it spoils a fight: on a very bad line (ping 400 ms) a punch in a running jump
+      can still be judged wrong.
 - [ ] Going over the edge is out: nobody can hang on the side of a tile or climb back up any more. Only a player who
       is barely over the edge can still step back.
+
+## A hit at the touch (new on 31 Dec)
+
+What you asked for on 29 Dec: the hit shows the moment your glove touches somebody, not when the spring is all the way
+out. The glove then stops against the body and pushes it away. The server still decides whether it counts, so the damage
+and the throw follow a tenth of a second later.
+
+- [ ] Stand right in front of a dummy and punch: bang at once, and the dummy flies off. The same right after you turn
+      around, and while you run at it.
+- [ ] With a friend: the punch feels as if it lands when you see it land, for both of you.
+- [ ] If the glove should press deeper into the body or less deep, tune `Config.effects.pressStuds` (now 0.5 studs).
+- [ ] A known limit: somebody who runs past is drawn a bit behind where they really are, so your glove can go through
+      their picture without a hit, as in every online game. A hit that is shown but does not count should not happen;
+      note it if it does.
 
 ## A match always ends safely (new on 23 Dec)
 

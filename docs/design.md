@@ -1,6 +1,6 @@
 # Punch Them Off — Game Design Document
 
-15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, and 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)) and the owner's simpler menus and shop ([the handoff](codex/UI-SHOP-UPDATE.md)).
+15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, and 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)) and the owner's simpler menus and shop ([the handoff](codex/UI-SHOP-UPDATE.md)), and 31 Dec 2026 (a hit shows the moment the glove touches somebody).
 
 ## Overview
 
@@ -81,7 +81,7 @@ A punch is one button press: a spring with a boxing glove shoots out in a straig
 
 ### Who decides a hit
 
-The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and the hit result follows a moment later. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. The server sees a moving player a moment late, so it works out by itself where a player really stood and which way they faced when they pressed; their computer only says that punch was pressed (23 December 2026). A punch the server refuses or ends springs back at once, and its player can move again. When two players punch each other at the same moment and their gloves meet, the punches end in a glove clash (below); gloves that miss each other still hit both bodies. Punches at the same moment are tested with simulated lag.
+The server decides every hit and every fall, because a player's own computer cannot be trusted. A player's own glove shows instantly on their screen, and so does a hit: the moment the glove touches somebody there, the screen gives the burst, the white flash and the thud, and the glove stops against that body (owner's decision, 29 December 2026). The server's word comes 0.05 to 0.15 seconds later, and only then does the body fly off and the damage go up. If the server says that the punch met another glove, or was stopped, the screen takes the hit back. A forgiveness window of about 0.1 seconds covers lag, so a punch that looks like a hit is not lost. The server sees a moving player a moment late, so it works out by itself where a player really stood and which way they faced when they pressed; their computer only says that punch was pressed (23 December 2026). Since 31 December 2026 it does so at once, also right after a turn, by following which way they steer. A punch the server refuses or ends springs back at once, and its player can move again. When two players punch each other at the same moment and their gloves meet, the punches end in a glove clash (below); gloves that miss each other still hit both bodies. Punches at the same moment are tested with simulated lag.
 
 All timing and reach numbers live in the config file so they can be tuned while playing.
 
@@ -167,14 +167,14 @@ Bombastic's bots may be read as a reference for the dummy, but there are no bots
 Punch-a-Pop is the lobby mini-game, part of the launch. It means the game is playable at once, even for a player alone in a server, and gives knocked-out players something to do while the fight finishes. It took the place of Punch Park, with its moving targets and start button, on 28 December 2026.
 
 - **Holes and pops.** There are 24 holes, in 4 columns and 6 rows, for everyone together. Red pops come up out of random holes for 2.2 seconds, and about one in eight is golden. There are 5 at a time for one player and 2 more for every other player, up to all 24.
-- **Rounds.** Walking into the field starts a player's own round of 20 seconds; there is no button. Stepping out and back in does not start it anew. Whoever is still there 3 seconds after a round gets the next one. (After a round without a single point it waits until the player moves, so nobody plays on while they are away.)
+- **Rounds.** Walking into the field starts a player's own round of 20 seconds; there is no button. Stepping out and back in does not start it anew. Whoever is still there 3 seconds after a round gets the next one. (After a round without a single point it waits until the player moves or punches, so nobody plays on while they are away.)
 - **Points.** A red pop gives 1 point and a golden one 3. Only the first glove that reaches a pop gets its points.
 - **Scores.** The best score is saved as the player's personal best, and the sign shows the best scores of the players in the server.
 - **Matches go first.** When a player's match starts, or when they leave, their round ends and pays what they scored.
 
 ### Hopping dummies
 
-Four practice dummies hop around on the right half of the island. They never punch back. Whoever knocks one into the water gets 2 coins, and a new one comes about 2 seconds later.
+Four practice dummies hop around on the right half of the island, out of each other's way. They never punch back. Whoever knocks one into the water gets 2 coins, and a new one comes about 2 seconds later.
 
 Every 2 to 3.5 minutes one of them is golden, for 45 seconds at most. When it is knocked into the water, everyone who hit it in the last 25 seconds gets 10 coins, and whoever knocked it in gets 15 more. If nobody manages it, it leaves and pays nothing.
 
@@ -388,7 +388,7 @@ For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau`
 ### Rules for the build
 
 - The server is the only authority on hits, damage, knockback and falls. The client sends only that a punch was pressed.
-- The local player's glove shows on their own screen at once; the hit result follows from the server.
+- The local player's glove shows on their own screen at once, and so does the bang of a hit, the moment the glove touches somebody. What the hit does (the throw, the damage) follows from the server.
 - Every tunable number lives in one config file, as in Bombastic.
 - The arena is modular so tiles can be added, removed and scheduled without changing the match code.
 - Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag, including two players punching each other at the same moment.

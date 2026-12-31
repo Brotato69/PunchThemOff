@@ -3,9 +3,10 @@
 -- Draws a glove in front of every player's character and animates it when they punch, in the glove skin and spring
 -- style the player wears (test fighters wear the free defaults). It is held in front of the avatar's own chest, whatever
 -- its size, just where the server lets the punch start (AvatarGeometry). A player who changes either in the Locker gets
--- the new look straight away. A glove that clashed with another, or whose punch the server stopped, springs straight
--- back from where it is drawn. Purely for looks: where the glove is drawn decides nothing (the server decides hits and
--- clashes).
+-- the new look straight away. A glove that hit somebody stops against their body and pushes it along (GloveStop). One that
+-- clashed with another, or whose punch the server stopped, springs straight back from where it is drawn. Purely for
+-- looks: where the glove is drawn decides nothing (the server decides hits and clashes). It only tells where this
+-- player's own glove goes, so their screen can show at once what it touches (OwnHits).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +15,7 @@ local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Catalogue = require(ReplicatedStorage.Shared.Game.Catalogue)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
+local GloveStop = require(ReplicatedStorage.Shared.Game.GloveStop)
 local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local GloveRig = require(script.Parent.GloveRig)
@@ -26,6 +28,11 @@ export type GloveView = {
 	-- This character's glove springs straight back now, from where it is drawn (it clashed with another, or the server
 	-- stopped the punch).
 	springBack: (character: Model) -> (),
+	-- This character's glove hit the body with this root part, which it touched at `point`: it is drawn no further than
+	-- that body lets it.
+	stopAt: (character: Model, root: BasePart, point: Vector3) -> (),
+	-- Whether this character's glove is on its way out right now.
+	isOut: (character: Model) -> boolean,
 	destroy: () -> (),
 }
 
@@ -43,9 +50,21 @@ type Entry = {
 	-- When the glove started to spring back early, and how far out it was drawn then. Nil while it did not.
 	backAt: number?,
 	backFrom: number,
+	-- Whether this player's own glove is still on its way out, and up to where its middle got (nil: nowhere yet).
+	goingOut: boolean,
+	spot: Vector3?,
+	-- How far out the glove was drawn last, where it is held and which way it goes, and the bodies its punch has hit.
+	drawn: number,
+	held: Vector3?,
+	way: Vector3,
+	stops: { { root: BasePart, stop: GloveStop.Stop } },
 }
 
-function GloveView.start(): GloveView
+-- The furthest a glove moves in a second, in studs: as fast as a punch starts.
+local FASTEST = 2 * Config.glove.reach / Config.glove.extendTime
+
+-- `onOwnGlove` is told every time this player's own glove has moved on its way out: from where to where its middle went.
+function GloveView.start(onOwnGlove: ((from: Vector3, to: Vector3) -> ())?): GloveView
 	local folder = Instance.new("Folder")
 	folder.Name = "Gloves"
 	folder.Parent = workspace
@@ -76,6 +95,12 @@ function GloveView.start(): GloveView
 				direction = nil,
 				backAt = nil,
 				backFrom = 0,
+				goingOut = false,
+				spot = nil,
+				drawn = 0,
+				held = nil,
+				way = Vector3.zAxis,
+				stops = {},
 			}
 		end
 	end
@@ -91,9 +116,40 @@ function GloveView.start(): GloveView
 		end
 	end
 
+	-- This player's own glove, held by a body whose middle is at `middle`, is this many seconds under way.
+	local function follow(entry: Entry, middle: Vector3, direction: Vector3, elapsed: number)
+		local glove = Config.glove
+		local held = PunchRules.heldPosition(middle, direction, glove)
+		local spot = PunchRules.glovePosition(held, direction, PunchRules.outward(elapsed, glove))
+		local from = entry.spot or held
+		entry.spot = spot
+		entry.goingOut = PunchRules.isExtending(elapsed, glove)
+		if onOwnGlove ~= nil then
+			onOwnGlove(from, spot)
+		end
+	end
+
+	-- How far out a glove is drawn that would be this far out by now: no further than the bodies it hit let it.
+	local function stopped(entry: Entry, extension: number, seconds: number): number
+		if #entry.stops == 0 then
+			return extension
+		end
+		local limit = entry.drawn
+		for _, hit in entry.stops do
+			if hit.root.Parent == nil then
+				-- That body is gone: nothing is in the way any more.
+				limit = extension
+			else
+				limit = math.max(limit, GloveStop.limit(hit.stop, entry.way, hit.root.Position))
+			end
+		end
+		-- (A glove that may go further all at once does not jump.)
+		return math.min(extension, limit, entry.drawn + FASTEST * seconds)
+	end
+
 	local renderName = "PunchThemOffGloves"
 	-- Right after Roblox moves the characters, so the glove sticks to the body.
-	RunService:BindToRenderStep(renderName, Enum.RenderPriority.Character.Value + 1, function()
+	RunService:BindToRenderStep(renderName, Enum.RenderPriority.Character.Value + 1, function(seconds: number)
 		local now = os.clock()
 		-- Every player's character in the world has a glove, from the moment it is there (see Bodies.all).
 		for _, player in Players:GetPlayers() do
@@ -117,6 +173,9 @@ function GloveView.start(): GloveView
 				entry.punchedAt = nil
 				entry.direction = nil
 				entry.backAt = nil
+				entry.goingOut = false
+				entry.drawn = 0
+				table.clear(entry.stops)
 				continue
 			end
 			local extension = 0
@@ -138,12 +197,18 @@ function GloveView.start(): GloveView
 					entry.punchedAt = nil
 					entry.direction = nil
 					entry.backAt = nil
+					table.clear(entry.stops)
 				end
 			end
 			-- (A body without a chest, which no Roblox avatar is, holds no glove, and cannot punch either.)
 			local middle = AvatarGeometry.punchOrigin(character, humanoid, direction)
 			entry.rig.setVisible(middle ~= nil)
 			if middle ~= nil then
+				entry.held = PunchRules.heldPosition(middle, direction, Config.glove)
+				entry.way = direction
+				if entry.goingOut and punchedAt ~= nil then
+					follow(entry, middle, direction, now - punchedAt)
+				end
 				-- Only the wearer gets the close-up pose. Check the actual zoom so scrolling in
 				-- and forced first person work alike, and spectators keep the world-space rig.
 				local camera = workspace.CurrentCamera
@@ -152,6 +217,12 @@ function GloveView.start(): GloveView
 					and camera.CameraSubject == humanoid
 					and camera.CameraType ~= Enum.CameraType.Scriptable
 					and (camera.CFrame.Position - camera.Focus.Position).Magnitude < 1
+				-- (In first person the body itself hides a glove behind it, and the glove has to reach the middle of the
+				-- picture to look like a hit.)
+				if not firstPerson and entry.backAt == nil then
+					extension = stopped(entry, extension, seconds)
+				end
+				entry.drawn = extension
 				entry.rig.pose(
 					CFrame.lookAt(middle, middle + direction),
 					extension,
@@ -167,6 +238,10 @@ function GloveView.start(): GloveView
 			local entry = entries[character]
 			entry.punchedAt = os.clock()
 			entry.backAt = nil
+			entry.goingOut = entry.owner == Players.LocalPlayer
+			entry.spot = nil
+			entry.drawn = 0
+			table.clear(entry.stops)
 			local root = character:FindFirstChild("HumanoidRootPart")
 			entry.direction = if entry.owner == Players.LocalPlayer
 					and root ~= nil
@@ -180,9 +255,31 @@ function GloveView.start(): GloveView
 			if entry == nil or punchedAt == nil or entry.backAt ~= nil then
 				return
 			end
-			local now = os.clock()
-			entry.backFrom = PunchRules.extension(now - punchedAt, Config.glove)
-			entry.backAt = now
+			entry.backFrom = entry.drawn
+			entry.backAt = os.clock()
+			entry.goingOut = false
+			table.clear(entry.stops)
+		end,
+		stopAt = function(character: Model, root: BasePart, point: Vector3)
+			local entry = entries[character]
+			local held = if entry ~= nil then entry.held else nil
+			if entry == nil or held == nil or entry.punchedAt == nil or entry.backAt ~= nil then
+				return
+			end
+			for _, hit in entry.stops do
+				if hit.root == root then
+					return
+				end
+			end
+			local stop = GloveStop.new(held, entry.way, point, root.Position, Config.glove, Config.effects)
+			table.insert(entry.stops, { root = root, stop = stop })
+		end,
+		isOut = function(character: Model): boolean
+			local entry = entries[character]
+			local punchedAt = if entry ~= nil then entry.punchedAt else nil
+			return punchedAt ~= nil
+				and entry.backAt == nil
+				and PunchRules.isExtending(os.clock() - punchedAt, Config.glove)
 		end,
 		destroy = function()
 			RunService:UnbindFromRenderStep(renderName)

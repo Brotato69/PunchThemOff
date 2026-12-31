@@ -10,7 +10,11 @@
 --
 -- 1. At the press, the glove goes out at once. A runner's goes out from where they are by now: which way they steer is
 --    not late, so the server knows how they went on. It takes the least they can have covered, so running never gives
---    anybody extra reach. A player who may be turning is the exception: their glove waits, so it never goes the wrong
+--    anybody extra reach. The same goes for somebody who has only just set off and is still seen standing: a player walks
+--    at full speed from the first step. Nobody gets further than what stands in their way.
+--    It goes the way the player faces by now, which the server works out from the steering too (see
+--    Turning); while they turn it cannot be sure to the degree, so a body only counts once the glove touches it whichever
+--    of those ways it went. Only when nobody can say which way they face, the glove waits, so it never goes the wrong
 --    way.
 -- 2. As soon as the server has seen where the body came to a stop (or after Config.glove.settleSeconds), the glove's
 --    whole way out is followed again from there (see Punches.aim). For somebody who stood still, nothing changes.
@@ -29,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Punches = require(script.Parent.Punches)
+local Turning = require(script.Parent.Turning)
 
 -- Since when a body is in the air, and how fast a jump goes up at first, in studs per second. (Whether they jumped or
 -- walked off an edge is not said: the server sees that a moment later.)
@@ -45,9 +50,11 @@ export type Sighting = {
 	speed: number,
 	rising: number,
 	turning: number,
-	-- The way the player steers, and whether they are in the air: these are not late.
+	-- The way the player steers, whether they are in the air, and what keeps their body from turning as they steer: these
+	-- are not late.
 	steering: Vector3,
 	air: Air?,
+	hold: Turning.Hold,
 }
 
 export type PunchAim = {
@@ -58,7 +65,9 @@ export type PunchAim = {
 	-- Whether their punch turns out to go out in another way than was said before. Returns that way, or nil if nothing
 	-- changes. Once every step, after `see`. `hasHit`: the punch has hit somebody already.
 	look: (id: number, now: number, hasHit: boolean) -> Punches.Aim?,
-	-- Forgets a player (they left, or got a new body).
+	-- The player got a new body, or was put somewhere else: what was seen of them before says nothing about it.
+	startOver: (id: number) -> (),
+	-- Forgets a player (they left).
 	forget: (id: number) -> (),
 }
 
@@ -83,8 +92,9 @@ type Punch = {
 	-- Where the body was seen at the press, and everywhere it was seen from then on.
 	from: Vector3,
 	trail: { Seen },
-	-- Nothing is known yet about the way the glove goes.
+	-- Nothing is known yet about the way the glove goes; and whether it is only known roughly.
 	waiting: boolean,
+	unsure: boolean,
 	-- The player steered a moment ago, so their body may still have to move; and whether it has been seen moving.
 	expecting: boolean,
 	moved: boolean,
@@ -100,10 +110,20 @@ type Punch = {
 	flight: Flight?,
 }
 
+-- Told for a player (their id) whose body goes this way from here: how far it gets, until something stands in its way.
+export type CanGo = (id: number, from: Vector3, way: Vector3) -> Vector3
+
+-- A stretch of time in which the player steered one way: up to `at`, and from the look before that. (Steering does not
+-- count while something keeps their body in place.)
+type Steer = { from: number, at: number, way: Vector3 }
+
 type Body = {
 	latest: Sighting,
-	-- When they last steered, and which way, over the last moment.
-	steers: { { at: number, way: Vector3 } },
+	latestAt: number,
+	-- How they steered over the last moment, oldest first.
+	steers: { Steer },
+	-- Which way they face by now.
+	turning: Turning.Turning,
 	-- How high the middle of the body is when it stands: as it was last seen well after any jump.
 	standing: number,
 	-- The jump (or fall) it is in, or has just landed from.
@@ -113,19 +133,23 @@ type Body = {
 
 local PunchAim = {}
 
--- The server sees a body at most about this much late, in seconds, while a player just runs, turns and jumps.
+-- The server sees a body at most about this much late, in seconds, while a player just runs, turns and jumps. Somebody
+-- who has stood still for long is seen setting off later: at most this much.
 local LATE_SECONDS = 0.25
+local MOST_LATE_SECONDS = 0.5
 -- And at least this much late: a runner has gone on for this long since what the server sees. (0.17 to 0.21 seconds at 60
 -- frames a second and 0.20 to 0.30 at 24, in 113 of 114 punches.)
 local LEAST_LATE_SECONDS = 0.17
+-- A player who does not steer for less than this, in seconds, only changes keys: that is no pause.
+local PAUSE_SECONDS = 0.05
 -- On the ground a body stops dead at the press. In the air it slows down evenly and stands still after this many seconds
 -- (0.86 studs further, for a runner), or as soon as it lands.
 local SLIDE_SECONDS = 0.108
 -- A body slower than this (studs and radians per second) has come to a stop, give or take a tenth of a stud.
 local STOPPED_SPEED = 5
 local STOPPED_TURNING = 1
--- A body that turns faster than this, in radians per second, or a player who steered this much another way than their
--- body is seen facing, in radians, may be facing somewhere else by now.
+-- When it is not known how a body turns: one that turns faster than this, in radians per second, or a player who steered
+-- this much another way than their body is seen facing, in radians, may be facing somewhere else by now.
 local TURNING = math.rad(90)
 local STEERS_ELSEWHERE = math.rad(15)
 -- A glove is aimed anew only for a difference of at least this many studs, or this much turning, in radians.
@@ -154,10 +178,48 @@ local function angleBetween(a: Vector3, b: Vector3): number
 	return math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1))
 end
 
+-- Turned round the upright axis by this many radians.
+local function turned(vector: Vector3, angle: number): Vector3
+	return CFrame.fromAxisAngle(Vector3.yAxis, angle) * vector
+end
+
+-- How far somebody who steered like this went from `since` on, at `speed` studs per second.
+local function covered(steers: { Steer }, since: number, speed: number): Vector3
+	local way = Vector3.zero
+	for _, steer in steers do
+		way += steer.way.Unit * speed * math.max(steer.at - math.max(steer.from, since), 0)
+	end
+	return way
+end
+
+-- Whether somebody who steered like this did so after `since`.
+local function steeredAfter(steers: { Steer }, since: number): boolean
+	return #steers > 0 and steers[#steers].at >= since
+end
+
+-- How far somebody who is seen standing still has gone by now, at `speed` studs per second: everything they steered since
+-- the pause that the server sees. Nil when there was none: they have steered for so long that something must hold them.
+local function wentUnseen(steers: { Steer }, now: number, speed: number): Vector3?
+	local way = Vector3.zero
+	local from = now
+	for index = #steers, 1, -1 do
+		local steer = steers[index]
+		if from - steer.at > PAUSE_SECONDS and steer.at <= now - LEAST_LATE_SECONDS then
+			return way
+		end
+		way += steer.way.Unit * speed * (steer.at - steer.from)
+		from = steer.from
+	end
+	return if from > now - MOST_LATE_SECONDS then way else nil
+end
+
 -- `gravity`: how fast falling bodies speed up, in studs per second per second. `walkSpeed`: how fast a player walks, in
--- studs per second. Nobody is counted as faster: how fast a body goes is what its player's own computer says.
-function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: number): PunchAim
+-- studs per second. Nobody is counted as faster: how fast a body goes is what its player's own computer says. `canGo`:
+-- see CanGo (nil: nothing ever stands in anybody's way).
+function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: number, canGo: CanGo?): PunchAim
 	local bodies: { [number]: Body } = {}
+	-- Whether each player's body turns as they steer (see Turning), from the body they had before.
+	local follows: { [number]: boolean? } = {}
 
 	-- Where the body was seen at time `at`: in a straight line between two sightings.
 	local function placeAt(trail: { Seen }, at: number): Vector3
@@ -231,17 +293,51 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 		return punch.velocity * (seconds - seconds * seconds / (2 * SLIDE_SECONDS))
 	end
 
-	-- The way out of a glove held as `sighting` shows, by a body that is where `placeOf` says at each moment.
-	local function aimFrom(punch: Punch, sighting: Sighting, placeOf: (at: number) -> Vector3): Punches.Aim
-		local offset = sighting.held - sighting.position
-		return {
-			direction = sighting.facing,
-			heldAt = function(elapsed: number): Vector3
-				local at = punch.at + elapsed
-				local place = within(punch.from, placeOf(at))
-				return Vector3.new(place.X, heightAt(punch, at, place), place.Z) + offset
-			end,
-		}
+	-- The way out of a glove held as `sighting` shows, by a body that is where `placeOf` says at each moment. The body
+	-- faces `facing` by now (the glove went round with it), give or take `doubt` radians.
+	local function aimFrom(
+		punch: Punch,
+		sighting: Sighting,
+		placeOf: (at: number) -> Vector3,
+		facing: Vector3,
+		doubt: number
+	): Punches.Aim
+		local seen = sighting.facing
+		local round = math.atan2(seen.Z * facing.X - seen.X * facing.Z, seen:Dot(facing))
+		local function way(angle: number): Punches.Aim
+			local offset = turned(sighting.held - sighting.position, round + angle)
+			return {
+				direction = if angle == 0 then facing else turned(facing, angle),
+				heldAt = function(elapsed: number): Vector3
+					local at = punch.at + elapsed
+					local place = within(punch.from, placeOf(at))
+					return Vector3.new(place.X, heightAt(punch, at, place), place.Z) + offset
+				end,
+				others = nil,
+			}
+		end
+		local aim = way(0)
+		if doubt >= FACING then
+			aim.others = { way(-doubt), way(doubt) }
+		end
+		return aim
+	end
+
+	-- The way a player faces by now, and how far off that may be either way, in radians. Nil when nobody can say.
+	local function facingOf(body: Body): (Vector3?, number)
+		local seen = body.latest
+		local facing, doubt = body.turning.facing()
+		if facing ~= nil then
+			return facing, doubt
+		elseif seen.turning > TURNING then
+			return nil, 0
+		end
+		for _, steer in body.steers do
+			if steer.at >= body.latestAt - LATE_SECONDS and angleBetween(steer.way, seen.facing) > STEERS_ELSEWHERE then
+				return nil, 0
+			end
+		end
+		return seen.facing, 0
 	end
 
 	return {
@@ -250,14 +346,18 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 			if body == nil then
 				body = {
 					latest = sighting,
+					latestAt = -math.huge,
 					steers = {},
+					turning = Turning.new(follows[id]),
 					standing = sighting.position.Y,
 					flight = nil,
 					punch = nil,
 				}
 				bodies[id] = body
 			end
-			body.latest = sighting
+			local before = body.latestAt
+			body.latest, body.latestAt = sighting, now
+			body.turning.see(now, sighting.facing, sighting.steering, sighting.hold)
 
 			local air, punch, flight = sighting.air, body.punch, body.flight
 			if air ~= nil and (flight == nil or flight.air.since ~= air.since) then
@@ -302,10 +402,10 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 
 			local steers = body.steers
 			local way = flat(sighting.steering)
-			if way.Magnitude > 0.1 then
-				table.insert(steers, { at = now, way = way })
+			if way.Magnitude > 0.1 and sighting.hold == "Free" then
+				table.insert(steers, { from = before, at = now, way = way })
 			end
-			while #steers > 0 and steers[1].at < now - LATE_SECONDS do
+			while #steers > 0 and steers[1].at < now - MOST_LATE_SECONDS do
 				table.remove(steers, 1)
 			end
 
@@ -319,43 +419,50 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 				return nil
 			end
 			local seen, steers = body.latest, body.steers
-			local mayFaceElsewhere = seen.turning > TURNING
-			for _, steer in steers do
-				mayFaceElsewhere = mayFaceElsewhere or angleBetween(steer.way, seen.facing) > STEERS_ELSEWHERE
-			end
+			local facing, doubt = facingOf(body)
 			-- How far a runner has come since the moment the server sees them in: they went on for as long as they steered.
+			local steered = steeredAfter(steers, now - LATE_SECONDS)
 			local velocity, ahead = Vector3.zero, Vector3.zero
-			local running = seen.speed >= STOPPED_SPEED and #steers > 0
-			if running then
-				local last = steers[#steers]
-				velocity = last.way.Unit * math.min(seen.speed, walkSpeed)
-				ahead = velocity * math.clamp(last.at - (now - LEAST_LATE_SECONDS), 0, LEAST_LATE_SECONDS)
+			if seen.speed >= STOPPED_SPEED then
+				if steered then
+					local speed = math.min(seen.speed, walkSpeed)
+					velocity = steers[#steers].way.Unit * speed
+					ahead = covered(steers, now - LEAST_LATE_SECONDS, speed)
+				end
+			elseif body.flight == nil then
+				-- (In the air nobody sets off at full speed.)
+				ahead = wentUnseen(steers, now, walkSpeed) or Vector3.zero
+			end
+			local onTheWay = ahead.Magnitude > 0 or velocity.Magnitude > 0
+			if canGo ~= nil and ahead.Magnitude > 0 then
+				ahead = canGo(id, seen.position, ahead)
 			end
 			local punch: Punch = {
 				at = now,
 				from = seen.position,
 				trail = { { at = now, position = seen.position } },
-				waiting = mayFaceElsewhere,
-				expecting = #steers > 0,
+				waiting = facing == nil,
+				unsure = doubt >= FACING,
+				expecting = steered or onTheWay,
 				moved = seen.speed >= STOPPED_SPEED or seen.turning >= STOPPED_TURNING,
 				place = seen.position,
-				direction = seen.facing,
+				direction = facing or seen.facing,
 				velocity = velocity,
 				aims = 0,
 				flight = body.flight,
 			}
 			body.punch = punch
-			if punch.waiting then
+			if facing == nil then
 				return nil
-			elseif not running then
+			elseif not onTheWay then
 				return aimFrom(punch, seen, function(at: number): Vector3
 					return placeAt(punch.trail, at)
-				end)
+				end, facing, doubt)
 			end
 			punch.place = seen.position + ahead + slidBy(punch, math.huge)
 			return aimFrom(punch, seen, function(at: number): Vector3
 				return punch.from + ahead + slidBy(punch, at - punch.at)
-			end)
+			end, facing, doubt)
 		end,
 		look = function(id: number, now: number, hasHit: boolean): Punches.Aim?
 			local body = bodies[id]
@@ -369,30 +476,42 @@ function PunchAim.new(glove: Config.GloveSettings, gravity: number, walkSpeed: n
 			if now - punch.at >= glove.settleSeconds then
 				-- Time is up: this is the last look.
 				body.punch = nil
+				if punch.expecting and not punch.moved and not punch.waiting then
+					-- They were not even seen setting off: what was worked out says more than what is seen.
+					return nil
+				end
 			elseif not stopped or (punch.expecting and not punch.moved) then
 				-- Still on the way, or not even seen setting off yet.
 				return nil
 			end
 
-			local turned = angleBetween(seen.facing, punch.direction)
+			local away = angleBetween(seen.facing, punch.direction)
 			if not punch.waiting then
 				local moved = flat(seen.position - punch.place).Magnitude
-				if (moved < PLACE_STUDS and turned < FACING) or punch.aims >= MOST_AIMS then
-					return nil
-				elseif hasHit and turned > MOST_TURN_AFTER_HIT then
+				local same = moved < PLACE_STUDS and away < FACING and not punch.unsure
+				if same or punch.aims >= MOST_AIMS or (hasHit and away > MOST_TURN_AFTER_HIT) then
 					return nil
 				end
 			end
 			punch.waiting = false
+			punch.unsure = false
 			punch.aims += 1
 			punch.place = seen.position
 			punch.direction = seen.facing
 			return aimFrom(punch, seen, function(at: number): Vector3
 				return seen.position - slidBy(punch, math.huge) + slidBy(punch, at - punch.at)
-			end)
+			end, seen.facing, 0)
+		end,
+		startOver = function(id: number)
+			local body = bodies[id]
+			if body ~= nil then
+				follows[id] = body.turning.follows()
+				bodies[id] = nil
+			end
 		end,
 		forget = function(id: number)
 			bodies[id] = nil
+			follows[id] = nil
 		end,
 	}
 end

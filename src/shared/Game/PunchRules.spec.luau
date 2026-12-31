@@ -17,6 +17,7 @@ local GLOVE: Config.GloveSettings = {
 	lagForgiveness = 0.1,
 	settleSeconds = 0.35,
 	settleStuds = 5.5,
+	drawnLateSeconds = 0.2,
 	startSlack = 0.1,
 	runSlack = 0.5,
 	missRecovery = 0.2,

@@ -171,7 +171,7 @@ function LobbyDummies.start(options: Options): LobbyDummies
 
 	local function add(slot: number, players: { Here })
 		local rare = slot == rareSlot
-		local bodyId = `LobbyDummy_{slot}`
+		local bodyId = LobbyActivityRules.hoppingDummyId(slot)
 		local spot = openSpot(slot, players, PLAYER_ROOM)
 		local floor = CFrame.new(spot) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
 		local body = Dummy.build({
@@ -194,6 +194,7 @@ function LobbyDummies.start(options: Options): LobbyDummies
 		Safely.run("LobbyArt", function()
 			LobbyArt.dressDummy(body, rare)
 		end)
+		Dummy.keepWithServer(body)
 		options.resetDamage(bodyId)
 		local now = os.clock()
 		local entry: Entry = {

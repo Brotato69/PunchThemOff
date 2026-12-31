@@ -18,6 +18,7 @@ local GLOVE: Config.GloveSettings = {
 	lagForgiveness = 0.1,
 	settleSeconds = 0.35,
 	settleStuds = 5.5,
+	drawnLateSeconds = 0.2,
 	startSlack = 0.1,
 	runSlack = 0.5,
 	missRecovery = 0.2,
@@ -675,6 +676,46 @@ describe("Punches: a glove that is aimed after its punch started", function()
 		})
 		expect(#hits).toBe(1)
 		expect(hits[1].victim).toBe(high)
+	end)
+
+	it("only hits a body that it touches in every way it may have gone, while nobody can tell which it was", function()
+		local punches = Punches.new(GLOVE)
+		local me, near, aside = Instance.new("Model"), Instance.new("Model"), Instance.new("Model")
+		-- Held 2 studs in front of the middle of the body, up to 20 degrees more to either side.
+		local function way(degrees: number): Punches.Aim
+			local direction = CFrame.Angles(0, math.rad(degrees), 0) * FORWARD
+			return straight(heldAt(Vector3.zero, direction), direction)
+		end
+		local unsure: Punches.Aim = { direction = FORWARD, heldAt = way(0).heldAt, others = { way(-20), way(20) } }
+		-- One is close by, and the glove touches it either way; the other is further, and it may just miss it.
+		local bodies = { body(near, Vector3.new(0, 0, -4.5)), body(aside, Vector3.new(0, 0, -9)) }
+		punches.start(1, me, 0)
+		punches.aim(1, unsure)
+		local hits = punches.step(0.25, bodies)
+		expect(#hits).toBe(1)
+		expect(hits[1].victim).toBe(near)
+		expect(hits[1].direction).toEqual(FORWARD)
+		-- It turns out to have gone straight on.
+		punches.aim(1, way(0))
+		hits = punches.step(0.27, bodies)
+		expect(#hits).toBe(1)
+		expect(hits[1].victim).toBe(aside)
+	end)
+
+	it("waits for the last of those ways, and reports where the glove went by itself", function()
+		local punches = Punches.new(GLOVE)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		-- The other ways start further back, so they reach the body later.
+		local late = straight(HELD - FORWARD * 3, FORWARD)
+		local unsure: Punches.Aim =
+			{ direction = FORWARD, heldAt = straight(HELD, FORWARD).heldAt, others = { late, late } }
+		local bodies = { avatar(target, { part(Vector3.new(0, 0.5, -7), Vector3.one * 2) }) }
+		punches.start(1, me, 0)
+		punches.aim(1, unsure)
+		expect(#punches.step(0.066, bodies)).toBe(0)
+		local hits = punches.step(0.2, bodies)
+		expect(#hits).toBe(1)
+		expect((hits[1].position - Vector3.new(0, 0.5, -6)).Magnitude < 1e-3).toBe(true)
 	end)
 
 	it("says whether it hit somebody yet", function()

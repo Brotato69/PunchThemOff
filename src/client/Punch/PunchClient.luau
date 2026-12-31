@@ -8,28 +8,45 @@
 -- punch through, or stopped it, the glove springs back too and the player can walk again at once. How long each of these
 -- lasts, and which punch a message is about, is OwnPunch's.
 --
+-- The moment the glove touches somebody on this player's screen, the screen shows the hit (OwnHits); it does not wait
+-- for the server to say so. That is all it does: the body flies, the damage goes up and the player is free sooner once
+-- the server has said that it was a hit. Until then the glove stops against the body (see GloveView). When the server
+-- says that the punch ended in a clash instead, or was stopped, the hit is taken off the screen again.
+--
 -- Other players' (and test fighters') punches are drawn when the server says they happened. What a landed punch or a
 -- clash looks like is HitEffects' and ClashEffects'.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AdaptiveHitboxes = require(ReplicatedStorage.Shared.Game.AdaptiveHitboxes)
 local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Net = require(ReplicatedStorage.Shared.Net)
+local OwnHits = require(ReplicatedStorage.Shared.Game.OwnHits)
 local OwnPunch = require(ReplicatedStorage.Shared.Game.OwnPunch)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local GloveView = require(script.Parent.GloveView)
+local OwnTargets = require(script.Parent.OwnTargets)
 local PunchInput = require(script.Parent.PunchInput)
 
 local PunchClient = {}
+
+-- What shows this player's own hits at the touch: whom they can hit, which hits were shown, and what shows one.
+export type Touches = {
+	targets: () -> { OwnTargets.Target },
+	ownHits: OwnHits.OwnHits,
+	show: (attacker: number, victim: Model, point: Vector3, damageAfter: number) -> () -> (),
+}
 
 export type Options = {
 	-- Told about every glove that shoots out on this screen (this player's and everyone else's), for the sounds.
 	onGlove: ((character: Model) -> ())?,
 	-- Told when the server stopped this player's own punch, for the sounds.
 	onStopped: ((character: Model) -> ())?,
+	-- Nil: every hit shows when the server says so.
+	touches: Touches?,
 }
 
 type Saved = {
@@ -51,9 +68,52 @@ end
 function PunchClient.start(options: Options?)
 	local onGlove = if options ~= nil then options.onGlove else nil
 	local onStopped = if options ~= nil then options.onStopped else nil
+	local touches = if options ~= nil then options.touches else nil
 	local player = Players.LocalPlayer
-	local gloves = GloveView.start()
 	local own = OwnPunch.new(Config.glove)
+	-- The number of the punch this player threw last, and what takes back the hits it was shown to make that the server
+	-- has not said yes to.
+	local thrown = 0
+	local unsure: { [Model]: () -> () } = {}
+	local gloves: GloveView.GloveView
+
+	-- This player's glove went from here to there on its way out: shows a hit on everyone it touched for the first time.
+	local function touch(from: Vector3, to: Vector3)
+		if touches == nil then
+			return
+		end
+		local late = Config.glove.drawnLateSeconds + player:GetNetworkPing()
+		for _, target in touches.targets() do
+			-- Two gloves that are both on their way out may clash instead: that is for the server to say.
+			if gloves.isOut(target.body) then
+				continue
+			end
+			local velocity = target.root.AssemblyLinearVelocity
+			local point = touches.ownHits.moved(
+				thrown,
+				target.body,
+				from,
+				to,
+				AdaptiveHitboxes.capture(target.body, target.humanoid),
+				Vector3.new(velocity.X, 0, velocity.Z) * late
+			)
+			local character = player.Character
+			if point ~= nil and character ~= nil then
+				gloves.stopAt(character, target.root, point)
+				local after = target.damage + Config.damage.perPunch
+				unsure[target.body] = touches.show(player.UserId, target.body, point, after)
+			end
+		end
+	end
+	gloves = GloveView.start(touch)
+
+	-- This player's punch ended without the hits the server had not said yes to yet.
+	local function takeBack()
+		for _, undo in unsure do
+			undo()
+		end
+		table.clear(unsure)
+	end
 	-- The player's movement before the punch locked it, to give back afterwards. Nil while no punch locks it.
 	local saved: Saved? = nil
 
@@ -115,6 +175,8 @@ function PunchClient.start(options: Options?)
 		if press == nil then
 			return
 		end
+		thrown = press
+		table.clear(unsure)
 		gloves.punch(character)
 		if onGlove ~= nil then
 			onGlove(character)
@@ -149,6 +211,7 @@ function PunchClient.start(options: Options?)
 	Net.punchStopped:connect(function(press: number)
 		local character = player.Character
 		if own.stopped(press, os.clock()) and character ~= nil then
+			takeBack()
 			gloves.springBack(character)
 			if onStopped ~= nil then
 				onStopped(character)
@@ -159,8 +222,11 @@ function PunchClient.start(options: Options?)
 	Net.clash:connect(function(attackers: { number }, _point: Vector3, presses: { number })
 		for index, id in attackers do
 			-- This player's glove springs back only if it is still the punch that clashed.
-			if id == player.UserId and not own.clashed(presses[index], os.clock()) then
-				continue
+			if id == player.UserId then
+				if not own.clashed(presses[index], os.clock()) then
+					continue
+				end
+				takeBack()
 			end
 			local character = Bodies.find(id)
 			if character ~= nil then
@@ -169,9 +235,18 @@ function PunchClient.start(options: Options?)
 		end
 	end)
 
-	Net.hit:connect(function(attacker: number, _victim: Model, _point: Vector3, _damage: number, press: number)
+	Net.hit:connect(function(attacker: number, victim: Model, point: Vector3, _damage: number, press: number)
 		if attacker == player.UserId then
 			own.landed(press)
+			if press == thrown then
+				unsure[victim] = nil
+			end
+		end
+		-- (A pop of Punch-a-Pop is no such body: it goes down, out of the glove's way.)
+		local character = Bodies.find(attacker)
+		local _, root = Bodies.living(victim)
+		if character ~= nil and root ~= nil then
+			gloves.stopAt(character, root, point)
 		end
 	end)
 end

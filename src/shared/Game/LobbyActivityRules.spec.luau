@@ -136,6 +136,18 @@ describe("LobbyActivityRules.leavesRoom", function()
 	end)
 end)
 
+describe("LobbyActivityRules.mayPunch", function()
+	it("lets a player punch their own training dummy and every hopping dummy, and nobody else's dummy", function()
+		expect(LobbyActivityRules.mayPunch(12, LobbyActivityRules.trainingDummyId(12))).toBe(true)
+		expect(LobbyActivityRules.mayPunch(12, LobbyActivityRules.trainingDummyId(123))).toBe(false)
+		expect(LobbyActivityRules.mayPunch(12, LobbyActivityRules.hoppingDummyId(1))).toBe(true)
+		expect(LobbyActivityRules.mayPunch(12, LobbyActivityRules.hoppingDummyId(5))).toBe(true)
+		-- Another player, or a test fighter.
+		expect(LobbyActivityRules.mayPunch(12, "34")).toBe(false)
+		expect(LobbyActivityRules.mayPunch(12, "-1001")).toBe(false)
+	end)
+end)
+
 describe("LobbyActivityRules.tutorialPlace", function()
 	it("starts in the middle of the waterfront and fills up toward both ends", function()
 		local taken: { [number]: boolean } = {}

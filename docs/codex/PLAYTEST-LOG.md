@@ -361,3 +361,44 @@ players of Studio's own local server. The package itself was never run before: i
 | — | The menus with three or more real players | — | — | There is not enough memory on this PC: with three, 0.7 GB was left. Two matches of three did run normally | NOT RUN |
 | — | Coming back with saved data: a player who did the tutorial sees the menus at once | — | — | Studio's test copy cannot save. The rule itself is in UiNavigation.spec | NOT RUN |
 | — | A real phone, a real controller, real Robux prices, and the numbers on Roblox's analytics page | — | — | See docs/testing-checklist.md | NOT RUN |
+
+## 28 Dec 2026 — In the owner's own place
+From here on the agent tests in the place the owner works in, with Rojo connected, instead of in a separate copy. It is never
+saved or published by the agent.
+
+| Date | Check | Setup | Expected | Observed | Result |
+|---|---|---|---|---|---|
+| 28 Dec | The scripts in the place | Every script compared with GitHub (version 6e86e67) | The same | All 259 are | PASS |
+| 28 Dec | A first visit | Play, one new player and two test fighters | The tutorial, a match, the card after it, the menus | A win (130 coins and 45 XP, 205 coins with the quests), then "AFK: Play" and the menus; the tutorial 3 of 3 and 25 coins; the Shop, Locker and Rewards open; no errors | PASS |
+| 28 Dec | A golden dummy in front of the camera | The same | It turns see-through | So | PASS |
+| 28 Dec | The hopping dummies among each other, before the change | Followed for a while | Never in each other | In 58 of 1,655 looks two were less than 2 studs apart, the nearest 0.64 | FAIL, fixed below |
+| 28 Dec | The same after the change | A simulation of their hops, not Studio itself | Hardly ever that close | 3.8% of the time (it was 23.6%), and 6.2% with the golden one (35.6%) | PASS |
+| — | The same after the change, in the game | — | — | Seen for a while, not measured | NOT RUN |
+| 28 Dec | Punch-a-Pop for somebody who only punches, before the change | A round without a point, then punches without walking | A new round | None came | FAIL, fixed below |
+| 28 Dec | The same after the change | 11 seconds without doing anything, then one punch | No round, then a round | So; 10 points in it | PASS |
+| 28 Dec | The copy of the lobby in the edit view | Play | It is gone, and the real one stands there | So | PASS |
+| 28 Dec | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 700 of 700 in 72 suites | PASS |
+
+## 31 Dec 2026 — A hit at the touch
+In the owner's place, at 60 frames a second, with a script that walks, turns and presses punch the way a player does, at a dummy
+in the lobby or a test fighter on the platform. Times in milliseconds after the press. "Shown": the burst on the puncher's
+screen. "The server": when its word that it was a hit is there. "Moves": the body starts to move on the screen.
+
+| Date | Check | Setup | Expected | Observed | Result |
+|---|---|---|---|---|---|
+| 30 Dec | Before the change: four kinds of punches | Standing at 4 studs; right after a turn; running; turned while running | Shown at the touch (2 to 20) | Shown at 66 to 68, 349 to 367 (one of three missed), 65 to 67 and 283 to 300. The body moved at 199 to 516 | FAIL, fixed below |
+| 31 Dec | The same after the change, no delay | The same, 22 punches | Shown at the touch, the server within about 100 | Shown at 2 to 20, and at 50 for two punches while pushing up against the dummy. The server at 48 to 103, once 273. The body moves at 74 to 157, once 312 | PASS |
+| 31 Dec | The same with a normal internet delay | Studio's network settings, 0.1 seconds there and back; 11 punches | Shown at the touch, the server 100 later | Shown at 2 to 17, the server at 149 to 166 | PASS |
+| 31 Dec | Every distance | Standing at 2, 4, 6 and 8 studs, 0.1 seconds of delay | Later only by the time the glove needs | Shown at 12, 18, 52 and 85 | PASS |
+| 31 Dec | Somebody runs past | A dummy at walking speed crosses at 4 studs; punches at 6 or 7 different moments, with 0, 0.1 and 0.33 seconds of delay | No hit is shown that does not count | 0 of 43. Hits that could not be shown at the touch showed with the server's word | PASS |
+| 31 Dec | The glove and the body, before the change | Filmed with 0.1 seconds of delay | The glove does not go through the body | It flew right through it, and the body flew off 0.17 seconds later | FAIL, fixed below |
+| 31 Dec | The same after the change | Filmed at 2, 4, 6 and 8 studs, at 33% and 99% | The glove stops on the body, then pushes it away | So. The body leaves in one movement, without a jump | PASS |
+| 31 Dec | Being hit yourself | A test fighter punches the player at 33%, 66% and 99% | The player's own body leaves at once, and the camera follows | So; at 99% it flew off the platform | PASS |
+| 31 Dec | Glove clashes, before the change | A test fighter and the player press at the same moment, 0.1 seconds of delay | A clash, nothing else | The clash was right, but the screen showed a hit 0.05 to 0.1 seconds before it | FAIL, fixed below |
+| 31 Dec | The same after the change | The same, 3 clashes and 1 punch that was stopped | The hit goes away at once | 4 of 4 | PASS |
+| 31 Dec | The tutorial's dummy | Three punches, 0.1 seconds of delay | Three hits at the touch; the third throws it into the sea | Shown at 2, 2 and 3; so | PASS |
+| 31 Dec | Who moves the dummies | Asked right after the start | The server, all four | So | PASS |
+| 31 Dec | The scripts in the place | Every script compared with GitHub, after connecting Rojo again | The same | Before connecting 8 were still those of an unfinished version of 30 Dec, which had been saved with the place. After it all 902 are the same | PASS |
+| 31 Dec | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 755 of 755 in 76 suites | PASS |
+| — | Two or more real players punching each other with this change | — | — | Only with test fighters | NOT RUN |
+| — | A real phone and a slow screen | — | — | See docs/testing-checklist.md | NOT RUN |

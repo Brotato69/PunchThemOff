@@ -63,6 +63,9 @@ rojo serve              # live sync into Studio (Rojo plugin: Connect)
 bash scripts/preview.sh # re-save the see-through arena preview for edit mode after changing the arena
 ```
 
+After changing how the lobby looks, run `scripts/preview/lobby.luau` in the open place (Studio's command bar or
+`execute_luau` in Edit, not while playing): it renews the copy of the lobby that is shown while editing.
+
 ## Git
 
 Commit and push to `origin main` automatically after each finished piece of work once `bash scripts/check.sh` passes;

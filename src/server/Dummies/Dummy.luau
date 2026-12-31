@@ -31,6 +31,16 @@ export type Options = {
 	place: (hipHeight: number, rootHeight: number) -> CFrame,
 }
 
+-- Keeps the movement of a dummy with the server. Without a player behind it, Roblox hands it to the computer of a player
+-- who is near, also again as soon as anything is put on it: so this is needed once more after that.
+function Dummy.keepWithServer(dummy: Model)
+	for _, part in dummy:GetDescendants() do
+		if part:IsA("BasePart") then
+			part:SetNetworkOwner(nil)
+		end
+	end
+end
+
 -- Builds one dummy and puts it in the world, ready to be punched. It never walks by itself. Yields while Roblox builds
 -- it.
 function Dummy.build(options: Options): Model
@@ -55,12 +65,7 @@ function Dummy.build(options: Options): Model
 	dummy:SetAttribute(Damages.BODY_ID_ATTRIBUTE, options.bodyId)
 	CollectionService:AddTag(dummy, Damages.PUNCHABLE_TAG)
 	dummy.Parent = workspace
-	-- Without a player behind it, Roblox would hand its movement to a nearby player's computer. The server keeps it.
-	for _, part in dummy:GetDescendants() do
-		if part:IsA("BasePart") then
-			part:SetNetworkOwner(nil)
-		end
-	end
+	Dummy.keepWithServer(dummy)
 	return dummy
 end
 

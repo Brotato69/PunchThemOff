@@ -3,7 +3,8 @@
 -- What every screen shows when a punch lands (the server says so through Net.hit): a comic burst where the glove met
 -- the body, a ring that spreads out from it, a few sparks, a white flash on the body that was hit, and the thud of the
 -- hit. A bigger hit gets a bigger burst and a louder thud (see ImpactRules). The player who was hit feels it on their
--- camera, and the one who punched feels a little of it (CameraShake).
+-- camera, and the one who punched feels a little of it (CameraShake). The one who punched mostly sees it all a moment
+-- before the server says so, when their glove touches the body on their own screen (see OwnHits and PunchClient).
 --
 -- The burst and the ring are drawn in the hit effect the puncher wears, and the word on the burst comes from their
 -- comic text set: its light, medium or heavy word by the damage after the hit. That slot starts empty, so a puncher
@@ -18,9 +19,16 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ReplicatedStorage.Shared.Game.Cosmetics)
 local ImpactRules = require(ReplicatedStorage.Shared.Game.ImpactRules)
 local Net = require(ReplicatedStorage.Shared.Net)
+local OwnHits = require(ReplicatedStorage.Shared.Game.OwnHits)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
 local BurstArt = require(script.Parent.Parent.UI.BurstArt)
 local CameraShake = require(script.Parent.CameraShake)
+
+export type HitEffects = {
+	-- Shows a hit now: a punch by the player (or test fighter) with this id touched this body here, and it has this much
+	-- damage after it. Returns what takes the picture of it away again, for a hit that turns out to be none.
+	show: (attacker: number, victim: Model, point: Vector3, damageAfter: number) -> () -> (),
+}
 
 local HitEffects = {}
 
@@ -167,7 +175,7 @@ local function ring(place: Attachment, scale: number, look: Catalogue.HitLook)
 end
 
 -- The body that was hit flashes white for a moment.
-local function flash(victim: Model)
+local function flash(victim: Model): Highlight
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "HitFlash"
 	highlight.FillColor = Color3.new(1, 1, 1)
@@ -179,15 +187,17 @@ local function flash(victim: Model)
 	task.delay(Config.effects.flashSeconds, function()
 		highlight:Destroy()
 	end)
+	return highlight
 end
 
--- Starts showing hits. `camera` shakes this player's view (nil: no shake).
-function HitEffects.start(camera: CameraShake.CameraShake?)
+-- Starts showing hits. `camera` shakes this player's view (nil: no shake). `ownHits` knows which hits of this player's
+-- own punches were shown already.
+function HitEffects.start(camera: CameraShake.CameraShake?, ownHits: OwnHits.OwnHits): HitEffects
 	local random = Random.new()
 	local settings = Config.impact
 	local effects = Config.effects
 
-	Net.hit:connect(function(attacker: number, victim: Model, point: Vector3, damageAfter: number)
+	local function show(attacker: number, victim: Model, point: Vector3, damageAfter: number): () -> ()
 		local size = ImpactRules.size(damageAfter, settings)
 		local scale = ImpactRules.drawScale(size)
 
@@ -213,20 +223,30 @@ function HitEffects.start(camera: CameraShake.CameraShake?)
 			place:Destroy()
 		end)
 
-		if victim.Parent ~= nil then
-			flash(victim)
-		end
+		local light = if victim.Parent ~= nil then flash(victim) else nil
 		Sfx.playAt("Hit", point, ImpactRules.loudness(size, settings))
 
 		local me = Players.LocalPlayer
-		if camera == nil then
-			return
-		elseif victim == me.Character then
+		if camera ~= nil and victim == me.Character then
 			camera.feel(size, 1)
-		elseif attacker == me.UserId then
+		elseif camera ~= nil and attacker == me.UserId then
 			camera.feel(size, settings.attackerShare)
 		end
+		return function()
+			place:Destroy()
+			if light ~= nil then
+				light:Destroy()
+			end
+		end
+	end
+
+	Net.hit:connect(function(attacker: number, victim: Model, point: Vector3, damageAfter: number, press: number)
+		if attacker ~= Players.LocalPlayer.UserId or ownHits.confirmed(press, victim) then
+			show(attacker, victim, point, damageAfter)
+		end
 	end)
+
+	return { show = show }
 end
 
 return HitEffects

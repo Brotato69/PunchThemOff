@@ -11,7 +11,7 @@
 -- Where a glove goes out from, and which way, is PunchAim's: a punch touches nothing until it is aimed. Someone who
 -- punches while running or turning is seen in the wrong place at first. Once the server has seen where they really
 -- stood, their glove is aimed again: its whole way out is followed anew, slice by slice, against where everyone was at
--- the time.
+-- the time. As long as it is not certain which way a glove went, it only hits a body that it touches either way.
 --
 -- Avatars are hit where their real body parts are (AdaptiveHitboxes); the pops of Punch-a-Pop are round bodies of a
 -- fixed size (PunchRules.hits).
@@ -46,6 +46,8 @@ export type Body = Avatar | Target
 export type Aim = {
 	direction: Vector3,
 	heldAt: (elapsed: number) -> Vector3,
+	-- The furthest ways to either side it may have gone just as well, while nobody can tell. Nil: it went this way.
+	others: { Aim }?,
 }
 
 export type Hit = {
@@ -90,6 +92,8 @@ type Punch = {
 	aim: Aim?,
 	-- Up to what time the glove has been followed on its way out.
 	followedTo: number,
+	-- Where the glove touched each body in each of the ways it may have gone (see Aim.others; the first is the aim itself).
+	touched: { [Model]: { [number]: Vector3 } },
 	hit: { [Model]: boolean },
 }
 
@@ -159,6 +163,29 @@ local function contactOf(
 		end
 	end
 	return nil
+end
+
+-- Where the glove of a punch aimed like this touches a body on its way from where it was followed to, up to `to`. While
+-- it may have gone other ways just as well, that is nothing until it has touched the body in all of them.
+local function touchOf(punch: Punch, aim: Aim, body: Body, to: number, glove: Config.GloveSettings): Vector3?
+	local function contact(way: Aim): Vector3?
+		local reached = gloveAt(way, punch.followedTo - punch.startedAt, glove)
+		local reaches = gloveAt(way, to - punch.startedAt, glove)
+		return contactOf(reached, reaches, way.direction, body, to - glove.lagForgiveness, to, glove)
+	end
+	local others = aim.others
+	if others == nil then
+		return contact(aim)
+	end
+	local touched = punch.touched[body.model] or {}
+	punch.touched[body.model] = touched
+	touched[1] = touched[1] or contact(aim)
+	local inAll = touched[1] ~= nil
+	for index, way in others do
+		touched[index + 1] = touched[index + 1] or contact(way)
+		inAll = inAll and touched[index + 1] ~= nil
+	end
+	return if inAll then touched[1] else nil
 end
 
 function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
@@ -333,7 +360,6 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 				continue
 			end
 			followed[attacker] = true
-			local reached = gloveAt(aim, punch.followedTo - punch.startedAt, glove)
 			for _, body in bodies do
 				if body.model == punch.own or punch.hit[body.model] then
 					continue
@@ -341,8 +367,7 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 				if mayHit ~= nil and not mayHit(attacker, body.model) then
 					continue
 				end
-				local since = to - glove.lagForgiveness
-				local contact = contactOf(reached, reaches, aim.direction, body, since, to, glove)
+				local contact = touchOf(punch, aim, body, to, glove)
 				if contact == nil then
 					continue
 				end
@@ -388,6 +413,7 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 				startedAt = now,
 				aim = nil,
 				followedTo = now,
+				touched = {},
 				hit = {},
 			}
 			return true
@@ -397,6 +423,7 @@ function Punches.new(glove: Config.GloveSettings, options: Options?): Punches
 			if punch ~= nil then
 				punch.aim = aim
 				punch.followedTo = punch.startedAt
+				punch.touched = {}
 			end
 		end,
 		landed = function(attacker: number)

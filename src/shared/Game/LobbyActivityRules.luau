@@ -30,6 +30,24 @@ local FIELD_ABOVE = 12
 -- times a second, and then the message travels).
 local NEXT_ROUND_LATE = 0.75
 
+-- What the ids of the hopping dummies start with.
+local HOPPING_ID = "LobbyDummy_"
+
+-- The id of a player's training dummy (see Damages.bodyId).
+function LobbyActivityRules.trainingDummyId(userId: number): string
+	return `Tutorial_{userId}`
+end
+
+-- The id of the hopping dummy with this place on the list.
+function LobbyActivityRules.hoppingDummyId(slot: number): string
+	return `{HOPPING_ID}{slot}`
+end
+
+-- Whether a player who is in the lobby may punch the body with this id: their own training dummy, or a hopping one.
+function LobbyActivityRules.mayPunch(userId: number, bodyId: string): boolean
+	return bodyId == LobbyActivityRules.trainingDummyId(userId) or string.sub(bodyId, 1, #HOPPING_ID) == HOPPING_ID
+end
+
 -- How far a spot is from the straight line between two others, seen from above, in studs.
 local function awayFromLine(spot: Vector3, from: Vector3, to: Vector3): number
 	local flat = Vector3.new(1, 0, 1)

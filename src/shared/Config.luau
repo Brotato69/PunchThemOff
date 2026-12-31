@@ -58,6 +58,9 @@ export type GloveSettings = {
 	-- there (see PunchAim), but never further than this many studs from where it saw them at the press.
 	settleSeconds: number,
 	settleStuds: number,
+	-- A player's screen draws everyone else this much later than the server has them, in seconds (and their ping on top).
+	-- It shows a hit of their own punch at the touch when the glove also reaches where the other is by then (see OwnHits).
+	drawnLateSeconds: number,
 	-- How much earlier than the glove is back a new punch may be asked for, in seconds, so a player pressing right
 	-- away is not refused because their message arrived a moment early.
 	startSlack: number,
@@ -543,6 +546,15 @@ export type EffectSettings = {
 	burstOutSeconds: number,
 	-- How long a body that is hit flashes white.
 	flashSeconds: number,
+	-- A body flies off the moment a screen knows about the hit (see HitPop): in this many seconds it goes to where it
+	-- flies this long after the hit, but never further than this many studs along the ground. It does not when it is
+	-- drawn further than the last of these, in studs, from where it was hit.
+	popSeconds: number,
+	popFlightSeconds: number,
+	popMostStuds: number,
+	popMostGap: number,
+	-- A glove that hit a body stops against it until the body flies off (see GloveStop), pressed in this many studs.
+	pressStuds: number,
 	-- The ring that spreads out from a hit: how wide it grows for a hit of size 1.0, and how long that takes.
 	ringStuds: number,
 	ringSeconds: number,
@@ -629,6 +641,7 @@ local glove: GloveSettings = {
 	lagForgiveness = 0.1,
 	settleSeconds = 0.35,
 	settleStuds = 5.5,
+	drawnLateSeconds = 0.2,
 	startSlack = 0.1,
 	runSlack = 0.5,
 	missRecovery = 0.2,
@@ -922,6 +935,14 @@ local effects: EffectSettings = {
 	burstHoldSeconds = 0.2,
 	burstOutSeconds = 0.2,
 	flashSeconds = 0.15,
+	-- Tried out in Studio on 31 Dec 2026, at 60 frames a second with an internet delay of 0 and 0.1 seconds. Roblox's own
+	-- picture of the flight takes over 0.24 seconds after the last move, and joins these without a jump. A longer pop only
+	-- made the body hang in the air longer, and then jump (up to 14 studs after a hard punch).
+	popSeconds = 0.04,
+	popFlightSeconds = 0.065,
+	popMostStuds = 5,
+	popMostGap = 8,
+	pressStuds = 0.5,
 	ringStuds = 10,
 	ringSeconds = 0.3,
 	splashRingStuds = 16,

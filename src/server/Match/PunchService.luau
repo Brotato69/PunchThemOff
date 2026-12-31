@@ -19,13 +19,16 @@ local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Damages = require(ReplicatedStorage.Shared.Game.Damages)
+local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PunchRules = require(ReplicatedStorage.Shared.Game.PunchRules)
 local RateLimiter = require(ReplicatedStorage.Shared.Game.RateLimiter)
 local Airtime = require(script.Parent.Airtime)
 local PositionHistory = require(script.Parent.PositionHistory)
 local PunchAim = require(script.Parent.PunchAim)
 local Punches = require(script.Parent.Punches)
+local Turning = require(script.Parent.Turning)
 
 local PunchService = {}
 
@@ -71,10 +74,12 @@ export type PunchService = {
 
 -- A body nobody can hit right now.
 local UNTOUCHABLE = AdaptiveHitboxes.snapshot({})
+-- How far a body reaches in front of its middle, in studs: it stops that far from whatever stands in its way.
+local BODY_FRONT = 0.5
 
 -- What the server sees of a body that can punch. Nil for one that cannot: it is dead, or has no chest to hold the glove
--- in front of.
-local function sightingOf(body: Model): PunchAim.Sighting?
+-- in front of. `punching`: its own punch keeps it in place.
+local function sightingOf(body: Model, punching: boolean): PunchAim.Sighting?
 	local humanoid, root = Bodies.living(body)
 	if humanoid == nil or root == nil then
 		return nil
@@ -85,6 +90,10 @@ local function sightingOf(body: Model): PunchAim.Sighting?
 		return nil
 	end
 	local velocity = root.AssemblyLinearVelocity
+	-- The server moves a body that is down, and one that waits for the 3-2-1.
+	local held = body:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true
+		or body:GetAttribute(Phase.LOCKED_ATTRIBUTE) == true
+	local hold: Turning.Hold = if held then "Held" elseif punching then "Locked" else "Free"
 	return {
 		position = root.Position,
 		facing = facing,
@@ -94,6 +103,7 @@ local function sightingOf(body: Model): PunchAim.Sighting?
 		turning = math.abs(root.AssemblyAngularVelocity.Y),
 		steering = humanoid.MoveDirection,
 		air = Airtime.of(humanoid),
+		hold = hold,
 	}
 end
 
@@ -128,34 +138,46 @@ function PunchService.start(options: Options?): PunchService
 		mayHit = if options ~= nil then options.mayHit else nil,
 	})
 	local limiter = RateLimiter.new({ punch = glove.pressLimit })
-	local aims = PunchAim.new(glove, Workspace.Gravity, StarterPlayer.CharacterWalkSpeed)
 	-- The body each puncher was last seen in.
 	local seenIn: { [number]: Model } = {}
+
+	-- How far the body of the player with this id gets when it goes this way from here: up to another body, or a wall.
+	local inTheWay = RaycastParams.new()
+	inTheWay.FilterType = Enum.RaycastFilterType.Exclude
+	inTheWay.RespectCanCollide = true
+	local function canGo(id: number, from: Vector3, way: Vector3): Vector3
+		inTheWay.FilterDescendantsInstances = { seenIn[id] }
+		local found = Workspace:Spherecast(from, BODY_FRONT, way, inTheWay)
+		return if found ~= nil then way.Unit * found.Distance else way
+	end
+	local aims = PunchAim.new(glove, Workspace.Gravity, StarterPlayer.CharacterWalkSpeed, canGo)
 	-- A punch may be followed anew up to `settleSeconds` after it started, against where everyone was up to
 	-- `lagForgiveness` before that. A little more is kept, so the oldest sample needed is always there.
 	local history = PositionHistory.new(glove.settleSeconds + glove.lagForgiveness + 0.1)
 
-	-- Notes what the server sees now of the body of the player (or test fighter) with this id.
-	local function see(id: number, body: Model, now: number, sighting: PunchAim.Sighting)
+	-- Notes what the server sees now of the body of the player (or test fighter) with this id. Returns whether there is
+	-- anything to see: a body that can punch.
+	local function see(id: number, body: Model, now: number): boolean
+		local lockedUntil = punches.lockedUntil(id)
+		local sighting = sightingOf(body, lockedUntil ~= nil and now < lockedUntil)
+		if sighting == nil then
+			return false
+		end
 		if seenIn[id] ~= body then
 			-- A new body: the punch of the old one is over.
 			punches.cancel(id)
-			aims.forget(id)
+			aims.startOver(id)
 			seenIn[id] = body
 		end
 		aims.see(id, now, sighting)
+		return true
 	end
 
 	-- Sends the glove of the body with this id out. `press`: the number its player's screen gave the punch (nil for a
 	-- test fighter). Returns whether the punch started.
 	local function startPunch(id: number, body: Model, press: number?): boolean
 		local now = os.clock()
-		local sighting = sightingOf(body)
-		if sighting == nil then
-			return false
-		end
-		see(id, body, now, sighting)
-		if not punches.start(id, body, now, press) then
+		if not see(id, body, now) or not punches.start(id, body, now, press) then
 			return false
 		end
 		local aim = aims.pressed(id, now)
@@ -187,9 +209,7 @@ function PunchService.start(options: Options?): PunchService
 		-- First the punchers: a glove may turn out to go out from another place, or another way.
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
-			local sighting = if character ~= nil then sightingOf(character) else nil
-			if character ~= nil and sighting ~= nil then
-				see(player.UserId, character, now, sighting)
+			if character ~= nil and see(player.UserId, character, now) then
 				local aim = aims.look(player.UserId, now, punches.hasHit(player.UserId))
 				if aim ~= nil then
 					punches.aim(player.UserId, aim)
@@ -226,10 +246,12 @@ function PunchService.start(options: Options?): PunchService
 
 		local hits, clashes = punches.step(now, bodies)
 		for _, hit in hits do
+			local _, root = Bodies.living(hit.victim)
+			local place = if root ~= nil then root.Position else hit.position
 			local damage = if onHit ~= nil then onHit(hit.attacker, hit.victim, hit.position, hit.direction) else 0
 			if damage ~= nil then
 				punches.landed(hit.attacker)
-				Net.hit:fireAll(hit.attacker, hit.victim, hit.position, damage, hit.press)
+				Net.hit:fireAll(hit.attacker, hit.victim, hit.position, damage, hit.press, hit.direction, place)
 			end
 		end
 		for _, clash in clashes do
@@ -256,7 +278,7 @@ function PunchService.start(options: Options?): PunchService
 			if press ~= nil then
 				Net.punchStopped:fire(player, press)
 			end
-			aims.forget(player.UserId)
+			aims.startOver(player.UserId)
 			if player.Character ~= nil then
 				history.forget(player.Character)
 			end

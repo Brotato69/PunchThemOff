@@ -6,6 +6,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
 local PunchAim = require(script.Parent.PunchAim)
 local Punches = require(script.Parent.Punches)
+local Turning = require(script.Parent.Turning)
 
 local describe = JestGlobals.describe
 local expect = JestGlobals.expect
@@ -25,7 +26,14 @@ local NORTH = Vector3.new(0, 0, -1)
 local EAST = Vector3.new(1, 0, 0)
 
 -- What else the server sees of a body: nothing special unless said.
-type More = { speed: number?, rising: number?, turning: number?, steering: Vector3?, air: PunchAim.Air? }
+type More = {
+	speed: number?,
+	rising: number?,
+	turning: number?,
+	steering: Vector3?,
+	air: PunchAim.Air?,
+	hold: Turning.Hold?,
+}
 
 -- A body at `position` that holds its glove 2 studs in front of its middle, and half a stud above it.
 local function seen(position: Vector3, facing: Vector3, more: More?): PunchAim.Sighting
@@ -39,6 +47,7 @@ local function seen(position: Vector3, facing: Vector3, more: More?): PunchAim.S
 		turning = extra.turning or 0,
 		steering = extra.steering or Vector3.zero,
 		air = extra.air,
+		hold = extra.hold or "Free",
 	}
 end
 
@@ -50,6 +59,94 @@ end
 local function turned(degrees: number): Vector3
 	local angle = math.rad(degrees)
 	return Vector3.new(math.sin(angle), 0, -math.cos(angle))
+end
+
+-- A player on their own screen, seen by the server 0.2 seconds late. They start where the world does, facing north.
+type Runner = {
+	-- They steer this way (in degrees from north to the east; nil: not at all) for so long.
+	run: (seconds: number, steers: number?) -> (),
+	-- From now on their body faces this way (degrees), whichever way they steer: they locked their mouse.
+	lockMouse: (degrees: number) -> (),
+	-- They press punch: they stop dead, on their own screen. Returns how the server sends their glove out.
+	press: () -> Punches.Aim?,
+	-- What the server looks at after that, step by step, until it aims the glove anew (nil: it never does).
+	look: (hasHit: boolean?) -> Punches.Aim?,
+	-- Where they really are, and how they face.
+	place: () -> Vector3,
+	facing: () -> Vector3,
+}
+
+local function newRunner(aims: PunchAim.PunchAim): Runner
+	local step, turnRate = 1 / 60, 8.6
+	local now, place, facing = 0, Vector3.zero, 0
+	local steering: number? = nil
+	local hold: Turning.Hold = "Free"
+	local locked = false
+	local past: { PunchAim.Sighting } = {}
+	local function tick()
+		now += step
+		local speed, turning = 0, 0
+		if hold == "Free" and steering ~= nil then
+			speed = WALK_SPEED
+			place += turned(steering) * WALK_SPEED * step
+			if not locked then
+				local left = (steering - facing + 180) % 360 - 180
+				turning = math.rad(math.abs(left)) * turnRate
+				facing = steering - left * math.exp(-turnRate * step)
+			end
+		end
+		table.insert(past, seen(place, turned(facing), { speed = speed, turning = turning }))
+		local sighting = table.clone(past[math.max(#past - 12, 1)])
+		sighting.steering = if steering ~= nil then turned(steering) else Vector3.zero
+		sighting.hold = hold
+		aims.see(ME, now, sighting)
+	end
+	return {
+		run = function(seconds: number, steers: number?)
+			steering = steers
+			for _ = 1, math.round(seconds / step) do
+				tick()
+			end
+		end,
+		lockMouse = function(degrees: number)
+			locked, facing = true, degrees
+		end,
+		press = function(): Punches.Aim?
+			hold = "Locked"
+			return aims.pressed(ME, now)
+		end,
+		look = function(hasHit: boolean?): Punches.Aim?
+			for _ = 1, 24 do
+				tick()
+				local aim = aims.look(ME, now, hasHit == true)
+				if aim ~= nil then
+					return aim
+				end
+			end
+			return nil
+		end,
+		place = function(): Vector3
+			return place
+		end,
+		facing = function(): Vector3
+			return turned(facing)
+		end,
+	}
+end
+
+-- A runner who has walked and turned before. They face north again, and stand still.
+local function newKnownRunner(aims: PunchAim.PunchAim): Runner
+	local runner = newRunner(aims)
+	runner.run(0.5)
+	runner.run(0.7, 90)
+	runner.run(0.7, 0)
+	runner.run(0.5)
+	return runner
+end
+
+-- How far apart two directions are, in degrees.
+local function apart(a: Vector3, b: Vector3): number
+	return math.deg(math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1)))
 end
 
 describe("PunchAim: where a glove goes out from", function()
@@ -216,6 +313,85 @@ describe("PunchAim: where a glove goes out from", function()
 		expect(aims.pressed(ME, 0)).never.toBeNil()
 	end)
 
+	it("counts the first steps of somebody who is still seen standing", function()
+		-- They tap a key, or keep it down, for so long; then they press.
+		for _, case in { { steers = 0.05, waits = 0 }, { steers = 0.13, waits = 0 }, { steers = 0.1, waits = 0.05 } } do
+			local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+			local runner = newKnownRunner(aims)
+			runner.run(case.steers, 0)
+			runner.run(case.waits)
+			local first = runner.press()
+			assert(first ~= nil, "it goes out at once")
+			for _, elapsed in { 0, 0.1, 0.25 } do
+				local held = runner.place() + runner.facing() * 2 + Vector3.yAxis * 0.5
+				expect((first.heldAt(elapsed) - held).Magnitude < 0.05).toBe(true)
+			end
+			-- And that was right: there is nothing to put right once the server has seen it.
+			expect(runner.look()).toBeNil()
+		end
+	end)
+
+	it("counts them too when it sees somebody set off very late", function()
+		-- They stood still for long, so the server sees nothing of it for 0.45 s.
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		for step = 1, 60 do
+			local now = step / 60
+			aims.see(ME, now, seen(Vector3.zero, NORTH, { steering = if now > 0.7 then NORTH else nil }))
+		end
+		local aim = aims.pressed(ME, 1)
+		assert(aim ~= nil, "it goes out at once")
+		expect(math.abs(aim.heldAt(0).Z - (-2 - 0.3 * WALK_SPEED)) < 0.3).toBe(true)
+		-- It does not go back to where they were first seen when the time is up.
+		aims.see(ME, 1.36, seen(Vector3.zero, NORTH))
+		expect(aims.look(ME, 1.36, false)).toBeNil()
+	end)
+
+	it("counts no steps of somebody who cannot walk", function()
+		-- Something holds them back: they have pushed against it for longer than the server can be late.
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		for step = 1, 60 do
+			aims.see(ME, step / 60, seen(Vector3.zero, NORTH, { steering = NORTH }))
+		end
+		local pushing = aims.pressed(ME, 1)
+		assert(pushing ~= nil, "it goes out at once")
+		expectNear(pushing.heldAt(0.1), Vector3.new(0, 0.5, -2))
+
+		-- Their last punch still kept them in place until just now.
+		for step = 1, 60 do
+			local now = step / 60
+			local more: More = { steering = NORTH, hold = if now < 0.95 then "Locked" else "Free" }
+			aims.see(2, now, seen(Vector3.zero, NORTH, more))
+		end
+		local again = aims.pressed(2, 1)
+		assert(again ~= nil, "it goes out at once")
+		expect(again.heldAt(0.1).Z < -2.5 and again.heldAt(0.1).Z > -3.5).toBe(true)
+	end)
+
+	it("lets nobody go further than what stands in their way", function()
+		local asked: { Vector3 } = {}
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED, function(id: number, from: Vector3, way: Vector3): Vector3
+			expect(id).toBe(ME)
+			expectNear(from, Vector3.zero)
+			table.insert(asked, way)
+			return way.Unit * 0.5
+		end)
+		local runner = newKnownRunner(PunchAim.new(GLOVE, GRAVITY, WALK_SPEED))
+		expect(runner.place().Magnitude > 1).toBe(true)
+		-- Somebody who set off just now, and a runner.
+		for _, speed in { 0, 16 } do
+			aims.see(ME, 0, seen(Vector3.zero, NORTH))
+			aims.see(ME, 0.3, seen(Vector3.zero, NORTH))
+			aims.see(ME, 0.4, seen(Vector3.zero, NORTH, { speed = speed, steering = NORTH }))
+			local aim = aims.pressed(ME, 0.4)
+			assert(aim ~= nil, "it goes out at once")
+			expectNear(aim.heldAt(0), Vector3.new(0, 0.5, -2.5))
+			aims.forget(ME)
+		end
+		expect(#asked).toBe(2)
+		expectNear(asked[1], NORTH * 1.6)
+		expectNear(asked[2], NORTH * 1.6)
+	end)
+
 	it("goes by what it sees when the time is up, and looks no more", function()
 		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
 		local running: More = { speed = 16, turning = 6, steering = EAST }
@@ -276,6 +452,122 @@ describe("PunchAim: where a glove goes out from", function()
 		aims.pressed(ME, 0)
 		aims.forget(ME)
 		expect(aims.look(ME, 0.4, false)).toBeNil()
+	end)
+end)
+
+describe("PunchAim: a player who turns", function()
+	it("sends the glove out at once the way they face by now, not the way they are still seen", function()
+		for _, seconds in { 0.1, 0.15, 0.2, 0.3 } do
+			local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+			local runner = newKnownRunner(aims)
+			runner.run(seconds, 90)
+			local aim = runner.press()
+			assert(aim ~= nil, "it goes out at once")
+			expect(apart(aim.direction, runner.facing()) < 1).toBe(true)
+			-- The body turned round with it, and so did the glove it holds.
+			local held = aim.heldAt(0) - aim.direction * 2 - Vector3.yAxis * 0.5
+			expect((held - runner.place()).Magnitude < 0.6).toBe(true)
+			-- It may be a little further round, or a little less.
+			local others = aim.others
+			assert(others ~= nil and #others == 2, "it cannot be sure to the degree")
+			local left, right = apart(others[1].direction, aim.direction), apart(others[2].direction, aim.direction)
+			expect(left).toBeCloseTo(right, 3)
+			expect(apart(others[1].direction, others[2].direction)).toBeCloseTo(left + right, 3)
+			for _, other in others do
+				expectNear(other.heldAt(0) - other.direction * 2 - Vector3.yAxis * 0.5, held)
+			end
+		end
+	end)
+
+	it("aims the glove once more for certain when the server has seen where they stopped", function()
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local runner = newKnownRunner(aims)
+		runner.run(0.15, 90)
+		local first = runner.press()
+		assert(first ~= nil and first.others ~= nil, "it goes out at once, but not for certain")
+		local aim = runner.look()
+		assert(aim ~= nil, "they stopped")
+		expect(aim.others).toBeNil()
+		expect(apart(aim.direction, runner.facing()) < 0.1).toBe(true)
+		expectNear(aim.heldAt(0), runner.place() + runner.facing() * 2 + Vector3.yAxis * 0.5)
+		expect(runner.look()).toBeNil()
+	end)
+
+	it("counts how far a runner came both before and after they turned", function()
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local runner = newKnownRunner(aims)
+		runner.run(0.6, 0)
+		runner.run(0.1, 90)
+		local aim = runner.press()
+		assert(aim ~= nil, "it goes out at once")
+		-- The server sees them 0.2 s back, and counts on 0.17 s: they are at most the rest further.
+		local place = aim.heldAt(0) - aim.direction * 2 - Vector3.yAxis * 0.5
+		expect((place - runner.place()).Magnitude < 0.03 * WALK_SPEED + 0.1).toBe(true)
+	end)
+
+	it("lets the glove wait while nobody can say which way round they go", function()
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local runner = newKnownRunner(aims)
+		runner.run(0.05, 180)
+		expect(runner.press()).toBeNil()
+		local aim = runner.look()
+		assert(aim ~= nil, "they stopped")
+		expect(apart(aim.direction, runner.facing()) < 0.1).toBe(true)
+	end)
+
+	it("goes by the way the body is seen facing when it does not turn as they steer", function()
+		-- They locked their mouse: they run sideways, and still face north.
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local runner = newRunner(aims)
+		runner.lockMouse(0)
+		runner.run(0.5)
+		runner.run(0.6, 90)
+		-- The server only sees that it was wrong about them.
+		expect(runner.press()).toBeNil()
+
+		local later = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local second = newRunner(later)
+		second.lockMouse(0)
+		second.run(0.5)
+		second.run(0.8, 90)
+		second.run(0.1, -90)
+		local aim = second.press()
+		assert(aim ~= nil, "by now it knows how they turn")
+		expect(apart(aim.direction, NORTH) < 0.1).toBe(true)
+		expect(aim.others).toBeNil()
+	end)
+
+	it("remembers how a player's body turns when they get a new one, but not which way it faced", function()
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local runner = newKnownRunner(aims)
+		aims.startOver(ME)
+		runner.run(0.1, 90)
+		expect(runner.press()).toBeNil()
+
+		local again = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local second = newRunner(again)
+		second.lockMouse(0)
+		second.run(0.5)
+		second.run(0.8, 90)
+		again.startOver(ME)
+		second.run(0.4)
+		second.run(0.12, 90)
+		local aim = second.press()
+		assert(aim ~= nil, "it knows how they turn")
+		expect(apart(aim.direction, NORTH) < 0.1).toBe(true)
+
+		-- Somebody who left is forgotten altogether.
+		local gone = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local third = newRunner(gone)
+		third.lockMouse(0)
+		third.run(0.5)
+		third.run(0.8, 90)
+		gone.forget(ME)
+		third.run(0.4)
+		third.run(0.12, 90)
+		local wrong = third.press()
+		assert(wrong ~= nil, "it takes them to turn along, as anybody else")
+		expect(apart(wrong.direction, NORTH) > 30).toBe(true)
 	end)
 end)
 
@@ -501,6 +793,27 @@ describe("PunchAim with Punches", function()
 			end
 		end
 		expect(victims).toEqual({ east })
+	end)
+
+	it("hits who a turning player has close in front of them at once", function()
+		local aims = PunchAim.new(GLOVE, GRAVITY, WALK_SPEED)
+		local punches = Punches.new(GLOVE)
+		local runner = newKnownRunner(aims)
+		runner.run(0.15, 90)
+		local me, target = Instance.new("Model"), Instance.new("Model")
+		local place = runner.place() + runner.facing() * 4
+		local body: Punches.Body = {
+			kind = "Target",
+			model = target,
+			during = function(_from: number, _to: number): { Vector3 }
+				return { place }
+			end,
+		}
+		punches.start(ME, me, 0, 1)
+		punches.aim(ME, runner.press() :: Punches.Aim)
+		local hits = punches.step(0.06, { body })
+		expect(#hits).toBe(1)
+		expect(apart(hits[1].direction, runner.facing()) < 1).toBe(true)
 	end)
 
 	-- A runner punches with a target `studs` in front of where the server sees them. They really are 3 studs further, and

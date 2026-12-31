@@ -40,9 +40,10 @@ type NetMap = {
 	-- puncher's own screen already drew it when they pressed.
 	punched: Remo.ServerToClient<number>,
 	-- Server -> all screens: this player's glove (their id) hit this character, touching it here, and the damage it has
-	-- now (with this punch counted; 0 for a pop of Punch-a-Pop). The damage decides how big the hit looks. Last comes the
-	-- number the puncher's screen gave the punch (0 for a test fighter).
-	hit: Remo.ServerToClient<number, Model, Vector3, number, number>,
+	-- now (with this punch counted; 0 for a pop of Punch-a-Pop). The damage decides how big the hit looks. Then comes the
+	-- number the puncher's screen gave the punch (0 for a test fighter), and last the way the glove went and where the
+	-- middle of the character was, so every screen knows how it is thrown before it sees it fly (see HitPop).
+	hit: Remo.ServerToClient<number, Model, Vector3, number, number, Vector3, Vector3>,
 	-- Server -> all screens: the gloves of these fighters (their ids) clashed here. Nobody was hit: their gloves spring
 	-- back and they hop back from this place (the server moves them). Last come the numbers their screens gave their
 	-- punches, in the same order.
@@ -110,7 +111,7 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	punch = Remo.remote(isPress),
 	punchStopped = Remo.remote(t.number),
 	punched = Remo.remote(t.number),
-	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3, t.number, t.number),
+	hit = Remo.remote(t.number, t.instanceIsA("Model"), t.Vector3, t.number, t.number, t.Vector3, t.Vector3),
 	clash = Remo.remote(t.array(t.number), t.Vector3, t.array(t.number)),
 	feed = Remo.remote(t.interface({
 		kind = t.literal("KnockedOff", "Fell", "Left"),
