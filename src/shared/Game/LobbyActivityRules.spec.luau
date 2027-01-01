@@ -118,21 +118,50 @@ end)
 describe("LobbyActivityRules.leavesRoom", function()
 	local from, to = Vector3.new(0, 20, 0), Vector3.new(10, 20, 0)
 
+	-- Whether a dummy that hops from `from` to `to` leaves one that stands still on this spot its room.
+	local function pastOneStanding(x: number, y: number, z: number): boolean
+		local there = Vector3.new(x, y, z)
+		return LobbyActivityRules.leavesRoom(from, to, there, there)
+	end
+
 	it("keeps a dummy from hopping onto another one, or past it too closely", function()
-		expect(LobbyActivityRules.leavesRoom(from, to, to)).toBe(false)
-		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 20, 2))).toBe(false)
-		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(12, 20, 0))).toBe(false)
+		expect(pastOneStanding(10, 20, 0)).toBe(false)
+		expect(pastOneStanding(5, 20, 2)).toBe(false)
+		expect(pastOneStanding(12, 20, 0)).toBe(false)
 	end)
 
 	it("lets it hop where the others are out of the way, whatever their height", function()
-		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 20, 4))).toBe(true)
-		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(14, 20, 0))).toBe(true)
-		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 26, 1))).toBe(false)
+		expect(pastOneStanding(5, 20, 4)).toBe(true)
+		expect(pastOneStanding(14, 20, 0)).toBe(true)
+		expect(pastOneStanding(5, 26, 1)).toBe(false)
 	end)
 
-	it("also works for a dummy that appears on the spot", function()
-		expect(LobbyActivityRules.leavesRoom(to, to, to + Vector3.zAxis * 4)).toBe(true)
-		expect(LobbyActivityRules.leavesRoom(to, to, to + Vector3.zAxis)).toBe(false)
+	it("looks at the whole way of one that is hopping too, and not only at where it goes", function()
+		-- Right across its path, although that one starts and ends far away.
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(5, 20, -8), Vector3.new(5, 20, 8))).toBe(false)
+		-- Past the end of its path, and straight at it.
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(12, 20, -8), Vector3.new(12, 20, 8))).toBe(false)
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(20, 20, 0), Vector3.new(4, 20, 2))).toBe(false)
+		-- Side by side, with room between them.
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(0, 20, 4), Vector3.new(10, 20, 4))).toBe(true)
+		expect(LobbyActivityRules.leavesRoom(from, to, Vector3.new(14, 20, -8), Vector3.new(14, 20, 8))).toBe(true)
+	end)
+
+	it("lets a dummy that somebody punched onto another one go away from it, and not through it", function()
+		local near = Vector3.new(-1, 20, 0)
+		expect(LobbyActivityRules.leavesRoom(from, to, near, near)).toBe(true)
+		expect(LobbyActivityRules.leavesRoom(from, -to, near, near)).toBe(false)
+		-- Exactly on top of each other: any way out is fine.
+		expect(LobbyActivityRules.leavesRoom(from, to, from, from)).toBe(true)
+		-- On the path of one that comes along: out of its way.
+		local comes, goes = Vector3.new(0, 20, -9), Vector3.new(0, 20, 9)
+		expect(LobbyActivityRules.leavesRoom(from, to, comes, goes)).toBe(true)
+	end)
+
+	it("gives a dummy that appears the same room", function()
+		expect(LobbyActivityRules.leavesRoom(nil, to, to + Vector3.zAxis * 4, to + Vector3.zAxis * 4)).toBe(true)
+		expect(LobbyActivityRules.leavesRoom(nil, to, to + Vector3.zAxis, to + Vector3.zAxis)).toBe(false)
+		expect(LobbyActivityRules.leavesRoom(nil, to, to - Vector3.zAxis * 8, to + Vector3.zAxis * 8)).toBe(false)
 	end)
 end)
 

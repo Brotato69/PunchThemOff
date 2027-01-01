@@ -9,7 +9,7 @@ the agent.
 
 These passed between 22 Dec 2026 and 1 Jan 2027 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 819 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+- The code checks and 821 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
   falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board, the
   referee and the knockout replay.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the

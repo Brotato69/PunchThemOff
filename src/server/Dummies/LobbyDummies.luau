@@ -59,7 +59,7 @@ type Entry = {
 	bodyId: string,
 	rare: boolean,
 	moves: HopMoves.HopMoves,
-	-- Where it stands, or is hopping to.
+	-- Where it stands or lies, or is hopping to.
 	spot: Vector3,
 	-- When each player hit it last (os.clock()), and who hit it last of all.
 	hits: { [number]: number },
@@ -74,9 +74,9 @@ local SINK_SECONDS = 1
 -- A dummy that lands on the arena, or this close around it, counts as knocked off too, in studs.
 local ARENA_MARGIN = 10
 -- A new dummy does not appear this close to a player, in studs, and no dummy goes and stands in a new player's view of
--- their training dummy, or in another dummy, if there is another spot in this many tries.
+-- their training dummy. A dummy tries this many spots at each look at the lobby.
 local PLAYER_ROOM = 5
-local SPOT_TRIES = 12
+local SPOT_TRIES = 30
 
 local NORMAL: Dummy.Look = {
 	displayName = "",
@@ -142,37 +142,52 @@ function LobbyDummies.start(options: Options): LobbyDummies
 		return true
 	end
 
-	-- Whether the dummy with this place on the list can hop from one spot to another without coming too close to the
-	-- other dummies.
-	local function leavesRoom(slot: number, from: Vector3, to: Vector3): boolean
+	-- Whether the dummy with this place on the list can hop from one spot to another (or appear on it, without a `from`)
+	-- without coming too close to the other dummies, wherever they are on their way.
+	local function leavesRoom(slot: number, from: Vector3?, to: Vector3): boolean
 		for otherSlot, other in entries do
-			if otherSlot ~= slot and not LobbyActivityRules.leavesRoom(from, to, other.spot) then
+			if otherSlot == slot then
+				continue
+			end
+			local _, root = Bodies.living(other.body)
+			local at = if root ~= nil then root.Position else other.spot
+			if not LobbyActivityRules.leavesRoom(from, to, at, other.spot) then
 				return false
 			end
 		end
 		return true
 	end
 
-	-- A spot for this dummy to hop to from where it is (or to appear at): out of the players' way, and if it can be, out
-	-- of the way of the other dummies too.
-	local function openSpot(slot: number, players: { Here }, room: number, from: Vector3?): Vector3
-		local free: Vector3? = nil
+	-- A spot for this dummy to hop to from where it is (or to appear at, without a `from`): out of the way of the other
+	-- dummies, and of the players. Nil when there is none in these tries: then it waits for the next look. Only when
+	-- everything is in the players' way, and so is the dummy itself, it goes to a spot that is.
+	local function openSpot(slot: number, players: { Here }, room: number, from: Vector3?): Vector3?
+		local clear: Vector3? = nil
+		local anyFree = from ~= nil and isFree(from, players, room)
 		for _ = 1, SPOT_TRIES do
 			local spot = randomSpot()
-			if not isFree(spot, players, room) then
+			if from ~= nil and ((spot - from) * Vector3.new(1, 0, 1)).Magnitude < tuning.roamingLeastHop then
 				continue
-			elseif leavesRoom(slot, from or spot, spot) then
+			end
+			local free = isFree(spot, players, room)
+			anyFree = anyFree or free
+			if not leavesRoom(slot, from, spot) then
+				continue
+			elseif free then
 				return spot
 			end
-			free = free or spot
+			clear = clear or spot
 		end
-		return free or randomSpot()
+		return if anyFree then nil else clear
 	end
 
 	local function add(slot: number, players: { Here })
 		local rare = slot == rareSlot
 		local bodyId = LobbyActivityRules.hoppingDummyId(slot)
 		local spot = openSpot(slot, players, PLAYER_ROOM)
+		if spot == nil then
+			return
+		end
 		local floor = CFrame.new(spot) * CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
 		local body = Dummy.build({
 			look = if rare then GOLDEN else NORMAL,
@@ -278,11 +293,19 @@ function LobbyDummies.start(options: Options): LobbyDummies
 				remove(slot, entry, now, false)
 			elseif isKnockedOff(root, humanoid) then
 				remove(slot, entry, now, true)
-			elseif #players > 0 and now >= entry.nextHopAt and not options.isDown(entry.body) then
+			elseif options.isDown(entry.body) then
+				-- Somebody punched it away: the others keep clear of where it is now, and it does not go on to where it
+				-- was going.
+				entry.spot = root.Position
+				entry.moves.rest(root.Position)
+			elseif #players > 0 and now >= entry.nextHopAt then
 				-- (With nobody in the lobby to see it, they stand still.)
-				entry.nextHopAt = now + tuning.roamingHopSeconds * random:NextNumber(0.85, 1.15)
-				entry.spot = openSpot(slot, players, 0, root.Position)
-				entry.moves.hop(entry.spot)
+				local spot = openSpot(slot, players, 0, root.Position)
+				if spot ~= nil then
+					entry.nextHopAt = now + tuning.roamingHopSeconds * random:NextNumber(0.85, 1.15)
+					entry.spot = spot
+					entry.moves.hop(spot)
+				end
 			end
 		end
 		if #players == 0 then

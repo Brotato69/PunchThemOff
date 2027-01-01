@@ -373,7 +373,7 @@ saved or published by the agent.
 | 28 Dec | A golden dummy in front of the camera | The same | It turns see-through | So | PASS |
 | 28 Dec | The hopping dummies among each other, before the change | Followed for a while | Never in each other | In 58 of 1,655 looks two were less than 2 studs apart, the nearest 0.64 | FAIL, fixed below |
 | 28 Dec | The same after the change | A simulation of their hops, not Studio itself | Hardly ever that close | 3.8% of the time (it was 23.6%), and 6.2% with the golden one (35.6%) | PASS |
-| — | The same after the change, in the game | — | — | Seen for a while, not measured | NOT RUN |
+| — | The same after the change, in the game | — | — | Seen for a while, not measured (done on 1 Jan, see there) | NOT RUN |
 | 28 Dec | Punch-a-Pop for somebody who only punches, before the change | A round without a point, then punches without walking | A new round | None came | FAIL, fixed below |
 | 28 Dec | The same after the change | 11 seconds without doing anything, then one punch | No round, then a round | So; 10 points in it | PASS |
 | 28 Dec | The copy of the lobby in the edit view | Play | It is gone, and the real one stands there | So | PASS |
@@ -458,6 +458,19 @@ their body when it touches.
 | 1 Jan | What stays behind | One recording played 20 times by a script, 10 whole and 10 cut off halfway | Nothing | As many things on the screen and in the world as before; 10.7 MB of memory before, 9.9 after | PASS |
 | 1 Jan | The command for the owner (DevHooks.KnockOff) | In the lobby, and during a fight | It says that it needs a fight; then a knock-off with a film | So | PASS |
 | 1 Jan | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 819 of 819 in 81 suites | PASS |
+| 1 Jan | The finished version, from the main branch | The line of docs/testing-checklist.md, pasted as the owner will | A knock-off with a film | So: in the lobby 4 s after the fall, no errors. All 927 files of the project are the same in the place | PASS |
 | — | Three or more players, real people over the internet, a real phone, a real controller | — | — | See docs/testing-checklist.md | NOT RUN |
 | — | How the film sounds | — | — | Checked is only which sounds play and when | NOT RUN |
 | — | A phone held upright | — | — | The game only runs sideways | NOT RUN |
+
+## 1 Jan 2027 — The hopping dummies
+In the owner's place. A script looks 15 to 20 times a second how far the dummies are from each other, and how long one stays
+on its spot.
+
+| Date | Check | Setup | Expected | Observed | Result |
+|---|---|---|---|---|---|
+| 1 Jan | The change of 28 Dec, in the game | One player in the server | Never in each other | Four dummies: closer than 2 studs in 22 of 997 looks, the nearest 0.89, although they stood still part of the time. With the golden one: in 64 of 584, the nearest 0.23 | FAIL, fixed below |
+| 1 Jan | After the first change: they look at the whole way of the others, and wait | The same; some of them punched away | The same, and as lively as before | 0 of 1,506 looks, the nearest 3.04. But one that had been punched jumped up and down in one place for 4.1 s | FAIL, fixed below |
+| 1 Jan | Two dummies put on top of each other by a script | That version, 5 times | They go apart | Within 0.6 s | PASS |
+| 1 Jan | After the second change: no hop shorter than 4 studs | A new player at their own dummy; the dummies punched around; the golden one with them | The same | 0 of 1,491 looks, the nearest 3.17. It stays in one place for about 0.9 s (the median), 1.8 s at most | PASS |
+| 1 Jan | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 821 of 821 in 81 suites | PASS |

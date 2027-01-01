@@ -8,6 +8,8 @@ local HopMoves = {}
 export type HopMoves = {
 	-- Hops to this spot on the floor.
 	hop: (spot: Vector3) -> (),
+	-- Goes nowhere any more: it stays here, where it lies.
+	rest: (here: Vector3) -> (),
 	-- Stands still from now on.
 	stop: () -> (),
 }
@@ -65,6 +67,9 @@ function HopMoves.new(body: Model, humanoid: Humanoid): HopMoves
 			if jump ~= nil then
 				jump:Play(FADE_SECONDS)
 			end
+		end,
+		rest = function(here: Vector3)
+			humanoid:MoveTo(here)
 		end,
 		stop = function()
 			running:Disconnect()

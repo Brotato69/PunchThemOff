@@ -314,6 +314,9 @@ export type LobbyActivitySettings = {
 	roamingJumpHeight: number,
 	roamingHopSeconds: number,
 	roamingRespawnSeconds: number,
+	-- No hop is shorter than this, in studs. (Roblox does not make a body walk to a spot right beside it, so the dummy
+	-- would only jump up and down.)
+	roamingLeastHop: number,
 	-- A dummy that falls counts for the player who hit it last, if that was at most this many seconds before.
 	roamingCreditSeconds: number,
 	-- Knocking off a dummy pays these coins.
@@ -897,6 +900,7 @@ local lobbyActivities: LobbyActivitySettings = {
 	roamingJumpHeight = 5,
 	roamingHopSeconds = 1.4,
 	roamingRespawnSeconds = 2,
+	roamingLeastHop = 4,
 	roamingCreditSeconds = 8,
 	normalKnockOffCoins = 2,
 	contributionSeconds = 25,

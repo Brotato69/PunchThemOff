@@ -243,3 +243,8 @@ changes the fight, the hits, the rewards or the match.
 | 1 Jan 2027 | An incomplete recording is never shown, and after an error there are no more films in that visit. The player then simply watches the fight | Agent, as the package asks | The film never makes up what was not seen, and it may never stand in the way | ReplayRules.spec; Studio |
 | 1 Jan 2027 | The replay is not counted in the analytics | Owner (the package) | Only when the owner asks for it | KNOCKOUT-REPLAY.md, "Later" |
 | 1 Jan 2027 | Studio has a command that lets a test fighter punch the player off (DevHooks.KnockOff) | Agent | So the owner can look at the replay alone, as often as they like. The live game does not have it | Studio; docs/testing-checklist.md |
+
+## 1 Jan 2027 — The hopping dummies
+| Date | Decision | Sign-off | Why | Evidence |
+|---|---|---|---|---|
+| 1 Jan 2027 | A hopping dummy keeps 3 studs away from the whole way another one goes, and not only from where that one ends up. When it finds no clear spot it waits a moment. No hop is shorter than 4 studs (`roamingLeastHop`). This replaces the decision of 28 Dec about their room | Agent (found while testing) | Measured in the game, two that hopped at the same moment still ran through each other. Waiting alone was not enough: then the nearest clear spot was often right beside the dummy, where Roblox does not make a body walk to, so it jumped up and down in one place for seconds | LobbyActivityRules.spec; a simulation; PLAYTEST-LOG.md 1 Jan |

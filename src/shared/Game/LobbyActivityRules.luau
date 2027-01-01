@@ -19,8 +19,10 @@ LobbyActivityRules.TUTORIAL_TURN = 18
 local VIEW_LENGTH = 14
 local VIEW_ROOM = 5
 
--- How much room a hopping dummy leaves the others, in studs.
+-- How much room a hopping dummy leaves the others, in studs. One that is closer than that already (somebody punched it
+-- there) may come this much closer still, so a hop straight away from the other counts as leaving it room.
 local DUMMY_ROOM = 3
+local DUMMY_SLACK = 0.1
 
 -- How far below and above the floor the middle of a player's body still counts as in the field, in studs.
 local FIELD_BELOW = 1
@@ -122,10 +124,35 @@ function LobbyActivityRules.inTutorialView(player: Vector3, spot: Vector3): bool
 	return awayFromLine(spot, player, player + line) < VIEW_ROOM
 end
 
--- Whether a dummy that hops from one spot to another leaves another dummy its room, all the way. `other` is where that
--- one stands, or is hopping to.
-function LobbyActivityRules.leavesRoom(from: Vector3, to: Vector3, other: Vector3): boolean
-	return awayFromLine(other, from, to) >= DUMMY_ROOM
+-- How close together two straight paths come, seen from above, in studs. A path can also be a single spot.
+local function pathsApart(from: Vector3, to: Vector3, otherFrom: Vector3, otherTo: Vector3): number
+	-- Above zero on one side of the line from `a` to `b`, below zero on the other side.
+	local function side(a: Vector3, b: Vector3, spot: Vector3): number
+		return (b.X - a.X) * (spot.Z - a.Z) - (b.Z - a.Z) * (spot.X - a.X)
+	end
+	if
+		side(from, to, otherFrom) * side(from, to, otherTo) < 0
+		and side(otherFrom, otherTo, from) * side(otherFrom, otherTo, to) < 0
+	then
+		return 0
+	end
+	return math.min(
+		awayFromLine(from, otherFrom, otherTo),
+		awayFromLine(to, otherFrom, otherTo),
+		awayFromLine(otherFrom, from, to),
+		awayFromLine(otherTo, from, to)
+	)
+end
+
+-- Whether a dummy that hops from one spot to another (or appears on `to`, without a `from`) leaves another dummy its
+-- room. That one is on its way from `otherFrom` to `otherTo`, or stands still when they are the same. The whole paths
+-- count, whenever each of them is where. A dummy that is too close already may only go away from the other.
+function LobbyActivityRules.leavesRoom(from: Vector3?, to: Vector3, otherFrom: Vector3, otherTo: Vector3): boolean
+	if from == nil then
+		return awayFromLine(to, otherFrom, otherTo) >= DUMMY_ROOM
+	end
+	local now = awayFromLine(from, otherFrom, otherTo)
+	return pathsApart(from, to, otherFrom, otherTo) >= math.min(DUMMY_ROOM, now - DUMMY_SLACK)
 end
 
 -- The coins each player gets for a dummy that fell, by user id. `last` is who hit it last, and `hits` when each player
