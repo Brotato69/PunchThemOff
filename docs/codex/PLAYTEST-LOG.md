@@ -459,6 +459,7 @@ their body when it touches.
 | 1 Jan | The command for the owner (DevHooks.KnockOff) | In the lobby, and during a fight | It says that it needs a fight; then a knock-off with a film | So | PASS |
 | 1 Jan | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 819 of 819 in 81 suites | PASS |
 | 1 Jan | The finished version, from the main branch | The line of docs/testing-checklist.md, pasted as the owner will | A knock-off with a film | So: in the lobby 4 s after the fall, no errors. All 927 files of the project are the same in the place | PASS |
+| 1 Jan | Ten matches in a row, each with a knock-off and a film | The main branch, with short countdowns | Nothing piles up | Ten whole films of 3.02 s. At every GO from the second match on: 4,593 to 4,603 things on the screen, 3,240 to 3,244 in the world, 24 sounds; 8 to 12 MB for the scripts and 2.7 GB in all, without a rise; the camera on the player; no errors | PASS |
 | — | Three or more players, real people over the internet, a real phone, a real controller | — | — | See docs/testing-checklist.md | NOT RUN |
 | — | How the film sounds | — | — | Checked is only which sounds play and when | NOT RUN |
 | — | A phone held upright | — | — | The game only runs sideways | NOT RUN |
