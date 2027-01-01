@@ -587,6 +587,105 @@ export type EffectSettings = {
 	clashPoseOutSeconds: number,
 }
 
+-- The knockout replay: a player who is punched into the water sees it again right after, in slow motion, as a short film
+-- on their own screen (see src/client/Replay). It only shows what happened: nothing here changes the fight.
+export type KnockoutReplaySettings = {
+	-- Switches the whole replay on or off. Off: nothing is recorded, and the server sends no word of it.
+	enabled: boolean,
+	-- Only a punch at most this many seconds before the fall is replayed, and only when the player was still down from it.
+	maxHitAge: number,
+
+	-- The recording. A fighter's screen remembers this many seconds of every fighter within this many studs, this many
+	-- times a second. Bodies and an arena with more parts than these are left out. A player's own body is drawn up to this
+	-- much sooner than the server has it: the film starts from where the server hit them (see ReplayFilm).
+	historySeconds: number,
+	aheadSeconds: number,
+	recordStuds: number,
+	sampleHz: number,
+	maxPartsPerBody: number,
+	maxArenaParts: number,
+	-- A recording is only shown when it is whole: no longer gap than this, at least this much of it before the hit and
+	-- between the hit and the water (in seconds), and into the water no further than this many studs from where the
+	-- server says, or this share of how far they flew (the server sees them touch the water a moment sooner, and the
+	-- hardest punches throw them hundreds of studs a second).
+	maxSampleGap: number,
+	minLeadIn: number,
+	minFlight: number,
+	maxLandingGap: number,
+	maxLandingShare: number,
+	-- A body that is hit hangs still on a screen before Roblox lets it fly (see HitPop). The film leaves that out: from
+	-- this many seconds after the hit at most, slower than this many studs a second, for at least this long. This many
+	-- seconds after the hit it surely flies.
+	hangSpeed: number,
+	hangSeconds: number,
+	hangWithin: number,
+	flightWithin: number,
+	-- After the server's word the body still has to reach the water on this screen, which takes this many seconds at most.
+	-- The player sees their own splash for a moment before the film starts. The body is recorded this long under water.
+	landingWait: number,
+	startDelay: number,
+	plungeSeconds: number,
+
+	-- The film. All of it takes this many seconds at most. "Speed" is how fast it runs: 0.5 is half as fast as it was.
+	maxPresentation: number,
+	-- It starts this many (recorded) seconds before the hit, stands almost still at the hit for a moment, and follows the
+	-- fall. A fall that would take too long runs faster in the middle, and starts and ends at `slowestSpeed`. Then comes
+	-- the splash.
+	leadIn: number,
+	leadInSpeed: number,
+	holdSeconds: number,
+	holdSpeed: number,
+	flightSpeed: number,
+	slowestSpeed: number,
+	splashSeconds: number,
+	splashSpeed: number,
+	-- The bodies. Their way through the film is made even over this many (recorded) seconds before and after. In a match a
+	-- body flies off as stiff as it stood; in the film it leans back up to this many degrees until the splash, and its
+	-- arms, legs and head stay behind a little: `trail` is how much (0: not at all), and `trailSeconds` how soon.
+	smoothSeconds: number,
+	leanDegrees: number,
+	trail: number,
+	trailSeconds: number,
+	-- The stripes that sweep the film onto the screen take this long, and so does the wave that takes it off at the end.
+	-- The wave stays until the player stands in the lobby, but never longer than `lobbyWait`.
+	wipeSeconds: number,
+	waveSeconds: number,
+	lobbyWait: number,
+	-- The buttons do nothing for this first moment, so a player who was still pressing punch does not skip by accident.
+	guardSeconds: number,
+	-- How fast the sounds play: slower is also lower.
+	soundSpeed: number,
+
+	-- The camera: how many degrees it sees from top to bottom at the punch, during the fall and at the splash.
+	punchView: number,
+	flightView: number,
+	splashView: number,
+	-- At the punch it stands beside both players (turned this many degrees towards where the fall goes) and this many
+	-- studs above their middle. It shows them with this much room beside them, and at least this many studs from top to
+	-- bottom. Just before the hit it moves in by `pushIn`.
+	punchTurn: number,
+	punchHeight: number,
+	punchRoom: number,
+	punchTall: number,
+	pushIn: number,
+	-- At the splash it is this many studs away from it and this high above the water, and looks this high above the splash,
+	-- back at the platform. It stands where it sees the puncher beside the splash: this far from the middle of the
+	-- picture (0) to its edge (1). A player who falls through a hole in the platform is seen from this far above the
+	-- platform instead.
+	landingAway: number,
+	landingHeight: number,
+	landingLook: number,
+	puncherShare: number,
+	holeHeight: number,
+	-- The hit zooms in for a moment, shakes the picture and tilts it. With the Screen shake switch off there is none of
+	-- that, and the camera stays straight beside the player.
+	kickDegrees: number,
+	kickSeconds: number,
+	shakeStuds: number,
+	shakeSeconds: number,
+	tiltDegrees: number,
+}
+
 -- The lines on the screen.
 export type HudSettings = {
 	-- How long a line stays in the knock-off feed, and how many lines it shows at most.
@@ -964,6 +1063,67 @@ local effects: EffectSettings = {
 	clashPoseOutSeconds = 0.15,
 }
 
+-- Starting values from the handoff of 29 Dec 2026, changed after watching it in Studio (docs/codex/DECISIONS.md). A body
+-- that is punched off falls for about half a second, so at a third of its speed the fall still takes a second and a half.
+local knockoutReplay: KnockoutReplaySettings = {
+	enabled = true,
+	maxHitAge = 1.65,
+	historySeconds = 1.15,
+	aheadSeconds = 0.8,
+	recordStuds = 30,
+	sampleHz = 60,
+	maxPartsPerBody = 180,
+	maxArenaParts = 150,
+	maxSampleGap = 0.25,
+	minLeadIn = 0.12,
+	minFlight = 0.1,
+	maxLandingGap = 12,
+	maxLandingShare = 0.2,
+	hangSpeed = 8,
+	hangSeconds = 0.05,
+	hangWithin = 0.15,
+	flightWithin = 0.6,
+	landingWait = 0.7,
+	startDelay = 0.25,
+	plungeSeconds = 0.45,
+	maxPresentation = 3.15,
+	leadIn = 0.32,
+	leadInSpeed = 0.62,
+	holdSeconds = 0.22,
+	holdSpeed = 0.02,
+	flightSpeed = 0.33,
+	slowestSpeed = 0.35,
+	splashSeconds = 0.88,
+	splashSpeed = 0.4,
+	smoothSeconds = 0.09,
+	leanDegrees = 58,
+	trail = 1,
+	trailSeconds = 0.16,
+	wipeSeconds = 0.26,
+	waveSeconds = 0.28,
+	lobbyWait = 1.5,
+	guardSeconds = 0.4,
+	soundSpeed = 0.62,
+	punchView = 40,
+	flightView = 47,
+	splashView = 45,
+	punchTurn = 15,
+	punchHeight = 1.4,
+	punchRoom = 3,
+	punchTall = 9,
+	pushIn = 2.5,
+	landingAway = 13.5,
+	landingHeight = 3,
+	landingLook = 4.3,
+	puncherShare = 0.6,
+	holeHeight = 9,
+	kickDegrees = 5,
+	kickSeconds = 0.2,
+	shakeStuds = 0.3,
+	shakeSeconds = 0.35,
+	tiltDegrees = 4,
+}
+
 local hud: HudSettings = {
 	feedSeconds = 5,
 	feedLines = 4,
@@ -1004,6 +1164,7 @@ return {
 	data = data,
 	impact = impact,
 	effects = effects,
+	knockoutReplay = knockoutReplay,
 	hud = hud,
 	music = music,
 	dev = dev,

@@ -117,6 +117,30 @@ local function loosen(
 	record.jointCount += 1
 end
 
+-- Keeps the root part on the body when the character dies while it is limp (by landing in the water). Roblox switches the
+-- root joint off then, and every screen has to wait for new positions of the body: it would hang still in the air for a
+-- quarter of a second, just above the water. So this weld holds the same two parts, in the same way: as long as the root
+-- joint is there it changes nothing. (It has to be there before they die. In the same moment is too late.)
+local function holdRoot(record: Limp, humanoid: Humanoid, root: BasePart)
+	local broke = humanoid.BreakJointsOnDeath
+	humanoid.BreakJointsOnDeath = false
+	table.insert(record.undo, function()
+		humanoid.BreakJointsOnDeath = broke
+	end)
+	for _, other in root:GetConnectedParts() do
+		if other ~= root then
+			local weld = Instance.new("WeldConstraint")
+			weld.Name = "LimpRoot"
+			weld.Part0 = root
+			weld.Part1 = other
+			weld.Parent = root
+			table.insert(record.undo, function()
+				weld:Destroy()
+			end)
+		end
+	end
+end
+
 -- The states a limp humanoid must not slip into by itself.
 local HELD_OFF_STATES: { Enum.HumanoidStateType } = {
 	Enum.HumanoidStateType.FallingDown,
@@ -146,6 +170,7 @@ local function makeLimp(character: Model, root: BasePart, settings: Config.Ragdo
 		table.insert(record.undo, function()
 			humanoid.RequiresNeck = record.requiredNeck
 		end)
+		holdRoot(record, humanoid, root)
 
 		-- Roblox moves a humanoid out of the limp state as soon as it lands (to running, for example).
 		-- Switching those states off keeps it limp until it is told to stand up. The Dead state is left on: a limp

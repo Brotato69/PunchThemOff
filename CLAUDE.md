@@ -30,7 +30,10 @@ lives on disk and is synced into Studio with Rojo. Luau, strict mode.
   island after the concept picture, drawn by `src/server/Lobby/Art`, the three-punch tutorial, Punch-a-Pop, the hopping
   and golden dummies, new starting rewards, and the analytics of a visit. And the owner's update of the menus and the
   shop of the same day (`docs/codex/UI-SHOP-UPDATE.md`): three lobby buttons (Shop, Locker, Rewards) that wait until a
-  new player had the tutorial or a fight, a small gear, and a shop with three tabs.
+  new player had the tutorial or a fight, a small gear, and a shop with three tabs. And the owner's wish of 29 Dec that a
+  hit shows the moment the glove touches somebody (the screen shows it, the server still decides), and the owner's
+  knockout replay of 30 Dec (`docs/codex/KNOCKOUT-REPLAY.md`, `src/client/Replay`): whoever is punched into the water sees
+  it again in slow motion, on their own screen only.
   What the reviews found is in `docs/codex/TECHNICAL-REVIEW.md`. The owner's own tests are in
   `docs/testing-checklist.md`.
 - Bombastic (https://github.com/Brotato69/Bombastic) is the owner's other game, with the same tooling. Borrow and

@@ -1,17 +1,17 @@
 # Testing checklist for the owner
 
-31 Dec 2026. This is what needs you: tests with real people, real phones, controllers, real lag, saving and real Robux
+1 Jan 2027. This is what needs you: tests with real people, real phones, controllers, real lag, saving and real Robux
 purchases. The agent plays in Studio, alone with test fighters or with two or three simulated players, so it cannot run
 these. Tick each box, and note anything odd (with the device and roughly when) in `docs/codex/PLAYTEST-LOG.md`, or tell
 the agent.
 
 ## What the agent already checked
 
-These passed between 22 and 31 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`):
+These passed between 22 Dec 2026 and 1 Jan 2027 (details in `docs/codex/PLAYTEST-LOG.md`):
 
-- The code checks and 755 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
-  falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board and the
-  referee.
+- The code checks and 819 unit tests, which cover the rules: punches, glove clashes, damage, knockback, the match,
+  falling tiles, coins and XP, the shop, the Battle Pass, quests, boxes, Robux payments, the weekly wins board, the
+  referee and the knockout replay.
 - Studio playtests with one player and two test fighters: punching, knock-offs, winning, the shop, the Locker, the
   Battle Pass, the Robux tab ("coming soon"), and the referee (see "The referee" below).
 - Studio playtests of the glove clash with one player and four test fighters: all eight cases of the design note, the
@@ -30,6 +30,10 @@ These passed between 22 and 31 Dec 2026 (details in `docs/codex/PLAYTEST-LOG.md`
 - The new lobby (28 Dec), with one, two and three simulated players, on a computer, on the smallest phone in Studio's
   device preview and with a bad connection: the tutorial, Punch-a-Pop, the hopping and golden dummies, the daily limit,
   whole matches, and leaving or resetting halfway (see "The new lobby").
+- The knockout replay (31 Dec and 1 Jan): dozens of knock-offs from every side and at every damage, filmed and looked at
+  frame by frame, on a computer, a tablet and two phones in Studio's device preview, with small, tall, wide and fully
+  dressed players, with a bad connection, at 20 frames a second, and with two simulated players (see "The knockout
+  replay").
 
 What the agent cannot check: real people, more than three players at once, real phones and controllers, lag over the
 internet, saving to Roblox, real Robux purchases and the analytics dashboard.
@@ -53,6 +57,8 @@ internet, saving to Roblox, real Robux purchases and the analytics dashboard.
 - [ ] Everyone sees everyone's glove, spring, hit effect, splash, comic words and title.
 - [ ] A player who leaves mid-match counts as out; the last one left wins.
 - [ ] With a real friend: the friend bonus shows in the payout.
+- [ ] One of you is punched into the water while the others fight on: only that player sees the replay, and nobody else
+      notices anything of it.
 - [ ] With 8 players: how long matches last (the target is 60 to 90 seconds), and whether the game stays smooth.
 
 ## 2. Lag
@@ -74,6 +80,7 @@ internet, saving to Roblox, real Robux purchases and the analytics dashboard.
       back and work. They are also gone while you watch after a knock-out.
 - [ ] After a match, the payout card stands at the bottom between the menu buttons and PUNCH, and you can read it.
 - [ ] In Punch-a-Pop, the score at the top left is easy enough to see while you punch.
+- [ ] The knockout replay runs smoothly, and Skip and Watch match are easy to press with your thumb.
 - [ ] The game stays smooth in a full fight with splashes and effects, and the phone does not get very hot after
       10 minutes. It is still as smooth after ten matches as after the first one.
 - [ ] On an old or cheap phone: opponents on the far side of the platform never vanish.
@@ -86,6 +93,7 @@ internet, saving to Roblox, real Robux purchases and the analytics dashboard.
 - [ ] Every lobby button (Shop, Locker, Rewards, the gear, Sit out) and every window button can be reached and pressed
       with the controller alone (Roblox's own menu selection).
 - [ ] "Back to lobby" can be pressed with the controller after being knocked out.
+- [ ] In the knockout replay Skip is selected by itself, and one step to the right is Watch match.
 - [ ] The selection goes into every window that opens, stays inside it, and is back on its button after closing. When a
       match starts, A jumps at once, whatever was selected in the lobby.
 
@@ -159,6 +167,33 @@ and the throw follow a tenth of a second later.
 - [ ] A known limit: somebody who runs past is drawn a bit behind where they really are, so your glove can go through
       their picture without a hit, as in every online game. A hit that is shown but does not count should not happen;
       note it if it does.
+
+## The knockout replay (new on 1 Jan)
+
+Whoever is punched into the water sees it again right after, in slow motion: the punch from the side, the fall, and the
+splash. Then they stand in the lobby. Only they see it, and the fight goes on for everyone else. Your eye counts most
+here.
+
+To see it as often as you like in Studio, press Play and wait for "GO!". Click the Client/Server button at the top so that
+it says Server, press Ctrl+9 for the Command Bar, paste this line and press Enter. Then click the button again at once to
+go back to Client, and stand still: four seconds later a test fighter steps up and punches you off.
+
+```lua
+game.ServerStorage.DevHooks.KnockOff:Invoke(game.Players:GetPlayers()[1])
+```
+
+It also works with 2 players in Clients and Servers: punch one window's player off with the other.
+
+- [ ] The film makes you laugh or wince, and not just wait. Tell the agent what should be slower, faster, closer or bigger.
+- [ ] In the air your body leans back and your arms and legs swing. In the fight itself a body flies off stiff. Do you like
+      that? If not, it is one number (`leanDegrees` and `trail` in `Config.knockoutReplay`, both 0).
+- [ ] The sounds: a low, slow punch, whoosh and splash, with the fight softly behind them. The agent cannot hear them.
+- [ ] Skip, and Watch match while others are still fighting. Without a press you are in the lobby when it is over.
+- [ ] Walk off the platform, and reset your character: no film.
+- [ ] After ten knock-offs in a row: is it still fun, or too much? `enabled = false` switches it off, and
+      `maxPresentation` makes it shorter.
+- [ ] Settings: with Screen Shake off the picture stays calm, with Sound Effects off it is silent. (Roblox's own sound of
+      a body that dies is still heard then, as it was before. Tell the agent if that has to go too.)
 
 ## A match always ends safely (new on 23 Dec)
 

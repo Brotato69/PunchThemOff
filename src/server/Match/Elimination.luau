@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local AvatarGeometry = require(ReplicatedStorage.Shared.Game.AvatarGeometry)
 local Bodies = require(ReplicatedStorage.Shared.Game.Bodies)
+local KnockRules = require(ReplicatedStorage.Shared.Game.KnockRules)
 local Log = require(ReplicatedStorage.Shared.Log)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local Safely = require(ReplicatedStorage.Shared.Safely)
@@ -31,6 +32,9 @@ export type Options = {
 	isOnLobby: (feet: Vector3) -> boolean,
 	-- Who gets the credit when this fighter goes out at `at`, if anyone.
 	creditFor: (userId: number, at: number) -> number?,
+	-- Told when a fighter went into the water here while they were still down from a punch, and who gets the credit (for
+	-- the knockout replay). Not when they walked in, reset or went out in any other way.
+	onKnockedIntoWater: ((userId: number, by: number, at: number, place: Vector3) -> ())?,
 	-- A player who is not fighting touched the water: put them back.
 	backToLobby: (player: Player, character: Model) -> (),
 	-- How long a body that went out stays before it is taken away, in seconds.
@@ -53,6 +57,8 @@ function Elimination.start(options: Options): Elimination
 	local match = options.match
 	-- When each body touched the water (or the lobby). Weak, so a removed body is forgotten by itself.
 	local wentOutAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+	-- Where on the water a body went in that was still down from a punch.
+	local knockedInAt: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
 	local missing = MissingBodies.new(options.missingBodySeconds)
 
 	local function removeBody(userId: number, character: Model)
@@ -78,8 +84,16 @@ function Elimination.start(options: Options): Elimination
 				-- A fighter who touched the water (or the lobby) went out right then; any other death (a reset) is now.
 				-- Either way the last player who hit them recently gets the credit, so resetting cannot take it away.
 				local at = wentOutAt[character] or os.clock()
-				match.eliminate(userId, options.creditFor(userId, at), at)
+				local by = options.creditFor(userId, at)
+				match.eliminate(userId, by, at)
 				removeBody(userId, character)
+				local place: Vector3? = knockedInAt[character]
+				local tell = options.onKnockedIntoWater
+				if by ~= nil and place ~= nil and tell ~= nil then
+					Safely.run("Elimination", function()
+						tell(userId, by, at, place)
+					end)
+				end
 			end)
 		end)
 	end
@@ -116,6 +130,13 @@ function Elimination.start(options: Options): Elimination
 					local feet = Vector3.new(root.Position.X, feetHeight, root.Position.Z)
 					if inWater or options.isOnLobby(feet) then
 						wentOutAt[character] = now
+						if
+							inWater
+							and match.state().phase == Phase.Fight
+							and character:GetAttribute(KnockRules.DOWN_ATTRIBUTE) == true
+						then
+							knockedInAt[character] = Vector3.new(root.Position.X, options.waterTop, root.Position.Z)
+						end
 						-- Out: the body dies, which the watcher above turns into the elimination.
 						humanoid.Health = 0
 					end

@@ -103,6 +103,12 @@ describe("HudText", function()
 		end
 	end)
 
+	it("says how a match ended in the same words over the knockout replay", function()
+		expect(HudText.result("Robin", false)).toBe("Robin wins!")
+		expect(HudText.result("", false)).toBe("Nobody wins")
+		expect(HudText.result("", true)).toBe("Draw!")
+	end)
+
 	it("counts the players still in the match", function()
 		expect(HudText.alive(1)).toBe("1 player left")
 		expect(HudText.alive(5)).toBe("5 players left")

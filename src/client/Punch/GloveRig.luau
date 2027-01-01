@@ -58,6 +58,9 @@ export type Spring = {
 export type GloveRig = {
 	-- Puts the glove `extension` studs out (0: held) for a body whose middle is at `root`.
 	pose: (root: CFrame, extension: number, firstPerson: Camera?) -> (),
+	-- Puts its middle at `facing`, on a spring that is this far out, whichever way that looks (for the knockout replay,
+	-- where it stays on a body that tumbles).
+	place: (facing: CFrame, extension: number) -> (),
 	setVisible: (visible: boolean) -> (),
 	destroy: () -> (),
 }
@@ -368,6 +371,13 @@ function GloveRig.new(parent: Instance, look: Catalogue.GloveLook, springLook: C
 	local spring = GloveRig.spring(model, springLook)
 	model.Parent = parent
 
+	local function place(facing: CFrame, extension: number)
+		glove.place(facing)
+		-- The spring runs from just in front of the body into the cuff.
+		local toStart = settings.heldDistance + extension - SPRING_START
+		spring.place(facing * CFrame.new(0, 0, toStart), math.max(toStart - GloveRig.SPRING_END, 0.1))
+	end
+
 	return {
 		pose = function(root: CFrame, extension: number, firstPerson: Camera?)
 			local direction = PunchRules.flatDirection(root.LookVector)
@@ -402,12 +412,9 @@ function GloveRig.new(parent: Instance, look: Catalogue.GloveLook, springLook: C
 				)
 				return
 			end
-			local facing = CFrame.lookAt(center, center + direction)
-			glove.place(facing)
-			-- The spring runs from just in front of the body into the cuff.
-			local toStart = settings.heldDistance + extension - SPRING_START
-			spring.place(facing * CFrame.new(0, 0, toStart), math.max(toStart - GloveRig.SPRING_END, 0.1))
+			place(CFrame.lookAt(center, center + direction), extension)
 		end,
+		place = place,
 		setVisible = function(visible: boolean)
 			glove.setVisible(visible)
 			spring.setVisible(visible)

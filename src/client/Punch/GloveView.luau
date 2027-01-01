@@ -22,6 +22,16 @@ local GloveRig = require(script.Parent.GloveRig)
 
 local GloveView = {}
 
+-- How a glove is drawn: held by a body whose middle is here, going this way, this many studs out, in this glove skin and
+-- spring style.
+export type Drawn = {
+	middle: Vector3,
+	way: Vector3,
+	extension: number,
+	gloveId: string,
+	springId: string,
+}
+
 export type GloveView = {
 	-- Shoots this character's glove out now.
 	punch: (character: Model) -> (),
@@ -33,6 +43,8 @@ export type GloveView = {
 	stopAt: (character: Model, root: BasePart, point: Vector3) -> (),
 	-- Whether this character's glove is on its way out right now.
 	isOut: (character: Model) -> boolean,
+	-- How this character's glove is drawn right now. Nil while it shows none.
+	drawn: (character: Model) -> Drawn?,
 	destroy: () -> (),
 }
 
@@ -53,8 +65,10 @@ type Entry = {
 	-- Whether this player's own glove is still on its way out, and up to where its middle got (nil: nowhere yet).
 	goingOut: boolean,
 	spot: Vector3?,
-	-- How far out the glove was drawn last, where it is held and which way it goes, and the bodies its punch has hit.
+	-- How far out the glove was drawn last, the middle of the body that holds it (nil: no glove shows), where it is held and
+	-- which way it goes, and the bodies its punch has hit.
 	drawn: number,
+	middle: Vector3?,
 	held: Vector3?,
 	way: Vector3,
 	stops: { { root: BasePart, stop: GloveStop.Stop } },
@@ -98,6 +112,7 @@ function GloveView.start(onOwnGlove: ((from: Vector3, to: Vector3) -> ())?): Glo
 				goingOut = false,
 				spot = nil,
 				drawn = 0,
+				middle = nil,
 				held = nil,
 				way = Vector3.zAxis,
 				stops = {},
@@ -175,6 +190,7 @@ function GloveView.start(onOwnGlove: ((from: Vector3, to: Vector3) -> ())?): Glo
 				entry.backAt = nil
 				entry.goingOut = false
 				entry.drawn = 0
+				entry.middle = nil
 				table.clear(entry.stops)
 				continue
 			end
@@ -203,6 +219,7 @@ function GloveView.start(onOwnGlove: ((from: Vector3, to: Vector3) -> ())?): Glo
 			-- (A body without a chest, which no Roblox avatar is, holds no glove, and cannot punch either.)
 			local middle = AvatarGeometry.punchOrigin(character, humanoid, direction)
 			entry.rig.setVisible(middle ~= nil)
+			entry.middle = middle
 			if middle ~= nil then
 				entry.held = PunchRules.heldPosition(middle, direction, Config.glove)
 				entry.way = direction
@@ -280,6 +297,20 @@ function GloveView.start(onOwnGlove: ((from: Vector3, to: Vector3) -> ())?): Glo
 			return punchedAt ~= nil
 				and entry.backAt == nil
 				and PunchRules.isExtending(os.clock() - punchedAt, Config.glove)
+		end,
+		drawn = function(character: Model): Drawn?
+			local entry = entries[character]
+			local middle = if entry ~= nil then entry.middle else nil
+			if entry == nil or middle == nil then
+				return nil
+			end
+			return {
+				middle = middle,
+				way = entry.way,
+				extension = entry.drawn,
+				gloveId = entry.gloveId,
+				springId = entry.springId,
+			}
 		end,
 		destroy = function()
 			RunService:UnbindFromRenderStep(renderName)

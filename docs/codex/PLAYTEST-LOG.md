@@ -402,3 +402,62 @@ screen. "The server": when its word that it was a hit is there. "Moves": the bod
 | 31 Dec | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 755 of 755 in 76 suites | PASS |
 | — | Two or more real players punching each other with this change | — | — | Only with test fighters | NOT RUN |
 | — | A real phone and a slow screen | — | — | See docs/testing-checklist.md | NOT RUN |
+
+## 30 Dec 2026 to 1 Jan 2027 — The knockout replay
+In the owner's place, with one player and two test fighters, 60 frames a second and 1920 by 1080, unless a row says otherwise.
+A script puts a fighter in place and lets it punch; the films are recorded and looked at frame by frame. "Off": how far the
+player in the film is from where the server hit them, at the hit. "Glove": how far its middle is in front of the middle of
+their body when it touches.
+
+| Date | Check | Setup | Expected | Observed | Result |
+|---|---|---|---|---|---|
+| 31 Dec | The package as delivered: tests and static checks | bash scripts/test.sh and scripts/check.sh | All pass | 765 of 765 tests pass. The style check and the type check do not | FAIL, fixed below |
+| 31 Dec | The package as delivered: a knock-off | One punch at 99%, close to the edge | A film | The server's word came 0.48 s after the hit, but no film showed: the recording was refused | FAIL, fixed below |
+| 31 Dec | The first film of the new version | 99% | The player's own body, whole | The body fell apart in the air | FAIL, fixed below |
+| 31 Dec | The same after the change | 33% at the edge, 66% and 99%, and late in a match when much of the platform is gone | Punch, flight and splash are clear, and the camera never goes through the platform | So | PASS |
+| 31 Dec | A body that goes into the water in the match itself, before the change | 99% | It falls on into the water | The torso hung still for 0.20 s, 20 to 23 studs behind the arms and legs. After a first change the whole body hung still for 0.24 s just above the water | FAIL, fixed below |
+| 31 Dec | The same after the change | 33%, 99% and 165% | The same | No standstill of more than 0.03 s, no jump, nothing further than 3.3 studs from the middle. The credit, and when the body is taken away, as before | PASS |
+| 31 Dec | A player who runs into the punch, before the change | 99% | The glove stops against them | It went through them and came out behind: they were drawn 3 to 4 studs too far | FAIL, fixed below |
+| 31 Dec | The same after the change | 99% while running into the punch, away from it and across it, and a soft push of 33% at the edge | The same | Off 0.02 to 0.15 studs. Glove 1.53 (into), 1.74 (away), 2.6 (across, against the upper arm) and 1.46 (soft) | PASS |
+| 31 Dec | The hardest punches | 99% from the middle, and 165% from the middle | A film | 99%: yes, tumbling over the edge. 165%: none, because the splash was 12.5 studs from where the server saw it, and 12 was the limit | FAIL, fixed below |
+| 31 Dec | The same after the change | 165%, standing and running into it | The same | A film of 3.15 s, off 0.03, glove 1.54 | PASS |
+| 31 Dec | Walking off without a hit | — | No film | No film; watching the others as always | PASS |
+| 31 Dec | Resetting 0.6 s after a hit | — | No film; the puncher gets the credit | So | PASS |
+| 31 Dec | Hit inwards, got up, and walked off 3 to 5 s after the hit | — | No film; the puncher gets the credit | So | PASS |
+| 31 Dec | The tile under the player falls | — | No film | So | PASS |
+| 1 Jan | A glove clash at the edge | Both punch at the same moment; the hop back set to 6 studs for the test | The player falls, the other gets the credit, no film | So | PASS |
+| 31 Dec | Two punchers after each other | The first hits the player inwards, the second knocks them off | The film shows the second | "Test Fighter 2 knocked you off!" | PASS |
+| 31 Dec | The punch that decides the match | 99%, two fighters left | Film, winner, lobby, all on time | Film from 0.98 to 4.49 s after the hit, in the lobby at 4.20 s | PASS |
+| 1 Jan | Who won, in that film | The same | The player hears who won | The film covered "TEST FIGHTER 1 WINS!", and did not say it itself | FAIL, fixed below |
+| 1 Jan | The same after the change | The last two; and an exact draw, made by a script that puts both bodies at the same height just above the water | The line at the top says it | "Test Fighter 1 knocked you off! Test Fighter 1 wins!" and "... Draw!". The draw paid 25 coins and no win, and the card said "Draw" | PASS |
+| 31 Dec | Nothing pressed, while the match goes on | — | In the lobby when the film is over | In the lobby 3.9 s after the server's word, behind the wave; the camera on the player | PASS |
+| 31 Dec | Skip and Watch match | With the mouse | The lobby; the fight | Skip: in the lobby 0.35 s after the press. Watch match: "You are out!", watching the others, Back to lobby there. The button is gone once the match is decided | PASS |
+| 1 Jan | The next match starts right after | The lobby 0.5 s after the winner, the match 1 s later | The film stops, the match starts on time | So; the camera and the controls are normal | PASS |
+| 1 Jan | The payout after a film | — | The card in the lobby, as always | So | PASS |
+| 31 Dec | Phones, before the change | Studio's device preview: Galaxy A06 and iPhone 13 | Words and buttons fit, and the whole picture is clear | The buttons are 181 by 44 pixels and everything fits, but the foot of the splash was behind the lower bar | FAIL, fixed below |
+| 31 Dec | The same after the change | iPhone 13, at 66% and 99%; a tap on Skip | The same | The whole splash shows; the tap works | PASS |
+| 31 Dec | A tablet | iPad in the device preview, a recording played again | The same | So | PASS |
+| 31 Dec | A controller | Studio's simulated Xbox | Skip is selected by itself, right is Watch match, nothing stays selected afterwards | So | PASS |
+| 31 Dec | A bad connection | Studio's network settings, 343 ms there and back | Film or no film, but never a wrong one | Films: into the punch, standing and away, off 0.02 to 0.11, glove 1.28 to 1.44 | PASS |
+| 31 Dec | A bad connection on a slow device, before the change | The same at 20 frames a second | The same | After the hit the player first ran on through the glove, then hung still for 0.29 s | FAIL, fixed below |
+| 31 Dec | The same after the change | Into the punch, away, across, and a soft push | The same | Off 0.00 to 0.13, glove 1.10 to 2.34, and an even flight | PASS |
+| 1 Jan | Two players, each in their own window | Studio's test with several players: a server, two players and two test fighters on one laptop, 16 to 17 frames a second in each window | Only the one who is knocked off sees the film; the other notices nothing | So, standing (off 0.00, glove 1.26) and running at each other (0.49, 1.72). Meanwhile the other walked at 16.8 studs a second, at the same number of frames as without a film. Both knocked off at once: each their own film, with their own puncher | PASS |
+| 1 Jan | Two players punching each other, each in their own window (not run on 31 Dec) | The same | The hit shows at the touch | Shown 69 and 121 ms after the press at these few frames, the server at 100 and 136 ms | PASS |
+| 1 Jan | Leaving the game during the film | The same | The match goes on | So, without errors | PASS |
+| 1 Jan | Clothes, before the change | Hoodie, trousers, jacket, skirt, wings, hats, a backpack and more, on both | They look like themselves | The hoodie and the trousers did not fit the body, and clothes that came late hung in the air | FAIL, fixed below |
+| 1 Jan | The same after the change | The same | The same | So | PASS |
+| 1 Jan | Very different bodies | Small against tall, tall against small, wide from behind, and two bodies of the older kind (R6) | Everybody in the picture, the glove on the body | So, except that the head of a player of 8.2 studs was behind the upper bar | FAIL, fixed below |
+| 1 Jan | The same after the change | Tall against small | The same | So | PASS |
+| 1 Jan | First person | The player looks through their own eyes before the hit | The whole body and the glove in the film | So | PASS |
+| 1 Jan | Screen Shake and Sound Effects off | With the settings window | A level, calm picture and no sounds of the film | No tilt in 212 frames, no flash or streaks. Only the music was heard, and Roblox's own sound of a body that dies | PASS |
+| 1 Jan | The puncher's body disappears 0.35 s after the hit | — | No film; the next match has one again | So | PASS |
+| 1 Jan | Switched off (`enabled = false`) | — | No word, no recording, no film | So | PASS |
+| 1 Jan | The lobby | Walking into the water there | Back on the island, no film | So | PASS |
+| 1 Jan | What is in the film's picture | Both dressed, the film stopped at 1.1 s | Nothing of the game itself | 381 parts, all anchored and not touchable; no tags, scripts or sounds; 78 joints, all inside the copies | PASS |
+| 1 Jan | What recording costs | Every frame, 3 and 8 fighters, the 8 fully dressed | Less than 2 ms | 3 fighters: 0.06 ms on average, 0.09 at the 95th percentile. 8 fighters: 0.14 and 0.25. 60 frames a second before, during and after the film | PASS |
+| 1 Jan | What stays behind | One recording played 20 times by a script, 10 whole and 10 cut off halfway | Nothing | As many things on the screen and in the world as before; 10.7 MB of memory before, 9.9 after | PASS |
+| 1 Jan | The command for the owner (DevHooks.KnockOff) | In the lobby, and during a fight | It says that it needs a fight; then a knock-off with a film | So | PASS |
+| 1 Jan | Static checks and unit tests | bash scripts/check.sh and bash scripts/test.sh | All pass | All pass; 819 of 819 in 81 suites | PASS |
+| — | Three or more players, real people over the internet, a real phone, a real controller | — | — | See docs/testing-checklist.md | NOT RUN |
+| — | How the film sounds | — | — | Checked is only which sounds play and when | NOT RUN |
+| — | A phone held upright | — | — | The game only runs sideways | NOT RUN |

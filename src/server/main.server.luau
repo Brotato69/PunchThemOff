@@ -29,6 +29,7 @@ local Damages = require(ReplicatedStorage.Shared.Game.Damages)
 local LobbyLayout = require(ReplicatedStorage.Shared.Game.LobbyLayout)
 local Log = require(ReplicatedStorage.Shared.Log)
 local MatchStore = require(ReplicatedStorage.Shared.Game.MatchStore)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Phase = require(ReplicatedStorage.Shared.Game.Phase)
 local PlayerProfile = require(ReplicatedStorage.Shared.Game.PlayerProfile)
 local GameAnalytics = require(script.Parent.Analytics.GameAnalytics)
@@ -284,7 +285,7 @@ punches = PunchService.start({
 		for _, id in clash.attackers do
 			local partner = clash.partners[id]
 			if partner ~= nil then
-				hits.record(id, partner, now)
+				hits.record(id, partner, now, true)
 			end
 			-- Hopping back is not walking: it does not count as taking part.
 			idle.pushed(id)
@@ -376,6 +377,15 @@ elimination = Elimination.start({
 	waterTop = arena.waterTop,
 	isOnLobby = lobby.isStandingOn,
 	creditFor = hits.creditFor,
+	-- Whom a punch just threw into the water sees it again (the knockout replay). Their screen has seen it all: it only
+	-- needs to hear that this was it.
+	onKnockedIntoWater = function(userId: number, by: number, at: number, place: Vector3)
+		local replay = Config.knockoutReplay
+		local player = Players:GetPlayerByUserId(userId)
+		if player ~= nil and replay.enabled and hits.recentPunchFor(userId, at, replay.maxHitAge) == by then
+			Net.knockoutReplay:fire(player, by, place, workspace:GetServerTimeNow())
+		end
+	end,
 	backToLobby = function(_player: Player, character: Model)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local root = character:FindFirstChild("HumanoidRootPart")
@@ -458,6 +468,44 @@ DevHooks.add("Damage", function(body: Model, percent: number): boolean
 	end
 	store.setDamages(Damages.with(store.damages(), id, percent))
 	return true
+end)
+-- Studio only: a test fighter steps up to a player who stands on the platform and punches them into the water, to look at
+-- the knockout replay. It waits a few seconds first, so there is time to go back to the player's own view.
+DevHooks.add("KnockOff", function(player: Player): boolean
+	task.wait(4)
+	local _, root = Bodies.living(player.Character)
+	if root == nil or match.state().phase ~= Phase.Fight or not match.isAlive(player.UserId) then
+		Log.info("DevHooks", "KnockOff only works during a fight, while the player is still in it")
+		return false
+	end
+	for _, fighter in fighters.everyone() do
+		local body = fighter.character
+		local humanoid, chest = Bodies.living(body)
+		if
+			not fighter.isTestFighter
+			or not match.isAlive(fighter.userId)
+			or body == nil
+			or humanoid == nil
+			or chest == nil
+			or knockdowns.isDown(body)
+		then
+			continue
+		end
+		-- It comes from the middle of the platform. The punch takes the player from 66% to 99%, which throws anybody off.
+		local middle = Config.arena.center
+		local out = Vector3.new(root.Position.X - middle.X, 0, root.Position.Z - middle.Z)
+		local way = if out.Magnitude > 1 then out.Unit else Vector3.xAxis
+		local height = middle.Y + AvatarGeometry.legHeight(chest, humanoid)
+		local at = Vector3.new(root.Position.X, height, root.Position.Z) - way * 6
+		body:PivotTo(CFrame.lookAt(at, at + way))
+		chest.AssemblyLinearVelocity = Vector3.zero
+		store.setDamages(Damages.with(store.damages(), tostring(player.UserId), 66))
+		-- (The server hits people where it saw them a moment ago.)
+		task.wait(0.5)
+		return punches.punchAs(fighter.userId, body)
+	end
+	Log.info("DevHooks", "KnockOff needs a test fighter who is still standing")
+	return false
 end)
 -- Studio only: the golden dummy comes to the lobby right away, instead of after a few minutes.
 DevHooks.add("GoldenDummy", function(): boolean

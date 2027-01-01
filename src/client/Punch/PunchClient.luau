@@ -14,7 +14,8 @@
 -- says that the punch ended in a clash instead, or was stopped, the hit is taken off the screen again.
 --
 -- Other players' (and test fighters') punches are drawn when the server says they happened. What a landed punch or a
--- clash looks like is HitEffects' and ClashEffects'.
+-- clash looks like is HitEffects' and ClashEffects'. It gives back the gloves, for whoever wants to know how they are
+-- drawn (the knockout replay).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -65,7 +66,7 @@ local function aliveHumanoid(character: Model?): Humanoid?
 	return humanoid
 end
 
-function PunchClient.start(options: Options?)
+function PunchClient.start(options: Options?): GloveView.GloveView
 	local onGlove = if options ~= nil then options.onGlove else nil
 	local onStopped = if options ~= nil then options.onStopped else nil
 	local touches = if options ~= nil then options.touches else nil
@@ -249,6 +250,7 @@ function PunchClient.start(options: Options?)
 			gloves.stopAt(character, root, point)
 		end
 	end)
+	return gloves
 end
 
 return PunchClient

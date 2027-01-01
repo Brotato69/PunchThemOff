@@ -56,6 +56,9 @@ type NetMap = {
 	setAfk: Remo.ClientToServer<boolean>,
 	-- Screen -> server: "I was knocked out; take me back to the lobby instead of watching the rest of the fight."
 	backToLobby: Remo.ClientToServer<>,
+	-- Server -> the screen of a player who was knocked off: this player's (or test fighter's) punch threw you into the
+	-- water here, at this server time. The screen shows it again, if it has seen all of it (the knockout replay).
+	knockoutReplay: Remo.ServerToClient<number, Vector3, number>,
 	-- Server -> one screen: your round of Punch-a-Pop runs until this server time, and you have this many points so far.
 	parkRound: Remo.ServerToClient<number, number>,
 	-- Server -> one screen: your round of Punch-a-Pop is over, with this score; your best is now this, whether this round
@@ -122,6 +125,7 @@ local Net: Remo.Remotes<NetMap> = Remo.createRemotes({
 	setSetting = Remo.remote(t.literal("ScreenShake", "Music", "SoundEffects"), t.boolean),
 	setAfk = Remo.remote(t.boolean),
 	backToLobby = Remo.remote(),
+	knockoutReplay = Remo.remote(t.number, t.Vector3, t.number),
 	parkRound = Remo.remote(t.number, t.number),
 	parkResult = Remo.remote(t.number, t.number, t.boolean, t.number, t.boolean),
 	lobbyReward = Remo.remote(t.string, t.number),

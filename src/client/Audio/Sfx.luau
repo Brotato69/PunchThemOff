@@ -9,6 +9,9 @@
 --
 -- Speed matters: a sound has to load before it can play, so every sound is loaded when the game starts, and each play
 -- takes a ready-made copy ("voice") from a small stock. A voice that is done goes back into the stock.
+--
+-- The knockout replay plays the sounds of the world for this player alone, slower and lower, and meanwhile turns down
+-- what is heard from the match itself.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
@@ -34,15 +37,18 @@ type Voice = {
 
 type Chain = {
 	folder: Folder,
-	-- Every sound passes this knob on its way to the speakers.
+	-- Every sound passes this knob on its way to the speakers, and the sounds in the world pass the other one first.
 	knob: AudioFader,
+	worldKnob: AudioFader,
 	soundEffectsOn: () -> boolean,
 }
 
 local Sfx = {}
 
 local chain: Chain? = nil
-local stock: { [SoundSpots.Spot]: { Voice } } = {}
+-- The voices that are free: those at a place in the world, and those for this player alone.
+local placed: { [SoundSpots.Spot]: { Voice } } = {}
+local alone: { [SoundSpots.Spot]: { Voice } } = {}
 local busy: { [SoundSpots.Spot]: number } = {}
 
 local function wire(source: Instance, target: Instance)
@@ -52,12 +58,12 @@ local function wire(source: Instance, target: Instance)
 	made.Parent = source
 end
 
-local function newVoice(current: Chain, spot: SoundSpots.Spot, url: string): Voice
+local function newVoice(current: Chain, spot: SoundSpots.Spot, url: string, inWorld: boolean): Voice
 	local player = Instance.new("AudioPlayer")
 	player.Name = "Voice"
 	player.Asset = url
 	player.Volume = spot.volume
-	if not SoundSpots.inWorld(spot) then
+	if not inWorld then
 		player.Parent = current.folder
 		wire(player, current.knob)
 		return { player = player, place = nil, play = 0 }
@@ -74,12 +80,18 @@ local function newVoice(current: Chain, spot: SoundSpots.Spot, url: string): Voi
 	return { player = player, place = place, play = 0 }
 end
 
-local function takeVoice(current: Chain, spot: SoundSpots.Spot, url: string): Voice
+local function spareVoices(spot: SoundSpots.Spot, inWorld: boolean): { Voice }
+	local stock = if inWorld then placed else alone
 	local spare = stock[spot]
 	if spare == nil then
 		spare = {}
 		stock[spot] = spare
 	end
+	return spare
+end
+
+local function takeVoice(current: Chain, spot: SoundSpots.Spot, url: string, inWorld: boolean): Voice
+	local spare = spareVoices(spot, inWorld)
 	while #spare > 0 do
 		local candidate = table.remove(spare) :: Voice
 		-- A voice that was removed from the game is thrown away.
@@ -87,10 +99,11 @@ local function takeVoice(current: Chain, spot: SoundSpots.Spot, url: string): Vo
 			return candidate
 		end
 	end
-	return newVoice(current, spot, url)
+	return newVoice(current, spot, url, inWorld)
 end
 
-local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: number?): Stop
+-- Without a `position`, the sound is for this player alone. `speed` is how fast it plays, compared with how it is listed.
+local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: number?, speed: number?): Stop
 	local current = chain
 	local spot = SoundSpots.of(name)
 	local url = SoundSpots.assetUrl(spot)
@@ -100,13 +113,9 @@ local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: n
 	if not SoundSpots.mayStart(spot, busy[spot] or 0) then
 		return function() end
 	end
-	-- A sound in the world needs a place.
-	local inWorld = SoundSpots.inWorld(spot)
-	if inWorld and position == nil then
-		return function() end
-	end
 
-	local voice = takeVoice(current, spot, url)
+	local inWorld = SoundSpots.inWorld(spot) and position ~= nil
+	local voice = takeVoice(current, spot, url, inWorld)
 	busy[spot] = (busy[spot] or 0) + 1
 	voice.play += 1
 	local thisPlay = voice.play
@@ -122,7 +131,7 @@ local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: n
 			ended:Disconnect()
 		end
 		busy[spot] = math.max(0, (busy[spot] or 1) - 1)
-		table.insert(stock[spot], voice)
+		table.insert(spareVoices(spot, inWorld), voice)
 	end
 
 	local place = voice.place
@@ -130,7 +139,7 @@ local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: n
 		place.WorldPosition = position
 	end
 	voice.player.Volume = spot.volume * math.max(loudness or 1, 0)
-	voice.player.PlaybackSpeed = SoundSpots.speed(spot, math.random())
+	voice.player.PlaybackSpeed = SoundSpots.speed(spot, math.random()) * (speed or 1)
 	voice.player.TimePosition = 0
 	ended = voice.player.Ended:Once(finish)
 	task.delay(GIVE_UP_SECONDS, finish)
@@ -144,15 +153,22 @@ local function launch(name: SoundSpots.SpotName, position: Vector3?, loudness: n
 	end
 end
 
--- Plays a sound for this player alone, at the same volume wherever they are. `loudness` scales its volume (1 = as
--- listed).
-function Sfx.play(name: SoundSpots.SpotName, loudness: number?): Stop
-	return launch(name, nil, loudness)
+-- Plays a sound for this player alone, at the same volume wherever they are. `loudness` scales its volume and `speed`
+-- its speed (1 = as listed).
+function Sfx.play(name: SoundSpots.SpotName, loudness: number?, speed: number?): Stop
+	return launch(name, nil, loudness, speed)
 end
 
 -- Plays a sound in the world, at a place: louder the nearer this player's camera is to it.
 function Sfx.playAt(name: SoundSpots.SpotName, position: Vector3, loudness: number?): Stop
 	return launch(name, position, loudness)
+end
+
+-- Turns down everything that is heard from the world, to this share of its volume (1: back to normal).
+function Sfx.turnDownWorld(share: number)
+	if chain ~= nil then
+		chain.worldKnob.Volume = share
+	end
 end
 
 -- Sets up the speakers and the listener, and loads every sound so the first punch is not late. `soundEffectsOn` is
@@ -170,13 +186,17 @@ function Sfx.start(soundEffectsOn: () -> boolean)
 	speakers.Name = "Speakers"
 	speakers.Parent = folder
 	wire(knob, speakers)
+	local worldKnob = Instance.new("AudioFader")
+	worldKnob.Name = "WorldKnob"
+	worldKnob.Parent = folder
+	wire(worldKnob, knob)
 	folder.Parent = SoundService
 
 	-- The listener rides on the camera (and moves to a new camera if the game swaps it).
 	local listener = Instance.new("AudioListener")
 	listener.Name = "PunchThemOffListener"
 	listener.AudioInteractionGroup = GROUP
-	wire(listener, knob)
+	wire(listener, worldKnob)
 	local function follow()
 		local camera = Workspace.CurrentCamera
 		if camera ~= nil then
@@ -192,13 +212,14 @@ function Sfx.start(soundEffectsOn: () -> boolean)
 	setKnob()
 	Charm.subscribe(soundEffectsOn, setKnob)
 
-	local current: Chain = { folder = folder, knob = knob, soundEffectsOn = soundEffectsOn }
+	local current: Chain = { folder = folder, knob = knob, worldKnob = worldKnob, soundEffectsOn = soundEffectsOn }
 	chain = current
 	-- One voice of every sound now, which loads it; it then waits in the stock.
 	for _, spot in SoundSpots.all() do
 		local url = SoundSpots.assetUrl(spot)
 		if url ~= nil then
-			stock[spot] = { newVoice(current, spot, url) }
+			local inWorld = SoundSpots.inWorld(spot)
+			table.insert(spareVoices(spot, inWorld), newVoice(current, spot, url, inWorld))
 		end
 	end
 end

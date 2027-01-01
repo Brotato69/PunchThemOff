@@ -223,6 +223,20 @@ describe("Ragdoll", function()
 		expect(humanoid:GetStateEnabled(Enum.HumanoidStateType.Dead)).toBe(true)
 	end)
 
+	it("keeps the root part on the body when Roblox takes it off a limp character that dies", function()
+		Ragdoll.knock(character, Vector3.zero, settings)
+		expect(countOf(character, "WeldConstraint")).toBe(1)
+		expect(humanoid.BreakJointsOnDeath).toBe(false)
+		local rootJoint = root:FindFirstChild("RootJoint") :: Motor6D
+		local lowerTorso = character:FindFirstChild("LowerTorso") :: Part
+		rootJoint.Enabled = false
+		expect(lowerTorso.AssemblyRootPart).toBe(root.AssemblyRootPart)
+		rootJoint.Enabled = true
+		Ragdoll.standUp(character, settings)
+		expect(countOf(character, "WeldConstraint")).toBe(0)
+		expect(humanoid.BreakJointsOnDeath).toBe(true)
+	end)
+
 	it("stops the root part from colliding while limp, and restores it afterwards", function()
 		root.CanCollide = true
 		Ragdoll.knock(character, Vector3.zero, settings)
@@ -308,6 +322,15 @@ describe("Ragdoll with an AnimationConstraint character", function()
 		expect(rootJoint.Enabled).toBe(true)
 		expect(waist.Enabled).toBe(false)
 		expect(neck.Enabled).toBe(false)
+	end)
+
+	it("keeps the root part on the body when Roblox takes it off a limp character that dies", function()
+		-- (This is how the root joint of a real avatar is: as stiff as a weld.)
+		rootJoint.IsKinematic = true
+		Ragdoll.knock(character, Vector3.zero, settings)
+		expect(countOf(character, "WeldConstraint")).toBe(1)
+		Ragdoll.standUp(character, settings)
+		expect(countOf(character, "WeldConstraint")).toBe(0)
 	end)
 
 	it("puts the joints back when the character stands up", function()

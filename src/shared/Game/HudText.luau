@@ -52,14 +52,19 @@ local function sidelined(facts: Facts): Text
 	return text("Match in progress", if facts.afk then AFK else "You join the next match", "")
 end
 
+-- How a match ended. `winnerName` is "" when nobody won.
+function HudText.result(winnerName: string, draw: boolean): string
+	if draw then
+		return "Draw!"
+	end
+	return if winnerName ~= "" then `{winnerName} wins!` else "Nobody wins"
+end
+
 function HudText.describe(facts: Facts): Text
 	local phase: Phase.Phase, role: Role.Role = facts.phase, facts.role
 
 	if phase == Phase.Winner then
-		if facts.draw then
-			return text("", "", "Draw!")
-		end
-		return text("", "", if facts.winnerName ~= "" then `{facts.winnerName} wins!` else "Nobody wins")
+		return text("", "", HudText.result(facts.winnerName, facts.draw))
 	end
 
 	if Phase.isMatchPhase(facts.phase) then

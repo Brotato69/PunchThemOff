@@ -1,6 +1,6 @@
 # Punch Them Off — Game Design Document
 
-15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, and 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)) and the owner's simpler menus and shop ([the handoff](codex/UI-SHOP-UPDATE.md)), and 31 Dec 2026 (a hit shows the moment the glove touches somebody).
+15 dec 2026, Yannick Versteeg. Updated 17 Dec 2026 with the changes from an outside review that the owner approved, 28 Dec 2026 with the owner's new lobby, first minutes and starting rewards ([the handoff](codex/RETENTION-HANDOFF.md)) and the owner's simpler menus and shop ([the handoff](codex/UI-SHOP-UPDATE.md)), 31 Dec 2026 (a hit shows the moment the glove touches somebody), and 1 Jan 2027 with the owner's knockout replay ([how it works](codex/KNOCKOUT-REPLAY.md)).
 
 ## Overview
 
@@ -36,6 +36,7 @@ Every number below is a starting value and lives in one config file so it can be
 | Tiles start falling | After 25 s |
 | Lobby countdown | 10 s |
 | Winner name shown | 3 s |
+| Knockout replay | 3.15 s at most |
 | Lobby island | 64 × 44 studs |
 | Punch-a-Pop round | 20 s |
 
@@ -60,7 +61,7 @@ A match is one single fight with no rounds. The lobby and the arena sit in the s
 1. **Lobby.** Players wait together. A 10-second countdown starts once at least 2 players who are not AFK are in the server. There are no bots in matches; the practice dummies in the lobby never fight.
 2. **Setup.** Each fighter is placed on one of 8 start spots around the rim of the platform, facing the centre. Movement is locked during a 3-2-1 countdown, which keeps the start fair.
 3. **Fight.** After "GO!" everyone punches freely. From 25 seconds, tiles fall in announced sections, so a fight always ends. The target length is 60 to 90 seconds.
-4. **Elimination.** A player who touches the water is out. They watch the rest of the fight, or go back to the lobby and play Punch-a-Pop.
+4. **Elimination.** A player who touches the water is out. Somebody who was punched in first sees that again in slow motion (see Knockout replay), and then stands in the lobby, unless they choose to watch the match. Everyone else who is out watches the rest of the fight, or goes back to the lobby and plays Punch-a-Pop.
 5. **Winner.** When one player is left, that player wins and their name shows for 3 seconds. There is no other banner, cutscene or rank screen, and each player's coin and XP payout shows as a small pop-up in the lobby.
 6. **Back to the lobby.** Everyone returns to the lobby and the next 10-second countdown begins.
 
@@ -145,7 +146,19 @@ Touching the water eliminates a player, and the last player left wins. The rules
 - **Credit.** The last player to hit a falling player gets credit for the knock-out, as in Bombastic's damage tag.
 - **Leaving or resetting.** A player who leaves the game or resets their character counts as out immediately, and the match continues. If only one player is left, that player wins.
 - **AFK.** Idle players are handled like in Bombastic's referee, so they cannot stall the lobby countdown.
-- **Watch or go back.** Eliminated players watch the rest of the fight with Roblox's normal camera, which can follow the remaining fighters. A Back to lobby button takes them to the lobby instead, to play Punch-a-Pop until the next match.
+- **Watch or go back.** Eliminated players watch the rest of the fight with Roblox's normal camera, which can follow the remaining fighters. A Back to lobby button takes them to the lobby instead, to play Punch-a-Pop until the next match. After a knockout replay it is the other way round: the player goes back to the lobby, unless they pressed Watch match.
+
+### Knockout replay
+
+A player who is punched into the water sees it again right after: a short film in slow motion, on their own screen only (owner's decision, 30 December 2026). Everyone else plays on at normal speed and notices nothing of it.
+
+- **What it shows.** First the punch that did it, from the side: both players as they really look, with their own gloves and cosmetics. At the hit the picture almost stands still, with the puncher's own hit effect and comic word. Then the camera follows the player through the air and ends low over the water, with the puncher still on the platform in the background, for a big splash in the player's own splash effect.
+- **When there is one.** Only when a punch throws a player straight into the water: at most 1.65 seconds ago, while they are still down from it. Not after walking off, a reset, a falling tile or a glove clash. One a match at most.
+- **How long.** 3.15 seconds at most. It starts about half a second after the fall, so the player first sees their own splash for a moment.
+- **Skip and Watch match.** Skip goes straight to the lobby. Watch match shows the fight that is still going on, with Back to lobby as always; once the match is decided that button is gone. Somebody who presses nothing stands in the lobby when the film is over. A line at the top says who did it, and who won if that punch decided the match, because the film lies over the winner's name.
+- **It never holds anything up.** The next match goes first: the film runs a little faster or stops when everyone goes back to the lobby. It gives and takes no coins, wins or credit.
+- **Only what really happened.** A player's own screen remembers the last second of the fight, and the film is made of that. When it did not see the punch, the puncher or the splash well enough, there is no film, and the player watches the fight. One thing is film style: in the air the body leans back and its arms and legs swing behind it, while in the fight it flies off as stiff as it stood.
+- **Settings.** With Screen Shake off, the picture stays straight and calm, without the flash and the lines. With Sound Effects off, the film is silent. The fight is heard softly meanwhile.
 
 ## Lobby, new players and tutorial
 
@@ -156,7 +169,7 @@ The owner's picture of it is the [Glove Bay concept](codex/reference/Glove-Bay-L
 - **Lobby.** It sits in the same server as the arena: an island of 64 × 44 studs. The whole left half is Punch-a-Pop. On the right are the spawn, the training dummies, the hopping dummies and the weekly wins sign. The screen shows the countdown and how many players are waiting.
 - **Decorations.** Palms, flowers, flags, rocks and signs stand at the edges, out of the way. Nobody can stand on them, bump into them or punch them, and what comes between a player and their camera turns see-through.
 - **Joining mid-match.** A player who joins during a fight stays in the lobby until the next match, and can play Punch-a-Pop meanwhile.
-- **Knocked out.** Players who were knocked out choose: watch the rest of the fight, or press Back to lobby and play Punch-a-Pop.
+- **Knocked out.** A player who was punched into the water comes back here after their replay. Everyone who is out can also watch the rest of the fight, or press Back to lobby and play Punch-a-Pop.
 - **Tutorial.** A new player starts right in front of a training dummy of their own, with the camera over their shoulder. Three punches bring it to 33%, 66% and 99%, which a sign beside it counts, and the third one throws it into the sea. That is the whole tutorial, and it pays 25 coins, once. Nobody else can hit that dummy. A match goes first: whoever is not done yet gets a fresh dummy after it. The shop and the other menus wait until the tutorial is done or that first match is over (see Lobby menu and notifications).
 - **Returning players.** The tutorial shows only to players who have not finished it before, saved the same way as other player data.
 
@@ -197,7 +210,7 @@ The game has an animated, tropical comic-book sports look: bright water, a sunny
 - **Effects.** A comic starburst and shockwave on hit (bigger for bigger hits), a big splash when someone lands in the water, and a clear flash and shake on tiles that are about to fall.
 - **Sound.** Punch whoosh, "boing" on the spring, hit thud, splash, plus one upbeat tropical music track.
 
-There is no match timer, no fly-in camera, no "Finish!" banner and no rank screen. Nintendo and Wii Party artwork, names, sounds and music must not be copied: all art, names and audio are original. Ice, special gloves and power-ups are not added: the game's identity is pure skill.
+There is no match timer, no fly-in camera, no "Finish!" banner and no rank screen. (The knockout replay is the only film there is, and only the player it is about sees it.) Nintendo and Wii Party artwork, names, sounds and music must not be copied: all art, names and audio are original. Ice, special gloves and power-ups are not added: the game's identity is pure skill.
 
 Coins, XP, the shop and cosmetics are described under Progression, rewards and cosmetics, and the game has one mode, free-for-all. A 1-vs-all mode and teams are possible later.
 
@@ -336,6 +349,7 @@ What is on the screen depends on what the player is doing:
 | Is in the lobby | Shop, Locker, Rewards and the gear, the coins with any friend bonus or boost, the banner and Sit out |
 | Plays Punch-a-Pop | The score and the timer (on a phone in the corner of the coins, so nothing lies over the pops), the banner once a match is coming, and the gear. The menus and the coins hide, also in the short pause between two rounds |
 | Is in a fight | What the fight needs, and the gear |
+| Was just punched into the water | The knockout replay over all of it, with Skip and Watch match |
 | Is out and watches | The arrows to switch, Back to lobby and the gear. On a phone the stick, jump and PUNCH are gone |
 
 None of the lobby's windows can be opened during a player's match, and every window closes when it starts. Only the settings can be opened again during the fight. A press on a window never throws a punch behind it, and a controller's selection stays inside the window that is open.
@@ -390,6 +404,7 @@ For progression, rewards and cosmetics, also read `src/shared/Game/Rewards.luau`
 - The server is the only authority on hits, damage, knockback and falls. The client sends only that a punch was pressed.
 - The local player's glove shows on their own screen at once, and so does the bang of a hit, the moment the glove touches somebody. What the hit does (the throw, the damage) follows from the server.
 - Every tunable number lives in one config file, as in Bombastic.
+- The knockout replay only shows what happened, on the screen of the player it happened to. The server tells that screen that a punch threw its player into the water; the rest comes from what the screen saw itself. It never moves a real body, the game's camera or its clock, and it can be switched off with one setting (1 January 2027).
 - The arena is modular so tiles can be added, removed and scheduled without changing the match code.
 - Bombastic's own spec says its knockback is untested on slow connections, so the agent tests punches with simulated lag, including two players punching each other at the same moment.
 - A body is hit where its real head, torso, arms and legs are, as the server sees them (owner's decision, 23 December 2026). Avatars are never resized, and there are no size-based bonuses.
@@ -417,7 +432,7 @@ After stage 6 the game is complete without progression. A closed playtest with f
 - **Stage 9: Battle Pass and quests.** Seasons, the 30-tier free and premium tracks, quests, boxes from weekly quests, and titles.
 - **Stage 10: Robux offers.** Coin bundles, the coin boost, the premium pass and the three exclusives, with "coming soon" until the product ids exist.
 
-On 28 December 2026 the owner's new lobby replaced the lobby and the Punch Park of stage 4: the three-punch tutorial, Punch-a-Pop, the hopping dummies and the island of the concept picture. On the same day the owner's update of the menus took the place of the six buttons and the seven shop tabs of stages 8 to 10.
+On 28 December 2026 the owner's new lobby replaced the lobby and the Punch Park of stage 4: the three-punch tutorial, Punch-a-Pop, the hopping dummies and the island of the concept picture. On the same day the owner's update of the menus took the place of the six buttons and the seven shop tabs of stages 8 to 10. On 1 January 2027 the knockout replay came after a knock-off of stage 4.
 
 ## Open items and assumptions
 
@@ -429,6 +444,7 @@ These items are not decided yet. The agent builds a placeholder where needed and
 | Lobby mini-game for waiting players | Owner | Punch-a-Pop, since 28 Dec (Punch Park before that); the agent decides its details |
 | The weekly shop display | Owner | The hand-made lobby of 25 Dec had a stand with this week's three picks. The concept picture has none, so the new lobby has none either. The code is still there: tell the agent if you want it back, and where (28 Dec) |
 | Closed playtest with friends | Owner | After stage 6 or at the end |
+| The look of the knockout replay | Owner | Built and tuned by the agent on 1 Jan: the camera, the slow motion, the sounds and how the body swings in the air. The owner has not judged it yet |
 | Cosmetics and glove skins | Owner | Owner makes the art and content; about 28 at launch, more added later |
 | The shop's art and the logo | Owner | The design of 24 Dec counts on a second package with the art and lettering of the cosmetics, and on the approved logo. Neither has come yet, so the game draws every picture itself, and a palm island stands in the logo's place (25 Dec) |
 | Bombastic GitHub link | Owner | Added in Technical rules |
